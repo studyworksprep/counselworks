@@ -76,6 +76,8 @@ export const ICONS = {
   close: Glyphs.XMarkIcon,
   warning: Glyphs.ExclamationTriangleIcon,
   more: Glyphs.EllipsisIcon,
+  viewBoard: Glyphs.ViewColumnsIcon,
+  viewTimeline: Glyphs.ListRowsIcon,
 
   // Application stages (STAGE_ICONS in components/applications/stage-icons.ts)
   stageNotStarted: Glyphs.StageNotStartedIcon,

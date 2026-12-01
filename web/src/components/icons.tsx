@@ -602,6 +602,27 @@ export function ChevronRightIcon({ className }: IconProps) {
   );
 }
 
+/** Three columns of cards: a board laid out by stage. */
+export function ViewColumnsIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <rect x="3.75" y="4.5" width="4.5" height="15" rx="1.25" />
+      <rect x="9.75" y="4.5" width="4.5" height="9.5" rx="1.25" />
+      <rect x="15.75" y="4.5" width="4.5" height="12" rx="1.25" />
+    </Svg>
+  );
+}
+
+/** Dated rows: a list laid out in time order. */
+export function ListRowsIcon({ className }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M9 6.75h11.25M9 12h11.25M9 17.25h11.25" />
+      <path d="M4.5 6.75h.01M4.5 12h.01M4.5 17.25h.01" strokeWidth={2.25} />
+    </Svg>
+  );
+}
+
 export function ExclamationTriangleIcon({ className }: IconProps) {
   return (
     <Svg className={className} strokeWidth={1.75}>
