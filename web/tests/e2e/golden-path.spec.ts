@@ -1417,7 +1417,16 @@ test.describe.serial("golden path: signed family → final decision", () => {
       .first()
       .selectOption({ label: studentName });
     await expect(counselor).toHaveURL(new RegExp(`student_id=${studentId}`));
-    const applicationCard = counselor.locator("p").filter({ hasText: new RegExp(`^${studentName}$`) }).locator("..");
+    // The deadline timeline lists the same application as the season board.
+    const viewToggle = counselor.getByRole("group", { name: "View" });
+    await viewToggle.getByRole("button", { name: "Timeline" }).click();
+    await expect(counselor).toHaveURL(/view=timeline/);
+    await expect(
+      counselor.getByRole("listitem").filter({ hasText: studentName }).getByRole("link", { name: /Harvard/i })
+    ).toBeVisible();
+    await viewToggle.getByRole("button", { name: "Board" }).click();
+    await expect(counselor).not.toHaveURL(/view=timeline/);
+    const applicationCard = counselor.getByRole("article").filter({ hasText: studentName });
     await applicationCard.getByRole("link", { name: /Harvard/i }).click();
     await counselor.waitForURL(/\/applications\/[0-9a-f-]{36}$/);
     await expect(counselor.getByText(new RegExp(studentName)).first()).toBeVisible();

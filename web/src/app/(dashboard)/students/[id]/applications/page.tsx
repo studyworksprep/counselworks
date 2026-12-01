@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
-import { getApplications, getStudentByIdCached } from "@/lib/db/queries";
+import { getApplications, getFirmTodayIso, getStudentByIdCached } from "@/lib/db/queries";
 import { ApplicationsClient } from "@/app/(dashboard)/applications/applications-client";
 
 interface Props {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ search?: string; stage?: string; round?: string; due?: string }>;
+  searchParams: Promise<{ search?: string; round?: string }>;
 }
 
 /**
@@ -14,15 +14,15 @@ interface Props {
  */
 export default async function StudentApplicationsPage({ params, searchParams }: Props) {
   const [{ id }, filters] = await Promise.all([params, searchParams]);
-  const [student, applications] = await Promise.all([
+  const [student, applications, today] = await Promise.all([
     getStudentByIdCached(id),
-    // Stage filters client-side so the pipeline strip counts every stage.
+    // Stage and deadline filter client-side so the overview counts the season.
     getApplications({
       search: filters.search,
       round: filters.round,
-      due: filters.due,
       studentId: id,
     }),
+    getFirmTodayIso(),
   ]);
   if (!student) return notFound();
 
@@ -30,6 +30,7 @@ export default async function StudentApplicationsPage({ params, searchParams }: 
     <ApplicationsClient
       applications={applications}
       students={[]}
+      today={today}
       embed={{ studentId: id, basePath: `/students/${id}/applications` }}
     />
   );

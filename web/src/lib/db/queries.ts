@@ -1,3 +1,4 @@
+import type { SeasonApplication } from "../applications/season";
 import { requireEssayAiAccess } from "../auth/essay-ai";
 import { hiddenCoachingTaskIds } from "../auth/essay-coaching";
 import { validateCoaching, type CoachingWorkspace } from "../ai/essay-coaching";
@@ -1334,13 +1335,17 @@ export async function getStudentInvitation(studentId: string) {
 // ---------------------------------------------------------------------------
 // Applications
 // ---------------------------------------------------------------------------
+/**
+ * Applications for the counselor board and timeline. The stage and deadline
+ * filters apply client-side (lib/applications/season.ts) so the season
+ * overview can count the whole season within the other filters.
+ */
 export async function getApplications(filters?: {
   search?: string;
   stage?: string;
   studentId?: string;
   round?: string;
-  due?: string; // "soon" (30 days) | "overdue"
-}) {
+}): Promise<SeasonApplication[]> {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return [];
 
@@ -1352,7 +1357,7 @@ export async function getApplications(filters?: {
     .from("applications")
     .select(
       `id, stage, application_type, deadline_at, submitted_at, decision_result,
-       checklist_json,
+       decision_at, checklist_json,
        students(id, first_name, last_name),
        colleges(id, name, slug)`
     )
@@ -1371,20 +1376,7 @@ export async function getApplications(filters?: {
   if (filters?.round) {
     query = query.eq("application_type", filters.round);
   }
-  // Due-soon / overdue views (fix plan 8.6): only apps still in play.
-  if (filters?.due === "soon") {
-    const in30Days = new Date(Date.now() + 30 * 24 * 3600 * 1000);
-    query = query
-      .gte("deadline_at", new Date().toISOString())
-      .lte("deadline_at", in30Days.toISOString())
-      .in("stage", ["not_started", "in_progress"]);
-  } else if (filters?.due === "overdue") {
-    query = query
-      .lt("deadline_at", new Date().toISOString())
-      .in("stage", ["not_started", "in_progress"]);
-  }
-
-  const { data, error } = await query;
+  const [{ data, error }, timezone] = await Promise.all([query, getFirmTimezone()]);
 
   if (error) {
     console.error("Failed to fetch applications:", error);
@@ -1406,10 +1398,15 @@ export async function getApplications(filters?: {
       stage: a.stage,
       application_type: a.application_type,
       deadline_at: a.deadline_at,
-      submitted_at: a.submitted_at,
+      // submitted_at is an instant; the board shows the firm's calendar day.
+      submitted_on: a.submitted_at
+        ? firmTodayIso(Date.parse(a.submitted_at), timezone ?? "America/New_York")
+        : null,
       decision_result: a.decision_result,
+      decision_at: a.decision_at,
       checklist_done: (checklist ?? []).filter((c) => c.done).length,
       checklist_total: (checklist ?? []).length,
+      checklist_next: (checklist ?? []).find((c) => !c.done)?.label ?? null,
       student_id: student?.id ?? "",
       student_name: student
         ? `${student.first_name} ${student.last_name}`
@@ -5195,13 +5192,25 @@ export async function getFirmBranding(): Promise<FirmBranding> {
 // Service agreements (fix plan 10.1)
 // ---------------------------------------------------------------------------
 
-/** Billing dates use the firm's calendar on every authenticated surface. */
-export const getBillingTodayIso = cache(async (): Promise<string> => {
-  const ctx = await resolveUserAndFirm();
-  if (!ctx) return new Date().toISOString().slice(0, 10);
-  const { data } = await getDb().from("firms").select("timezone").eq("id", ctx.firmId).maybeSingle();
-  return firmTodayIso(Date.now(), data?.timezone || "America/New_York");
+/**
+ * Today on the firm's calendar (YYYY-MM-DD). All-day dates such as billing
+ * due dates and application deadlines compare against this, not UTC.
+ */
+export const getFirmTodayIso = cache(async (): Promise<string> => {
+  const timezone = await getFirmTimezone();
+  return timezone ? firmTodayIso(Date.now(), timezone) : new Date().toISOString().slice(0, 10);
 });
+
+/** The signed-in user's firm timezone (null when signed out). */
+const getFirmTimezone = cache(async (): Promise<string | null> => {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx) return null;
+  const { data } = await getDb().from("firms").select("timezone").eq("id", ctx.firmId).maybeSingle();
+  return data?.timezone || "America/New_York";
+});
+
+/** Billing dates use the firm's calendar on every authenticated surface. */
+export const getBillingTodayIso = getFirmTodayIso;
 
 export async function getAgreementTemplates() {
   const ctx = await resolveUserAndFirm();

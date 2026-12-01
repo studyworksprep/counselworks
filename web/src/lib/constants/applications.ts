@@ -56,6 +56,22 @@ export const STAGE_TONES: Record<string, StatusTone> = Object.fromEntries(
   APPLICATION_STAGES.map((s) => [s.value, s.tone])
 );
 
+export type ApplicationStage = (typeof APPLICATION_STAGES)[number]["value"];
+
+/**
+ * How the Applications page groups the season: stages where the work is
+ * still the counselor's ("still to submit") and stages where it is the
+ * college's ("awaiting a decision"). Deadlines only matter while open.
+ */
+export const OPEN_STAGE_VALUES: ReadonlySet<string> = new Set<ApplicationStage>([
+  "not_started",
+  "in_progress",
+]);
+export const AWAITING_DECISION_STAGE_VALUES: ReadonlySet<string> = new Set<ApplicationStage>([
+  "submitted",
+  "under_review",
+]);
+
 /**
  * The ordered path an application moves along, for the stage track.
  * "withdrawn" leaves the path rather than sitting at the end of it.
