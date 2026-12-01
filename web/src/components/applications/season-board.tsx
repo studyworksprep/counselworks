@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { cn, humanizeToken } from "@/lib/utils";
 import { PIPELINE_STAGES, STAGE_LABELS } from "@/lib/constants/applications";
 import {
-  COLLAPSED_ROWS,
+  LANE_CARDS,
   collapses,
-  decisionGroups,
+  laneGroups,
+  limitGroups,
+  type LaneGroup,
   type SeasonApplication,
 } from "@/lib/applications/season";
 import { Board, BoardLane } from "@/components/structure/board";
@@ -71,57 +73,93 @@ export function SeasonCard({
 }
 
 /**
- * The decision lane: grouped by result, newest first, and collapsed past a
- * few cards — decisions pile up all spring and are mostly done with.
+ * A lane's cards under their group headings, collapsed to the first few
+ * across the groups in order. The collapsed footer says what each group
+ * holds back, so a full lane still reads at a glance ("January 2027 · 80").
  */
-function DecisionLaneCards({ apps, today, pending, onMove }: ViewProps) {
+function LaneCards({
+  groups,
+  today,
+  pending,
+  onMove,
+}: { groups: LaneGroup[] } & Omit<ViewProps, "apps">) {
   const [showAll, setShowAll] = useState(false);
-  const collapsible = collapses(apps.length);
-  const limit = collapsible && !showAll ? COLLAPSED_ROWS : apps.length;
-  const groups = decisionGroups(apps);
-  // Cards before each group, so the limit spans groups in order.
-  const offsets = groups.map((_, i) =>
-    groups.slice(0, i).reduce((sum, g) => sum + g.apps.length, 0)
-  );
+  const footerRef = useRef<HTMLDivElement>(null);
+  const total = groups.reduce((sum, g) => sum + g.apps.length, 0);
+  const collapsible = collapses(total, LANE_CARDS);
+  const collapsed = collapsible && !showAll;
+  const limited = limitGroups(groups, collapsed ? LANE_CARDS : total);
+  const held = limited.filter((g) => g.hidden > 0);
+  const hiddenTotal = held.reduce((sum, g) => sum + g.hidden, 0);
+
+  function toggle() {
+    setShowAll(!showAll);
+    // Collapsing a long lane would leave the reader far below its end.
+    if (showAll) {
+      requestAnimationFrame(() => footerRef.current?.scrollIntoView({ block: "nearest" }));
+    }
+  }
+
   return (
     <>
-      {groups.map((group, groupIndex) => {
-        const shown = group.apps.slice(0, Math.max(0, limit - offsets[groupIndex]));
-        return (
-          <Fragment key={group.value}>
-            <h3
-              className={cn(
-                "mx-1 flex justify-between text-[11px] font-semibold uppercase leading-4 tracking-wider text-gray-600",
-                groupIndex > 0 ? "mt-1.5" : "mt-0.5"
+      {limited.map(
+        (group) =>
+          group.shown.length > 0 && (
+            <Fragment key={group.id}>
+              {group.label && (
+                <h3 className="mx-1 mt-1.5 flex justify-between gap-2 text-[11px] font-semibold uppercase leading-4 tracking-wider text-gray-600 first:mt-0.5">
+                  <span className="truncate">{group.label}</span>
+                  <span className="tabular-nums">{group.apps.length}</span>
+                </h3>
               )}
-            >
-              <span>{group.label}</span>
-              <span className="tabular-nums">{group.apps.length}</span>
-            </h3>
-            {shown.map((app) => (
-              <SeasonCard key={app.id} app={app} today={today} pending={pending} onMove={onMove} />
-            ))}
-          </Fragment>
-        );
-      })}
+              {group.shown.map((app) => (
+                <SeasonCard key={app.id} app={app} today={today} pending={pending} onMove={onMove} />
+              ))}
+            </Fragment>
+          )
+      )}
       {collapsible && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="justify-center text-primary-700"
-          aria-expanded={showAll}
-          onClick={() => setShowAll((v) => !v)}
+        <div
+          ref={footerRef}
+          className={cn(
+            collapsed && "rounded-xl border border-dashed border-gray-300 bg-white px-3 pb-1 pt-2"
+          )}
         >
-          {showAll ? "Show fewer" : `Show ${apps.length - COLLAPSED_ROWS} more`}
-        </Button>
+          {collapsed && held.some((g) => g.label) && (
+            <>
+              <p className="text-[11px] font-semibold uppercase leading-4 tracking-wider text-gray-500">
+                Not shown
+              </p>
+              <ul className="mt-1 space-y-0.5 text-xs leading-5 text-gray-700">
+                {held.map((group) => (
+                  <li key={group.id} className="flex justify-between gap-2">
+                    <span className="truncate">{group.label}</span>
+                    <span className="tabular-nums">{group.hidden}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full justify-center text-primary-700"
+            aria-expanded={showAll}
+            onClick={toggle}
+          >
+            {showAll ? "Show fewer" : `Show ${hiddenTotal} more`}
+          </Button>
+        </div>
       )}
     </>
   );
 }
 
 /**
- * The season board: the five pipeline steps as lanes. Decisions group by
- * result; withdrawn applications leave the board for the strip below it.
+ * The season board: the five pipeline steps as lanes, each grouped (open
+ * lanes by deadline, decisions by result) and capped so a full caseload
+ * stays a couple of screens tall. Withdrawn applications leave the board
+ * for the strip below it.
  */
 export function SeasonBoard({ apps, today, pending, onMove }: ViewProps) {
   return (
@@ -141,13 +179,12 @@ export function SeasonBoard({ apps, today, pending, onMove }: ViewProps) {
             emptyLabel="None at this stage"
             noun={["application", "applications"]}
           >
-            {stage.value === "decision_received" ? (
-              <DecisionLaneCards apps={laneApps} today={today} pending={pending} onMove={onMove} />
-            ) : (
-              laneApps.map((app) => (
-                <SeasonCard key={app.id} app={app} today={today} pending={pending} onMove={onMove} />
-              ))
-            )}
+            <LaneCards
+              groups={laneGroups(stage.value, laneApps, today)}
+              today={today}
+              pending={pending}
+              onMove={onMove}
+            />
           </BoardLane>
         );
       })}

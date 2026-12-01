@@ -6,10 +6,14 @@ import {
 } from "@/lib/constants/applications";
 import {
   COLLAPSED_ROWS,
+  LANE_CARDS,
   collapses,
+  deadlineGroups,
   deadlineStatus,
   decisionGroups,
   describeDeadline,
+  laneGroups,
+  limitGroups,
   matchesDueFilter,
   nameInitials,
   parseApplicationView,
@@ -194,6 +198,76 @@ describe("decisionGroups", () => {
     const groups = decisionGroups(apps);
     expect(groups.map((g) => g.label)).toEqual(["Accepted", "Deferred", "Result not recorded"]);
     expect(groups[0].apps.map((a) => a.id)).toEqual([apps[2].id, apps[1].id]);
+  });
+});
+
+describe("deadlineGroups", () => {
+  it("gives each group a short lane label and a full timeline title", () => {
+    const groups = deadlineGroups(
+      [
+        app({ deadline_at: at("2027-01-15") }),
+        app({ deadline_at: at("2026-11-02") }),
+        app({ deadline_at: at("2026-12-02") }),
+        app({ deadline_at: at("2026-12-20") }),
+        app({ deadline_at: null }),
+      ],
+      TODAY
+    );
+    expect(groups.map((g) => [g.label, g.title])).toEqual([
+      ["Past deadline", "Past deadline"],
+      ["This week", "Due this week"],
+      ["December", "Due in December"],
+      ["January 2027", "Due in January 2027"],
+      ["No deadline", "No deadline set"],
+    ]);
+  });
+});
+
+describe("board lanes", () => {
+  it("group open lanes by deadline, decisions by result, and waiting lanes as one list", () => {
+    const notStarted = [
+      app({ stage: "not_started", deadline_at: at("2027-01-01") }),
+      app({ stage: "not_started", deadline_at: at("2026-11-01") }),
+    ];
+    expect(laneGroups("not_started", notStarted, TODAY).map((g) => [g.id, g.label])).toEqual([
+      ["past", "Past deadline"],
+      ["month-2027-01", "January 2027"],
+    ]);
+
+    const decided = [
+      app({ stage: "decision_received", decision_result: "rejected" }),
+      app({ stage: "decision_received", decision_result: "accepted" }),
+    ];
+    expect(laneGroups("decision_received", decided, TODAY).map((g) => g.label)).toEqual([
+      "Accepted",
+      "Denied",
+    ]);
+
+    const submitted = [app({ stage: "submitted" }), app({ stage: "submitted" })];
+    expect(laneGroups("submitted", submitted, TODAY)).toEqual([
+      { id: "submitted", label: null, apps: submitted },
+    ]);
+    expect(laneGroups("submitted", [], TODAY)).toEqual([]);
+  });
+
+  it("fill the card limit across groups in order and count what each holds back", () => {
+    const groups = [
+      { id: "a", label: "A", apps: [app({}), app({}), app({})] },
+      { id: "b", label: "B", apps: [app({}), app({})] },
+      { id: "c", label: "C", apps: [app({})] },
+    ];
+    const limited = limitGroups(groups, 4);
+    expect(limited.map((g) => [g.id, g.shown.length, g.hidden])).toEqual([
+      ["a", 3, 0],
+      ["b", 1, 1],
+      ["c", 0, 1],
+    ]);
+    expect(limitGroups(groups, 6).every((g) => g.hidden === 0)).toBe(true);
+  });
+
+  it("collapse a lane past its card limit", () => {
+    expect(collapses(LANE_CARDS + 2, LANE_CARDS)).toBe(false);
+    expect(collapses(LANE_CARDS + 3, LANE_CARDS)).toBe(true);
   });
 });
 

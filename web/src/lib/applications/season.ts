@@ -45,14 +45,20 @@ export const DUE_FILTERS = [
   { value: "overdue", label: "Past deadline (open)" },
 ] as const;
 
-/**
- * Long read-only lists (the decision lane, the waiting and decision groups
- * on the timeline) show this many rows until expanded. A list only two
- * rows longer shows in full rather than hiding one or two behind a button.
- */
+/** The timeline's waiting and decision groups show this many rows until expanded. */
 export const COLLAPSED_ROWS = 5;
-export function collapses(count: number): boolean {
-  return count > COLLAPSED_ROWS + 2;
+/**
+ * Each board lane shows this many cards until expanded. A counselor's full
+ * caseload is often 150+ applications, nearly all not started early in the
+ * season; uncapped, that one lane ran tens of thousands of pixels tall.
+ */
+export const LANE_CARDS = 8;
+/**
+ * Whether a list collapses to `limit` rows. One only two rows longer shows
+ * in full rather than hiding one or two behind a button.
+ */
+export function collapses(count: number, limit: number = COLLAPSED_ROWS): boolean {
+  return count > limit + 2;
 }
 
 /** The page's two layouts; the board is the default (no `view` param). */
@@ -178,30 +184,32 @@ export function seasonSummary(apps: SeasonApplication[], today: string): SeasonS
   };
 }
 
-export type TimelineGroupKind = "past" | "week" | "month" | "undated" | "waiting" | "decided";
+export type DeadlineGroupKind = "past" | "week" | "month" | "undated";
 
-export interface TimelineGroup {
+export interface DeadlineGroup {
   /** Stable key and anchor id. */
   id: string;
-  kind: TimelineGroupKind;
+  kind: DeadlineGroupKind;
+  /** Short name for a board lane heading ("December"). */
+  label: string;
+  /** Full name for a timeline section ("Due in December"). */
   title: string;
   description: string | null;
   apps: SeasonApplication[];
 }
 
 /**
- * The deadline timeline: open applications by when they are due (past
- * deadline, this week, then month by month, then undated), followed by
- * the ones waiting on colleges and the decisions. Empty groups are left
- * out. Withdrawn applications are not part of the timeline.
+ * Open applications by when they are due: past deadline, this week (today
+ * and the six days after), then month by month, then undated, soonest
+ * first within each. Empty groups are left out. The timeline's open
+ * sections and the board's not-started and in-progress lanes share it.
  */
-export function timelineGroups(apps: SeasonApplication[], today: string): TimelineGroup[] {
-  const open = apps.filter((a) => OPEN_STAGE_VALUES.has(a.stage)).sort(byDeadline);
+export function deadlineGroups(apps: SeasonApplication[], today: string): DeadlineGroup[] {
   const past: SeasonApplication[] = [];
   const week: SeasonApplication[] = [];
   const undated: SeasonApplication[] = [];
   const months = new Map<string, SeasonApplication[]>();
-  for (const app of open) {
+  for (const app of [...apps].sort(byDeadline)) {
     const status = deadlineStatus(app.deadline_at, today);
     if (!status) undated.push(app);
     else if (status.kind === "past") past.push(app);
@@ -213,10 +221,11 @@ export function timelineGroups(apps: SeasonApplication[], today: string): Timeli
   }
 
   const todayYear = today.slice(0, 4);
-  const groups: TimelineGroup[] = [
+  const groups: DeadlineGroup[] = [
     {
       id: "past",
       kind: "past",
+      label: "Past deadline",
       title: "Past deadline",
       description: "Still open after the deadline",
       apps: past,
@@ -224,16 +233,22 @@ export function timelineGroups(apps: SeasonApplication[], today: string): Timeli
     {
       id: "week",
       kind: "week",
+      label: "This week",
       title: "Due this week",
       description: `${format(parseISO(today), "MMM d")} – ${format(parseISO(offsetDate(today, 6)), "MMM d")}`,
       apps: week,
     },
+    // Sorted input, so the months arrive in calendar order.
     ...[...months.entries()].map(([month, monthApps]) => {
-      const first = parseISO(`${month}-01`);
+      const label = format(
+        parseISO(`${month}-01`),
+        month.startsWith(todayYear) ? "MMMM" : "MMMM yyyy"
+      );
       return {
         id: `month-${month}`,
         kind: "month" as const,
-        title: `Due in ${format(first, month.startsWith(todayYear) ? "MMMM" : "MMMM yyyy")}`,
+        label,
+        title: `Due in ${label}`,
         description: null,
         apps: monthApps,
       };
@@ -241,10 +256,38 @@ export function timelineGroups(apps: SeasonApplication[], today: string): Timeli
     {
       id: "undated",
       kind: "undated",
+      label: "No deadline",
       title: "No deadline set",
       description: "Add a deadline on the application to place it on the timeline",
       apps: undated,
     },
+  ];
+  return groups.filter((g) => g.apps.length > 0);
+}
+
+export type TimelineGroupKind = DeadlineGroupKind | "waiting" | "decided";
+
+export interface TimelineGroup {
+  /** Stable key and anchor id. */
+  id: string;
+  kind: TimelineGroupKind;
+  title: string;
+  description: string | null;
+  apps: SeasonApplication[];
+}
+
+/**
+ * The deadline timeline: open applications by when they are due (see
+ * `deadlineGroups`), followed by the ones waiting on colleges and the
+ * decisions. Empty groups are left out. Withdrawn applications are not
+ * part of the timeline.
+ */
+export function timelineGroups(apps: SeasonApplication[], today: string): TimelineGroup[] {
+  const groups: TimelineGroup[] = [
+    ...deadlineGroups(
+      apps.filter((a) => OPEN_STAGE_VALUES.has(a.stage)),
+      today
+    ),
     {
       id: "waiting",
       kind: "waiting",
@@ -286,6 +329,44 @@ export function decisionGroups(apps: SeasonApplication[]) {
     apps: decided.filter((a) => !a.decision_result || !DECISION_VALUES.has(a.decision_result)),
   });
   return groups.filter((g) => g.apps.length > 0);
+}
+
+export interface LaneGroup {
+  id: string;
+  /** Heading above the group's cards; null for a lane shown as one list. */
+  label: string | null;
+  apps: SeasonApplication[];
+}
+
+/**
+ * How a board lane groups its cards: the open lanes by deadline, so the
+ * soonest work leads; the decision lane by result; the lanes waiting on
+ * colleges as one list.
+ */
+export function laneGroups(stage: string, apps: SeasonApplication[], today: string): LaneGroup[] {
+  if (OPEN_STAGE_VALUES.has(stage)) {
+    return deadlineGroups(apps, today).map((g) => ({ id: g.id, label: g.label, apps: g.apps }));
+  }
+  if (stage === "decision_received") {
+    return decisionGroups(apps).map((g) => ({ id: g.value, label: g.label, apps: g.apps }));
+  }
+  return apps.length > 0 ? [{ id: stage, label: null, apps }] : [];
+}
+
+/**
+ * A collapsed lane's cards: the first `limit` across its groups in order,
+ * with how many each group hides (its heading still counts them all).
+ */
+export function limitGroups(
+  groups: LaneGroup[],
+  limit: number
+): (LaneGroup & { shown: SeasonApplication[]; hidden: number })[] {
+  let room = limit;
+  return groups.map((group) => {
+    const shown = group.apps.slice(0, Math.max(0, room));
+    room -= shown.length;
+    return { ...group, shown, hidden: group.apps.length - shown.length };
+  });
 }
 
 /** "Maya Chen" → "MC"; first and last word, for the small student disc. */
