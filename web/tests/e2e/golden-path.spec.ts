@@ -6,6 +6,7 @@ import {
   type BrowserContext,
 } from "@playwright/test";
 import { e2eEnv } from "./helpers/env";
+import { startInterviewAiProvider } from "./helpers/ai-provider";
 import { ensureClerkUser, signInAs } from "./helpers/clerk";
 import {
   assignFirmStripeAccount,
@@ -832,6 +833,38 @@ test.describe.serial("golden path: signed family → final decision", () => {
       'form:has(input[name="start_date"])'
     );
     await editForm.locator('input[name="location_text"]').fill("Main office");
+    const summary = editForm.getByLabel("Meeting Summary", { exact: true });
+    const polish = editForm.getByRole("button", { name: "Polish", exact: true });
+    const notes = "stu to rev essay intro by Fri";
+    let savedSummary = notes;
+    await expect(polish).toBeDisabled();
+    await summary.fill(notes);
+    await editForm.getByLabel("Tone", { exact: true }).selectOption("Friendly");
+    if (process.env.ANTHROPIC_BASE_URL === "http://127.0.0.1:4319") {
+      const provider = await startInterviewAiProvider();
+      try {
+        await polish.click();
+        const draft = editForm.getByRole("region", { name: "Polished draft" });
+        await expect(draft).toBeVisible();
+        expect(provider.meetingCalls.at(-1)).toEqual({ notes, tone: "Friendly" });
+        await expect(summary).toHaveValue(notes);
+        await draft.getByRole("button", { name: "Keep my notes" }).click();
+        await expect(draft).toHaveCount(0);
+        provider.controls.fail = true;
+        await polish.click();
+        await expect(editForm.getByRole("alert")).toContainText("Polish is unavailable");
+        await expect(summary).toHaveValue(notes);
+        provider.controls.fail = false;
+        await polish.click();
+        await draft.getByRole("button", { name: "Use draft" }).click();
+        savedSummary = "The student will revise the essay introduction by Friday.";
+        await expect(summary).toHaveValue(savedSummary);
+        savedSummary += " Bring the draft to the next meeting.";
+        await summary.fill(savedSummary);
+      } finally {
+        await provider.close();
+      }
+    }
     await expect(
       editForm.getByText("Visible in the family portal")
     ).toBeVisible();
@@ -840,6 +873,7 @@ test.describe.serial("golden path: signed family → final decision", () => {
       .getByRole("button", { name: new RegExp(meetingTitle) })
       .click();
     await expect(counselor.getByText("Main office")).toBeVisible();
+    await expect(counselor.getByText(savedSummary, { exact: true })).toBeVisible();
     await expect(counselor.getByText(studentName).first()).toBeVisible();
     await expect(counselor.getByText(parent1Name).first()).toBeVisible();
     await counselor.getByRole("button", { name: "Close" }).click();

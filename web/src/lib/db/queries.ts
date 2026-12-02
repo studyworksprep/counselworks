@@ -1,4 +1,5 @@
 import type { SeasonApplication } from "../applications/season";
+import { canPolishMeetingSummary } from "../auth/meeting-summary";
 import { requireEssayAiAccess } from "../auth/essay-ai";
 import { hiddenCoachingTaskIds } from "../auth/essay-coaching";
 import { validateCoaching, type CoachingWorkspace } from "../ai/essay-coaching";
@@ -3648,6 +3649,7 @@ export async function getMeetings(filters?: {
       location_text: m.location_text,
       agenda: m.agenda,
       summary: m.summary,
+      canPolishSummary: canPolishMeetingSummary(ctx.role),
       visibility_scope: m.visibility_scope,
       booking_source: (m.booking_source as string | null) ?? "staff",
       student_id: student?.id ?? null,

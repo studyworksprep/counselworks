@@ -23,6 +23,7 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
+import { MeetingSummaryEditor } from "@/components/meetings/meeting-summary-editor";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import {
   MEETING_TYPE_COLORS,
@@ -61,6 +62,7 @@ export interface Meeting {
   location_text: string | null;
   agenda: string | null;
   summary: string | null;
+  canPolishSummary: boolean;
   visibility_scope: string;
   student_id: string | null;
   student_name: string | null;
@@ -458,18 +460,12 @@ export function MeetingDetailModal({
             />
           </div>
 
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-              Meeting Summary
-            </label>
-            <textarea
-              name="summary"
-              rows={3}
-              defaultValue={meeting.summary ?? ""}
-              placeholder="Post-meeting notes and outcomes..."
-              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
-          </div>
+          <MeetingSummaryEditor
+            key={meeting.id}
+            meetingId={meeting.id}
+            initialSummary={meeting.summary ?? ""}
+            canPolish={meeting.canPolishSummary}
+          />
 
           <div className="flex gap-3 pt-2">
             <Button type="submit" loading={isPending}>
