@@ -47,3 +47,7 @@ export const WEEKDAY_LABELS = [
 ] as const;
 
 export const BOOKING_SLOT_MINUTES = [15, 30, 45, 60, 90] as const;
+
+export const MEETING_SUMMARY_TONES = ["Direct", "Friendly", "Formal"] as const;
+export type MeetingSummaryTone = (typeof MEETING_SUMMARY_TONES)[number];
+export const MEETING_SUMMARY_POLISH_LIMIT = 8000;
