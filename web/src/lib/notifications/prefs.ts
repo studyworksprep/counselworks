@@ -14,6 +14,8 @@ export interface NotificationPrefs {
   /** Task assignments, reviews, changes, and deadline emails. */
   task_updates: boolean;
   task_reminders: boolean;
+  /** Essay comments, replies, and review decisions by email. */
+  essay_updates: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -22,6 +24,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   weekly_digest: true,
   task_updates: true,
   task_reminders: true,
+  essay_updates: true,
 };
 
 export function resolveNotificationPrefs(value: unknown): NotificationPrefs {
@@ -33,6 +36,7 @@ export function resolveNotificationPrefs(value: unknown): NotificationPrefs {
   return {
     task_updates: typeof raw.task_updates === "boolean" ? raw.task_updates : DEFAULT_NOTIFICATION_PREFS.task_updates,
     task_reminders: typeof raw.task_reminders === "boolean" ? raw.task_reminders : DEFAULT_NOTIFICATION_PREFS.task_reminders,
+    essay_updates: typeof raw.essay_updates === "boolean" ? raw.essay_updates : DEFAULT_NOTIFICATION_PREFS.essay_updates,
     message_email:
       messageEmail === "daily" || messageEmail === "off"
         ? messageEmail

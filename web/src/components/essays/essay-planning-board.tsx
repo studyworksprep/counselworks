@@ -19,6 +19,7 @@ import { saveEssayPlan } from "@/lib/actions/essay-planning";
 import { PLAN_APPROACHES, PLAN_APPROACH_LABELS, essayPlanningPath, materialConfirmed, planningSignals, type EssayPlanningBoardData, type PlanningRow } from "@/lib/essays/planning";
 import { familyVisibleEntries } from "@/lib/interview/template";
 import { collegeWorkspacePath } from "@/lib/colleges/workspace";
+import { promptQuestionText } from "@/lib/essays/prompt-text";
 import { ESSAY_STATUS_BADGES, ESSAY_STATUS_LABELS, ESSAY_STATUS_PORTAL_LABELS } from "@/lib/constants/essays";
 import { ROUND_FULL_LABELS } from "@/lib/constants/applications";
 import { formatCalendarDate, formatDate } from "@/lib/utils";
@@ -118,10 +119,12 @@ export function EssayPlanningBoard({ data, initialCollege, initialEssay }: { dat
         return <article key={row.id} id={row.essay ? `planning-${row.essay.id}` : undefined} aria-label={row.title} className="rounded-xl border border-gray-200 bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs capitalize text-gray-500">{row.requirement === "custom" ? "Assigned essay" : `${row.requirement} response`}</p><h3 className="mt-1 break-words font-semibold">{row.title}</h3></div><div className="flex flex-wrap items-center gap-2">
             {row.essay && <Badge variant={ESSAY_STATUS_BADGES[row.essay.status] ?? "default"}>{(data.surface === "staff" ? ESSAY_STATUS_LABELS : ESSAY_STATUS_PORTAL_LABELS)[row.essay.status] ?? row.essay.status}</Badge>}
-            {row.essay && data.canEdit && <EssayAiAssistance essayId={row.essay.id}/>}
-            {row.essay && data.canEdit && <Button icon={row.plan || row.entryIds.length ? "edit" : "essayPlanning"} size="sm" variant="outline" onClick={() => setEditor(row.id)}>{row.plan || row.entryIds.length ? "Edit plan" : "Plan response"}</Button>}
+            {/* A student's approved or final essay no longer offers AI planning help or a new plan.
+                A plan that exists (a counselor can still add one) stays open for the student to review. */}
+            {row.essay && data.canEdit && !(data.surface === "student" && ["approved", "final"].includes(row.essay.status)) && <EssayAiAssistance essayId={row.essay.id}/>}
+            {row.essay && data.canEdit && !(data.surface === "student" && ["approved", "final"].includes(row.essay.status) && !row.plan && !row.entryIds.length) && <Button icon={row.plan || row.entryIds.length ? "edit" : "essayPlanning"} size="sm" variant="outline" onClick={() => setEditor(row.id)}>{row.plan || row.entryIds.length ? "Edit plan" : "Plan response"}</Button>}
           </div></div>
-          <details className="mt-3"><summary className="cursor-pointer text-sm font-medium">{row.essay ? "Assigned prompt and limits" : "Prompt and limits"}</summary><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{row.promptText || "No prompt text has been added. Review the assignment with your counselor."}</p><p className="mt-2 text-xs text-gray-500">{row.wordLimit ? `${row.wordLimit} words` : "Word limit not recorded"}{row.characterLimit ? ` · ${row.characterLimit} characters` : ""}{row.textKind === "summary" ? " · Summary — confirm official wording" : ""}</p>
+          <details className="mt-3"><summary className="cursor-pointer text-sm font-medium">{row.essay ? "Assigned prompt and limits" : "Prompt and limits"}</summary><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{promptQuestionText(row.promptText) || "No prompt text has been added. Review the assignment with your counselor."}</p><p className="mt-2 text-xs text-gray-500">{row.wordLimit ? `${row.wordLimit} words` : "Word limit not recorded"}{row.characterLimit ? ` · ${row.characterLimit} characters` : ""}{row.textKind === "summary" ? " · Summary — confirm official wording" : ""}</p>
             {row.sourceUrl?.startsWith("https://") && <ArrowLink external href={row.sourceUrl} className="mt-2">Assigned requirements source</ArrowLink>}
             {row.currentPrompt && <div className="mt-3 rounded-lg bg-warning-50 p-3 text-sm"><p className="font-medium">Current published requirement</p><p className="mt-2 whitespace-pre-wrap">{row.currentPrompt.text}</p><p className="mt-2 text-xs">{row.currentPrompt.wordLimit ? `${row.currentPrompt.wordLimit} words` : ""}{row.currentPrompt.characterLimit ? ` · ${row.currentPrompt.characterLimit} characters` : ""}</p></div>}
           </details>

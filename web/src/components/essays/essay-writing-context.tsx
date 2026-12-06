@@ -26,6 +26,7 @@ import {
   type OutlineContent,
 } from "@/lib/essays/drafting";
 import { essayPlanningPath, PLAN_APPROACH_LABELS } from "@/lib/essays/planning";
+import { promptQuestionText } from "@/lib/essays/prompt-text";
 
 const linkClass =
   "text-sm font-medium text-primary-700 underline underline-offset-2";
@@ -440,6 +441,22 @@ function OutlineEditor({
   );
 }
 
+/**
+ * True when the workspace has nothing to show: a student's finished essay
+ * that never had a plan, connected material or outline. Hosts use it to leave
+ * the whole panel out instead of rendering an empty landmark.
+ */
+export function essayWritingContextIsEmpty(data: EssayDraftingData) {
+  return (
+    data.surface === "student" &&
+    ["approved", "final"].includes(data.row.essay?.status ?? "") &&
+    !data.row.plan &&
+    !data.entries.length &&
+    !data.outline &&
+    !data.decisionHref
+  );
+}
+
 export function EssayWritingContext({
   data,
   counselorOutline,
@@ -449,18 +466,38 @@ export function EssayWritingContext({
 }) {
   const [editing, setEditing] = useState(false),
     family = data.surface === "family";
+  // A student's approved or final essay no longer offers AI planning help. Its
+  // plan and outline stay reviewable (a counselor can still add a plan for the
+  // student to confirm); a finished essay with nothing planned shows no panel
+  // at all (essayWritingContextIsEmpty). Staff keep every control.
+  const studentFinished =
+    data.surface === "student" &&
+    ["approved", "final"].includes(data.row.essay?.status ?? "");
   const planPath = `${essayPlanningPath(data.studentId, data.surface)}?essay=${data.essayId}`;
+  if (essayWritingContextIsEmpty(data)) return null;
   return (
     <div className="space-y-4" aria-label="Connected writing workspace">
-      {data.canEdit && data.surface !== "family" && (
-        <div className="flex flex-wrap gap-2">
-          <EssayAiAssistance essayId={data.essayId} />
-          {(data.surface === "staff" ||
-            !["approved", "final"].includes(data.row.essay?.status ?? "")) && (
+      {data.canEdit && data.surface !== "family" && !studentFinished && (
+        <div>
+          <div className="flex flex-wrap gap-2">
+            <EssayAiAssistance essayId={data.essayId} />
             <EssaySavedCoaching
               essayId={data.essayId}
               versions={data.versions}
             />
+          </div>
+          {data.surface === "student" && (
+            <p className="mt-2 text-xs leading-5 text-gray-500">
+              AI help asks questions and points out connections. It never
+              writes your essay. It works from your interview answers and{" "}
+              <Link
+                className="font-medium text-primary-700 underline underline-offset-2"
+                href={bankPath(data)}
+              >
+                story bank
+              </Link>
+              , so add material there first.
+            </p>
           )}
         </div>
       )}
@@ -499,7 +536,9 @@ export function EssayWritingContext({
           <p className="mt-3 text-sm text-gray-500">
             {family
               ? "No planning note has been shared with family."
-              : "Choose a response angle on the planning board."}
+              : data.surface === "student"
+                ? "No plan yet. Decide what this essay should show on the planning board."
+                : "Choose a response angle on the planning board."}
           </p>
         )}
         <details className="mt-3 text-sm">
@@ -507,7 +546,7 @@ export function EssayWritingContext({
             Assigned prompt and limits
           </summary>
           <p className="mt-2 whitespace-pre-wrap break-words leading-6">
-            {data.row.promptText || "Prompt not recorded."}
+            {promptQuestionText(data.row.promptText) || "Prompt not recorded."}
           </p>
           <p className="mt-2 text-xs text-gray-500">
             {data.row.wordLimit
@@ -576,6 +615,8 @@ export function EssayWritingContext({
             <p className="text-sm text-gray-500">
               {family
                 ? "No connected material is currently shared with family."
+                : data.surface === "student"
+                ? "Stories you connect to this essay on the planning board appear here. A research-based response does not need one."
                 : "Connect stories or narratives on the planning board. Research responses can use an angle without a personal story."}
             </p>
           )}

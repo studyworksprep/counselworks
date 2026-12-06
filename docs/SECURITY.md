@@ -316,3 +316,23 @@ The Inngest supplement source check uses the existing background-job client for
 a cross-firm, college/year-only demand query. The registered destinations are
 fixed HTTPS URLs. Fetches reject redirects and send no student or firm data.
 Only staff can read staged material. Publication uses the firm review workflow.
+
+## Essay feedback replies and essay notices (migration 00072)
+
+Replies reuse `essay_feedback` and its existing restrictive tenant, coaching and
+AI-citation policies; the new `parent_feedback_id` column adds no policy. The
+insert/update guard checks thread structure for every writer, including the
+service role: a reply answers a top-level, unresolved comment on the same essay
+and version, carries no quote or coaching citation, and cannot be re-parented.
+Parents can neither read nor write a thread. `write_essay` keeps its checks and
+grants; only the status of a submission withdrawn by the student changed.
+
+`send-essay-activity-notification` runs in the allowlisted Inngest job module
+with the service-role client because it has no user session and must read the
+other side's account, role and email preference. It trusts only identifiers from
+the event, re-reads the essay, feedback and actor scoped to the event's firm,
+tells a student only about an essay shared with them, and notifies only active
+members on the correct side (the student, or the student's assigned staff).
+Parents are never recipients. No service-role call site was added elsewhere.
+See [STUDENT_ESSAY_WORKSPACE.md](STUDENT_ESSAY_WORKSPACE.md).
+

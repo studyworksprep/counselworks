@@ -64,6 +64,8 @@ export const feedbackInputSchema = z.object({
   quotedText: z.string().min(1).max(8000).nullable().optional(),
   anchorStart: z.number().int().nonnegative().nullable().optional(),
   anchorEnd: z.number().int().positive().nullable().optional(),
+  /** A reply names the top-level comment it answers; it carries no quote. */
+  parentId: z.uuid().nullable().optional(),
 });
 export type OutlineContent = z.infer<typeof outlineContentSchema>;
 export type OutlineContext = z.infer<typeof outlineContextSchema>;
@@ -86,6 +88,11 @@ export type SavedEssayVersion = {
   latestSubmitted: boolean;
   submittedAt: string | null;
   createdAt: string;
+  authorName: string;
+  /** True when the signed-in reader saved this version. */
+  authorIsViewer: boolean;
+  /** The saver's optional "what changed" note, where the reader may see it. */
+  note: string | null;
 };
 export type RevisionTask = {
   id: string;

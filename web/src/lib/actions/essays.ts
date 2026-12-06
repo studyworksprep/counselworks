@@ -14,8 +14,28 @@ import { reconcileTaskWorkflow } from "../workflows/tasks-sync";
 import { requireEssayWriteAccess } from "../auth/essays";
 import { feedbackInputSchema } from "../essays/drafting";
 import { ESSAY_STATUS_VALUES } from "../constants/essays";
+import { inngest } from "../queue/inngest";
+import { isEssayNoticeStatus } from "../notifications/essay-activity";
 
 const ESSAY_VISIBILITY = new Set(["staff", "student", "family"]);
+
+/**
+ * Tell the other side of the essay about a comment, reply or review decision.
+ * Consumer: sendEssayActivityNotificationJob (lib/queue/functions.ts), which
+ * re-reads the rows and decides who may be told. A notification failure must
+ * never fail the write it follows.
+ */
+async function emitEssayActivity(
+  event:
+    | { name: "essay/feedback.posted"; data: { firmId: string; essayId: string; actorUserId: string; feedbackId: string } }
+    | { name: "essay/status.changed"; data: { firmId: string; essayId: string; actorUserId: string; status: string } },
+) {
+  try {
+    await inngest.send(event);
+  } catch (e) {
+    console.error(`Failed to emit ${event.name}:`, e);
+  }
+}
 export async function createEssayDraft(formData: FormData) {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return { error: "Not authenticated" };
@@ -279,6 +299,9 @@ export async function updateEssayStatus(essayId: string, status: string, expecte
   const { error } = await db.rpc("write_essay", { p_firm: ctx.firmId, p_actor: ctx.dbUserId,
     p_essay: essayId, p_action: status === "in_review" ? "submit" : status, p_expected: expectedVersion, p_feedback: feedback });
   if (error) return { error: error.message || "Failed to update status" };
+  // The student hears about a review decision made here. A decision on an
+  // essay with a review task is announced by the task instead (the job checks).
+  if (isEssayNoticeStatus(status)) await emitEssayActivity({ name: "essay/status.changed", data: { firmId: ctx.firmId, essayId, actorUserId: ctx.dbUserId, status } });
   const syncError = await refreshEssayWork(db, ctx, essayId);
   return syncError ? { error: syncError } : { success: true };
 
@@ -359,6 +382,7 @@ export async function addEssayFeedback(
     quotedText?: string | null;
     anchorStart?: number | null;
     anchorEnd?: number | null;
+    parentId?: string | null;
   }
 ) {
   const ctx = await resolveUserAndFirm();
@@ -375,13 +399,39 @@ export async function addEssayFeedback(
     throw e;
   }
 
+  if (p.parentId) {
+    // A reply stays with the comment it answers: same essay, same version, no
+    // quote of its own. The database guard repeats these checks.
+    if (p.quotedText) return { error: "A reply cannot quote a passage. Add a new comment to quote the draft." };
+    const { data: parent, error: parentError } = await db.from("essay_feedback")
+      .select("id, version_number, parent_feedback_id, resolved_at")
+      .eq("id", p.parentId).eq("firm_id", ctx.firmId).eq("essay_draft_id", essayId).maybeSingle();
+    if (parentError || !parent || parent.parent_feedback_id) return { error: "That comment is no longer available. Refresh and try again. Your reply is still here." };
+    if (parent.resolved_at) return { error: "That comment was resolved. Add a new comment instead. Your reply is still here." };
+    const { data: reply, error: replyError } = await db.from("essay_feedback").insert({
+      firm_id: ctx.firmId,
+      essay_draft_id: essayId,
+      version_number: parent.version_number,
+      author_user_id: ctx.dbUserId,
+      body,
+      parent_feedback_id: parent.id,
+    }).select("id").single();
+    if (replyError || !reply) return { error: "Failed to add reply" };
+    await emitEssayActivity({ name: "essay/feedback.posted", data: { firmId: ctx.firmId, essayId, actorUserId: ctx.dbUserId, feedbackId: reply.id } });
+    revalidatePath(`/essays/${essayId}`);
+    revalidatePath(`/student-essays/${essayId}`);
+    revalidatePath("/student-essays");
+    revalidatePath("/student-dashboard");
+    return { success: true };
+  }
+
   if (!Number.isInteger(p.versionNumber) || p.versionNumber < 1) return { error: "Reload the saved draft before adding feedback." };
   const { data: version, error: versionError } = await db.from("essay_draft_versions").select("body,essay_drafts!essay_draft_versions_essay_draft_id_fkey!inner(firm_id)")
     .eq("essay_draft_id", essayId).eq("version_number", p.versionNumber).eq("essay_drafts.firm_id", ctx.firmId).maybeSingle();
   if (versionError || !version) return { error: "Save the draft before adding feedback on this version." };
   if (p.quotedText && (p.anchorStart == null || p.anchorEnd == null || version.body?.slice(p.anchorStart, p.anchorEnd) !== p.quotedText)) return { error: "Save the draft before quoting this passage, then select it again. Your comment is still here." };
 
-  const { error } = await db.from("essay_feedback").insert({
+  const { data: created, error } = await db.from("essay_feedback").insert({
     firm_id: ctx.firmId,
     essay_draft_id: essayId,
     version_number: p.versionNumber,
@@ -390,8 +440,11 @@ export async function addEssayFeedback(
     quoted_text: p.quotedText || null,
     anchor_start: p.anchorStart ?? null,
     anchor_end: p.anchorEnd ?? null,
-  });
-  if (error) return { error: "Failed to add comment" };
+  }).select("id").single();
+  if (error || !created) return { error: "Failed to add comment" };
+  await emitEssayActivity({ name: "essay/feedback.posted", data: { firmId: ctx.firmId, essayId, actorUserId: ctx.dbUserId, feedbackId: created.id } });
+  revalidatePath("/student-essays");
+  revalidatePath("/student-dashboard");
 
   revalidateCollegeWorkspaces();
   revalidatePath(`/essays/${essayId}`);
@@ -428,6 +481,8 @@ export async function resolveEssayFeedback(feedbackId: string) {
 
   revalidatePath(`/essays/${feedback.essay_draft_id}`);
   revalidatePath(`/student-essays/${feedback.essay_draft_id}`);
+  revalidatePath("/student-essays");
+  revalidatePath("/student-dashboard");
   return { success: true };
 }
 

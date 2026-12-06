@@ -5,6 +5,7 @@ import { inngest } from "./inngest";
 import {
   sendApplicationDeadlineDigestEmail,
   sendNewMessageNotificationEmail,
+  sendEssayUpdateEmail,
   sendMeetingReminderEmail,
   sendMessageDigestEmail,
   sendWeeklyFamilyDigestEmail,
@@ -15,6 +16,8 @@ import { daysPastDue, invoiceBalanceCents, isReminderDay } from "@/lib/billing/a
 import { formatCents } from "@/lib/agreements/schedule";
 import { appBaseUrl, signingLinkPath, signingLinkUrl } from "@/lib/agreements/links";
 import { resolveNotificationPrefs } from "@/lib/notifications/prefs";
+import { essayNotice, isEssayNoticeStatus, studentCanSeeEssay, type EssayActivity } from "@/lib/notifications/essay-activity";
+import { isStaffRole } from "@/lib/constants/roles";
 import { createServerClient } from "@/lib/db/client";
 import { isPlaceholderUser } from "@/lib/auth/resolve";
 import {
@@ -1441,7 +1444,168 @@ export const refreshSupplementSources = inngest.createFunction(
 );
 
 // All functions to register with the Inngest serve handler
+// ── Essay comments and review decisions ─────────────────────────────
+// Producer: emitEssayActivity in src/lib/actions/essays.ts, fired after a
+// comment or reply is posted and after a staff review decision made in the
+// essay editor (changes requested, approved, final).
+//
+// Service role (docs/SECURITY.md allowlist: Inngest jobs): the job has no user
+// session and must read the other side's account, role and email preference.
+// Every read is scoped to the event's firm, and the essay, feedback and actor
+// are re-read here rather than trusted from the event.
+//
+// Feedback belongs to the student and the counseling team, so parents are
+// never recipients. A decision on an essay that has a review task is already
+// announced by that task's notices and is not repeated here.
+export const sendEssayActivityNotificationJob = inngest.createFunction(
+  { id: "send-essay-activity-notification", retries: 3 },
+  [{ event: "essay/feedback.posted" }, { event: "essay/status.changed" }],
+  async ({ event }) => {
+    const { firmId, essayId, actorUserId } = event.data as {
+      firmId: string;
+      essayId: string;
+      actorUserId: string;
+    };
+    const db = createServerClient();
+
+    const [{ data: essay }, { data: actor }, { data: actorMembership }, { data: firm }] =
+      await Promise.all([
+        db
+          .from("essay_drafts")
+          .select("id, student_id, title, essay_type, status, visibility_scope, created_by_user_id")
+          .eq("id", essayId)
+          .eq("firm_id", firmId)
+          .maybeSingle(),
+        db.from("users").select("id, first_name, last_name").eq("id", actorUserId).maybeSingle(),
+        db
+          .from("firm_memberships")
+          .select("role")
+          .eq("firm_id", firmId)
+          .eq("user_id", actorUserId)
+          .eq("status", "active")
+          .maybeSingle(),
+        db.from("firms").select("name").eq("id", firmId).single(),
+      ]);
+    if (!essay || !actor || !actorMembership) return { skipped: "essay or actor missing" };
+
+    const actorIsStaff = isStaffRole(actorMembership.role);
+    if (!actorIsStaff && actorMembership.role !== "student") return { skipped: "actor is not part of the essay" };
+
+    let activity: EssayActivity;
+    if (event.name === "essay/feedback.posted") {
+      const { feedbackId } = event.data as { feedbackId: string };
+      const { data: feedback } = await db
+        .from("essay_feedback")
+        .select("id, body, parent_feedback_id, author_user_id")
+        .eq("id", feedbackId)
+        .eq("firm_id", firmId)
+        .eq("essay_draft_id", essayId)
+        .maybeSingle();
+      if (!feedback || feedback.author_user_id !== actorUserId) return { skipped: "feedback missing" };
+      activity = { kind: "comment", feedbackId: feedback.id, isReply: !!feedback.parent_feedback_id, text: feedback.body };
+    } else {
+      const { status } = event.data as { status: string };
+      // Only a decision that still stands is announced, and only by staff.
+      if (!actorIsStaff || !isEssayNoticeStatus(status) || essay.status !== status) return { skipped: "decision no longer current" };
+      const { count } = await db
+        .from("tasks")
+        .select("id", { count: "exact", head: true })
+        .eq("firm_id", firmId)
+        .eq("related_entity_type", "essay")
+        .eq("related_entity_id", essayId)
+        .neq("completion_mode", "simple")
+        .is("archived_at", null);
+      if ((count ?? 0) > 0) return { skipped: "announced by the review task" };
+      activity = { kind: "status", status };
+    }
+
+    // Who hears about it: the student for staff activity, the assigned
+    // counseling team for a student's comment.
+    let recipientIds: string[] = [];
+    const recipientKind = actorIsStaff ? ("student" as const) : ("staff" as const);
+    if (actorIsStaff) {
+      if (!studentCanSeeEssay(essay.visibility_scope)) return { skipped: "essay is not shared with the student" };
+      const { data: student } = await db
+        .from("students")
+        .select("user_id")
+        .eq("id", essay.student_id)
+        .eq("firm_id", firmId)
+        .maybeSingle();
+      if (student?.user_id) recipientIds = [student.user_id];
+    } else {
+      const { data: assignments } = await db
+        .from("student_staff_assignments")
+        .select("user_id")
+        .eq("firm_id", firmId)
+        .eq("student_id", essay.student_id);
+      recipientIds = (assignments ?? []).map((a) => a.user_id);
+      if (recipientIds.length === 0) recipientIds = [essay.created_by_user_id];
+    }
+    recipientIds = [...new Set(recipientIds)].filter((id) => id !== actorUserId);
+    if (recipientIds.length === 0) return { notified: 0 };
+
+    const [{ data: users }, { data: memberships }] = await Promise.all([
+      db
+        .from("users")
+        .select("id, first_name, email, auth_provider_user_id, notification_preferences_json")
+        .in("id", recipientIds),
+      db
+        .from("firm_memberships")
+        .select("user_id, role")
+        .eq("firm_id", firmId)
+        .eq("status", "active")
+        .in("user_id", recipientIds),
+    ]);
+    const roleByUser = new Map((memberships ?? []).map((m) => [m.user_id, m.role]));
+    const recipients = (users ?? []).filter((u) => {
+      const role = roleByUser.get(u.id);
+      // An active member on the right side of the essay, with a claimed account.
+      const rightSide = recipientKind === "student" ? role === "student" : !!role && isStaffRole(role);
+      return rightSide && !isPlaceholderUser(u.auth_provider_user_id);
+    });
+
+    const notice = essayNotice({
+      activity,
+      recipient: recipientKind,
+      essayId: essay.id,
+      essayTitle: essay.title || "your essay",
+      actorName: `${actor.first_name} ${actor.last_name}`.trim() || "Your counselor",
+    });
+
+    let notified = 0;
+    for (const recipient of recipients) {
+      await db.from("notifications").insert({
+        firm_id: firmId,
+        user_id: recipient.id,
+        kind: notice.kind,
+        title: notice.title,
+        body: notice.body,
+        href: notice.href,
+      });
+      notified++;
+      const prefs = resolveNotificationPrefs(recipient.notification_preferences_json);
+      if (!prefs.essay_updates || !recipient.email) continue;
+      try {
+        await sendEssayUpdateEmail({
+          email: recipient.email,
+          recipientFirstName: recipient.first_name,
+          firmName: firm?.name ?? "your counseling firm",
+          heading: notice.title,
+          detail: activity.kind === "comment" ? activity.text : notice.body,
+          portalPath: notice.href,
+        });
+      } catch (e) {
+        // The in-app notice is already recorded; an email failure must not
+        // retry the job and duplicate it.
+        console.error("Essay update email failed for", recipient.id, e);
+      }
+    }
+    return { notified };
+  }
+);
+
 export const allFunctions = [
+  sendEssayActivityNotificationJob,
   refreshSupplementSources,
   taskNotificationDeliveryJob,
   sendMessageNotificationJob,

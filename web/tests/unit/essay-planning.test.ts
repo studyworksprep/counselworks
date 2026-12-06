@@ -103,6 +103,15 @@ describe("planning gaps and story reuse", () => {
     r.plan!.approach = "experience";
     expect(planningSignals(data([r], [])).signals.get(r.id)?.gaps).toContain("Connect a story or narrative");
   });
+  it("does not count a missing plan on an approved or final essay as a planning gap", () => {
+    for (const status of ["approved", "final"]) {
+      const finished = row(1, { essay: essay(1, { status }), plan: null, entryIds: [] });
+      expect(planningSignals(data([finished], [], "staff")).signals.get(finished.id)?.gaps).toEqual([]);
+      expect(planningSignals(data([finished], [], "student")).signals.get(finished.id)?.gaps).toEqual([]);
+    }
+    const drafting = row(2, { essay: essay(2, { status: "revision_requested" }), plan: null, entryIds: [] });
+    expect(planningSignals(data([drafting], [])).signals.get(drafting.id)?.gaps).toEqual(["Choose an approach and angle"]);
+  });
   it("requires review of new requirements and revised stories independently of essay status", () => {
     const r = row(1, { requirementsChanged: true, essay: essay(1, { status: "final" }) });
     expect(planningSignals(data([r], [story(10, { revision: 2 })])).signals.get(r.id)).toMatchObject({ sourcesChanged: true, needsReview: true, reviewed: false });

@@ -1,23 +1,74 @@
 "use client";
 import { useId, useState } from "react";
 import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { formatDate } from "@/lib/utils";
 import {
   compareSavedDrafts,
+  type DraftDifference,
   type SavedEssayVersion,
 } from "@/lib/essays/drafting";
 
+/**
+ * A removed run and the added run that replaces it usually end with the same
+ * line break. Drawn as-is, the replacement text appears to start its own
+ * paragraph. Showing the removed run without that shared trailing break keeps
+ * the replacement on the line it belongs to. Display only: the comparison
+ * itself still preserves exact whitespace.
+ */
+function tidyForDisplay(chunks: DraftDifference[]): DraftDifference[] {
+  return chunks.map((chunk, i) => {
+    const next = chunks[i + 1];
+    if (chunk.kind !== "removed" || next?.kind !== "added") return chunk;
+    const trailing = chunk.text.match(/\s*\n\s*$/)?.[0];
+    if (!trailing || !next.text.endsWith(trailing)) return chunk;
+    return { ...chunk, text: `${chunk.text.slice(0, -trailing.length)} ` };
+  });
+}
+
+function versionLabel(v: SavedEssayVersion) {
+  return `Version ${v.number}${v.latestSubmitted ? " · Latest submitted" : v.submitted ? " · Submitted" : ""} · ${formatDate(v.createdAt)}`;
+}
+
+function VersionDetail({ label, version }: { label: string; version?: SavedEssayVersion }) {
+  if (!version) return null;
+  return (
+    <p className="text-xs leading-5 text-gray-500">
+      <span className="font-medium text-gray-700">{label}:</span> saved{" "}
+      {formatDate(version.createdAt)} by{" "}
+      {version.authorIsViewer ? "you" : version.authorName}
+      {version.note && (
+        <>
+          {" "}
+          · <span className="italic">“{version.note}”</span>
+        </>
+      )}
+    </p>
+  );
+}
+
 export function EssayVersionCompare({
   versions,
+  onRestore,
 }: {
   versions: SavedEssayVersion[];
+  /**
+   * Puts a saved version's text back into the editor as unsaved writing. The
+   * writer reviews it and saves; nothing in the saved history is changed.
+   */
+  onRestore?: (version: SavedEssayVersion) => void;
 }) {
   const id = useId(),
     ordered = versions.toSorted((a, b) => b.number - a.number);
+  const confirm = useConfirm();
   const [chosenFrom, setFrom] = useState(""),
     [chosenTo, setTo] = useState("");
   const from =
       chosenFrom ||
       ordered.find((v) => v.submitted && v.number !== ordered[0]?.number)?.id ||
+      // Skip a blank starting version: comparing against it marks everything as added.
+      ordered.slice(1).find((v) => v.body.trim())?.id ||
       ordered[1]?.id ||
       ordered[0]?.id ||
       "",
@@ -26,12 +77,19 @@ export function EssayVersionCompare({
     later = ordered.find((v) => v.id === to);
   const beforeText = earlier?.body ?? "",
     afterText = later?.body ?? "";
-  const chunks = compareSavedDrafts(beforeText, afterText);
+  const chunks = tidyForDisplay(compareSavedDrafts(beforeText, afterText));
   if (!versions.length) return null;
-  const options = ordered.map((v) => ({
-    value: v.id,
-    label: `Version ${v.number}${v.latestSubmitted ? " · Latest submitted" : v.submitted ? " · Submitted" : ""}`,
-  }));
+  const options = ordered.map((v) => ({ value: v.id, label: versionLabel(v) }));
+  async function restore(version: SavedEssayVersion) {
+    if (
+      await confirm({
+        title: `Restore version ${version.number}?`,
+        body: "Its text replaces what is in the editor now as unsaved writing. Your saved versions stay in the history, and nothing is saved until you choose Save Draft.",
+        confirmLabel: "Restore text",
+      })
+    )
+      onRestore?.(version);
+  }
   return (
     <section
       className="rounded-xl border border-gray-200 bg-white p-4"
@@ -66,6 +124,22 @@ export function EssayVersionCompare({
               options={options}
             />
           </div>
+          <div className="mt-3 space-y-1">
+            <VersionDetail label="Earlier" version={earlier} />
+            <VersionDetail label="Later" version={later} />
+          </div>
+          {onRestore && earlier && (
+            <div className="mt-3">
+              <Button
+                size="sm"
+                variant="outline"
+                icon="undo"
+                onClick={() => restore(earlier)}
+              >
+                Restore version {earlier.number} to the editor
+              </Button>
+            </div>
+          )}
           <p className="mt-3 text-xs text-gray-600">
             <span className="bg-success-50 px-1 text-success-800">
               Added text
@@ -80,8 +154,11 @@ export function EssayVersionCompare({
               No text changes between these saved versions.
             </p>
           ) : (
+            // A scrolling region must be reachable by keyboard.
             <div
-              className="mt-3 max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-gray-100 p-3 text-sm leading-7"
+              role="region"
+              tabIndex={0}
+              className="mt-3 max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-gray-100 p-3 text-sm leading-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               aria-label="Saved draft changes"
             >
               {chunks.map((chunk, i) =>

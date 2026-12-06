@@ -10,15 +10,18 @@ import { Badge } from "@/components/ui/badge";
 import {
   getStudentPortalData,
   getPortalNotesForStudent,
+  getStudentEssays,
 } from "@/lib/db/queries";
+import { StudentEssaysSummary } from "@/components/essays/student-essays-summary";
 import { formatCalendarDate, formatDate, formatDateTime, humanizeToken, isOverdue } from "@/lib/utils";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ROUND_FULL_LABELS, STAGE_LABELS, STAGE_TONES } from "@/lib/constants/applications";
 
 export default async function StudentDashboardPage() {
-  const [data, notes] = await Promise.all([
+  const [data, notes, essays] = await Promise.all([
     getStudentPortalData(),
     getPortalNotesForStudent(),
+    getStudentEssays(),
   ]);
 
   if (!data) {
@@ -64,6 +67,8 @@ export default async function StudentDashboardPage() {
           }
         />
       </div>
+
+      <StudentEssaysSummary essays={essays} />
 
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Tasks */}
