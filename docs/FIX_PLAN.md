@@ -1215,3 +1215,25 @@ only a follow-up question. Existing confirmation, private history and independen
 family sharing remain in effect. Migration **00070** enforces the outcome shapes
 and question-only destination while preserving earlier result JSON and acceptance.
 See [AI_NEEDS_CONTEXT.md](AI_NEEDS_CONTEXT.md) for behavior and rollout order.
+
+### Student essay writing workspace — December 5, 2026
+
+A walkthrough of the student essay pages found that submitting, getting feedback
+and revising were unclear to a student. The essay list is now grouped by what
+needs the student and says which college, how far along and whether a comment is
+waiting. The writing view keeps feedback beside a draft that grows with the
+essay, highlights quoted passages, supports replies, restores earlier versions
+and keeps save, submit and the word count on screen. A submitted essay opens
+read-only; editing it is a confirmed step, and a student's own edit returns the
+essay to Draft instead of the misleading "Revision requested". Students and the
+assigned counseling team are notified of comments, replies and review decisions
+in the bell and, by preference, by email. Parents see none of the feedback.
+
+Migration **00072** adds reply threading to `essay_feedback` (guarded, no policy
+change) and changes only the status `write_essay` gives a submission withdrawn
+by the student. One new Inngest function, `send-essay-activity-notification`,
+has producers in the essay actions. See
+[STUDENT_ESSAY_WORKSPACE.md](STUDENT_ESSAY_WORKSPACE.md) for behavior, security
+notes, what was left out and verification. Apply the migration before deploying
+the application code.
+
