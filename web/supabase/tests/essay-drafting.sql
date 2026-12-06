@@ -120,6 +120,46 @@ SELECT public.write_essay('a0000000-0000-4000-8000-000000000001','a0000000-0000-
 DO $$ BEGIN
  IF (SELECT count(*) FROM essay_submission_versions WHERE essay_id='c6000000-0000-4000-8000-000000000001')<>2 OR EXISTS(SELECT 1 FROM essay_submission_versions s JOIN essay_draft_versions v ON v.id=s.version_id WHERE s.essay_id='c6000000-0000-4000-8000-000000000001' AND v.version_number NOT IN (2,4)) THEN RAISE EXCEPTION 'Submission history mislabeled saved versions'; END IF;
 END $$;
+-- Migration 00072. A student's own change to a submitted essay withdraws the
+-- submission into their drafts; only a staff change reads as a revision request.
+SELECT public.write_essay('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000015','c6000000-0000-4000-8000-000000000001','autosave','A revised result with a typo fixed.');
+DO $$ BEGIN
+ IF (SELECT status FROM essay_drafts WHERE id='c6000000-0000-4000-8000-000000000001')<>'draft' THEN RAISE EXCEPTION 'Student edit after submission was labelled as a counselor revision request'; END IF;
+ IF (SELECT count(*) FROM essay_submission_versions WHERE essay_id='c6000000-0000-4000-8000-000000000001')<>2 THEN RAISE EXCEPTION 'Withdrawing a submission rewrote submission history'; END IF;
+END $$;
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
+SELECT pg_temp.must_fail($q$SELECT public.write_essay('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000012','c6000000-0000-4000-8000-000000000001','approved',NULL,(SELECT submitted_version_id FROM essay_drafts WHERE id='c6000000-0000-4000-8000-000000000001'))$q$);
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_student"}',true);
+SELECT public.write_essay('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000015','c6000000-0000-4000-8000-000000000001','submit');
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
+SELECT public.write_essay('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000012','c6000000-0000-4000-8000-000000000001','autosave','A counselor edit to the submitted text.');
+DO $$ BEGIN IF (SELECT status FROM essay_drafts WHERE id='c6000000-0000-4000-8000-000000000001')<>'revision_requested' THEN RAISE EXCEPTION 'Staff edit after submission did not ask the student to resubmit'; END IF; END $$;
+
+-- Migration 00072. Replies stay with the comment they answer: same essay and
+-- version, one level deep, no quote, immutable, and resolved with the thread.
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_student"}',true);
+INSERT INTO essay_feedback(id,firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES
+ ('c6000000-0000-4000-8000-000000000051','a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000015','I added one measurable change.','c6000000-0000-4000-8000-000000000050');
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000015','A reply to a reply','c6000000-0000-4000-8000-000000000051')$q$);
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',2,'a0000000-0000-4000-8000-000000000015','A reply on another version','c6000000-0000-4000-8000-000000000050')$q$);
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,quoted_text,anchor_start,anchor_end,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000015','A quoting reply','Original',0,8,'c6000000-0000-4000-8000-000000000050')$q$);
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000012','A reply written as the counselor','c6000000-0000-4000-8000-000000000050')$q$);
+SELECT pg_temp.must_fail($q$UPDATE essay_feedback SET parent_feedback_id=NULL WHERE id='c6000000-0000-4000-8000-000000000051'$q$);
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
+-- A reply cannot be attached to a comment on a different essay.
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000002',1,'a0000000-0000-4000-8000-000000000012','A reply on another essay','c6000000-0000-4000-8000-000000000050')$q$);
+INSERT INTO essay_feedback(id,firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES
+ ('c6000000-0000-4000-8000-000000000052','a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000012','That is the detail it needed.','c6000000-0000-4000-8000-000000000050');
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_parent1"}',true);
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM essay_feedback) THEN RAISE EXCEPTION 'Parent read a feedback thread'; END IF; END $$;
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000013','A parent reply','c6000000-0000-4000-8000-000000000050')$q$);
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_beta_owner"}',true);
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM essay_feedback) THEN RAISE EXCEPTION 'Cross-firm feedback read'; END IF; END $$;
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('b0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'b0000000-0000-4000-8000-000000000011','A cross-firm reply','c6000000-0000-4000-8000-000000000050')$q$);
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
+UPDATE essay_feedback SET resolved_at=now() WHERE id='c6000000-0000-4000-8000-000000000050';
+DO $$ BEGIN IF (SELECT count(*) FROM essay_feedback WHERE parent_feedback_id='c6000000-0000-4000-8000-000000000050' AND resolved_at IS NOT NULL)<>2 THEN RAISE EXCEPTION 'Resolving a comment left its replies open'; END IF; END $$;
+SELECT pg_temp.must_fail($q$INSERT INTO essay_feedback(firm_id,essay_draft_id,version_number,author_user_id,body,parent_feedback_id) VALUES ('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001',1,'a0000000-0000-4000-8000-000000000012','A reply after resolution','c6000000-0000-4000-8000-000000000050')$q$);
 SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_parent1"}',true);
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM essay_submission_versions) THEN RAISE EXCEPTION 'Parent read submission history'; END IF; END $$;
 SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
@@ -135,4 +175,4 @@ SELECT pg_temp.must_fail('SELECT * FROM essay_submission_versions');
 SELECT pg_temp.must_fail($q$SELECT public.essay_outline_context('a0000000-0000-4000-8000-000000000001','c6000000-0000-4000-8000-000000000001')$q$);
 RESET ROLE;
 ROLLBACK;
-\echo 'Connected drafting consent, source changes, feedback tasks, history privacy and writing preservation passed'
+\echo 'Connected drafting consent, source changes, feedback tasks, replies, withdrawn submissions, history privacy and writing preservation passed'
