@@ -27,7 +27,10 @@ describe("notification preference resolution (fix plan 10.4)", () => {
       weekly_digest: false,
       task_updates: true,
       task_reminders: true,
+      essay_updates: true,
     });
+    expect(resolveNotificationPrefs({ essay_updates: false }).essay_updates).toBe(false);
+    expect(resolveNotificationPrefs({ essay_updates: "no" }).essay_updates).toBe(true);
     expect(
       resolveNotificationPrefs({ meeting_reminders: false }).meeting_reminders
     ).toBe(false);

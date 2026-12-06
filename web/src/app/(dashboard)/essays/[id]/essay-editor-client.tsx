@@ -369,6 +369,14 @@ export function EssayEditorClient({
     return () => document.removeEventListener("keydown", handleKey);
   }, [hasUnsaved, handleSave]);
 
+  // A change after submission withdraws it (write_essay): say so next to the
+  // status control, where an attempted review would otherwise just be refused.
+  const latestSubmitted = drafting?.versions.find((v) => v.latestSubmitted) ?? null;
+  const changedSinceSubmission =
+    ["draft", "revision_requested"].includes(essay.status) &&
+    !!latestSubmitted &&
+    latestSubmitted.body !== essay.body;
+
   return (
     <PageShell
       title=""
@@ -547,9 +555,16 @@ export function EssayEditorClient({
                 ))}
               </select>
               <label className="mt-3 block text-sm">Review feedback (required for changes)
-                <textarea value={reviewFeedback} onChange={e => setReviewFeedback(e.target.value)} className="mt-1 w-full rounded border p-2" />
+                <textarea value={reviewFeedback} onChange={e => setReviewFeedback(e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500" />
               </label>
               {reviewError && <p role="alert" className="mt-2 text-sm text-danger-600">{reviewError}</p>}
+              {changedSinceSubmission && latestSubmitted && (
+                <p className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+                  The draft changed after version {latestSubmitted.number} was
+                  submitted, so that submission is withdrawn. The student
+                  needs to submit again before you can review it.
+                </p>
+              )}
 
             </CardContent>
           </Card>

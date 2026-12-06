@@ -331,8 +331,8 @@ export async function getStudentEssays() {
     .from("essay_drafts")
     .select(
       `id, title, essay_type, status, prompt_text, body, word_count_target,
-       word_count_limit, current_version_number, visibility_scope, created_at,
-       updated_at`
+       word_count_limit, character_count_limit, student_college_id,
+       current_version_number, visibility_scope, created_at, updated_at`
     )
     .eq("firm_id", ctx.firmId)
     .eq("student_id", studentId)
@@ -343,7 +343,58 @@ export async function getStudentEssays() {
     console.error("Failed to fetch student essays:", error);
     return [];
   }
-  return data ?? [];
+  const essays = data ?? [];
+  if (essays.length === 0) return [];
+
+  // The list says what each essay is for and whether a counselor comment is
+  // waiting. Both lookups stay inside the student's own firm and essays.
+  const essayIds = essays.map((essay) => essay.id);
+  const [colleges, feedback] = await Promise.all([
+    db
+      .from("student_colleges")
+      .select("id, colleges(name)")
+      .eq("firm_id", ctx.firmId)
+      .eq("student_id", studentId),
+    db
+      .from("essay_feedback")
+      .select("id, essay_draft_id, author_user_id, ai_source_refs, parent_feedback_id, created_at")
+      .eq("firm_id", ctx.firmId)
+      .in("essay_draft_id", essayIds)
+      .is("resolved_at", null)
+      .order("created_at", { ascending: true }),
+  ]);
+  const collegeNames = new Map<string, string>();
+  for (const row of colleges.data ?? []) {
+    const college = (Array.isArray(row.colleges) ? row.colleges[0] : row.colleges) as
+      | { name: string }
+      | null;
+    if (college?.name) collegeNames.set(row.id, college.name);
+  }
+  // Count open threads that are waiting on the student: the latest message
+  // (the comment or its newest reply) came from someone else. AI-cited
+  // feedback can be hidden from the student while its sources are unavailable
+  // (getEssayFeedback), so it is left out rather than promising a comment the
+  // essay page may not show.
+  const threads = new Map<string, { essayId: string; lastAuthor: string }>();
+  for (const row of feedback.data ?? []) {
+    if (Array.isArray(row.ai_source_refs) && row.ai_source_refs.length > 0) continue;
+    const threadId = row.parent_feedback_id ?? row.id;
+    const thread = threads.get(threadId);
+    if (thread) thread.lastAuthor = row.author_user_id;
+    else if (!row.parent_feedback_id) threads.set(threadId, { essayId: row.essay_draft_id, lastAuthor: row.author_user_id });
+  }
+  const openComments = new Map<string, number>();
+  for (const thread of threads.values()) {
+    if (thread.lastAuthor === ctx.dbUserId) continue;
+    openComments.set(thread.essayId, (openComments.get(thread.essayId) ?? 0) + 1);
+  }
+  return essays.map((essay) => ({
+    ...essay,
+    college_name: essay.student_college_id
+      ? collegeNames.get(essay.student_college_id) ?? null
+      : null,
+    open_comment_count: openComments.get(essay.id) ?? 0,
+  }));
 }
 
 export async function getStudentDocuments() {
@@ -4925,7 +4976,7 @@ export async function getStudentEssayById(id: string) {
   const { data } = await db
     .from("essay_drafts")
     .select(
-      `id, student_id, title, essay_type, status, prompt_text, body, word_count_target,
+      `id, student_id, title, essay_type, status, prompt_text, prompt_analysis, body, word_count_target,
        word_count_limit, character_count_limit, library_prompt_snapshot, student_college_id, current_version_number, visibility_scope, updated_at`
     )
     .eq("id", id)
@@ -4933,7 +4984,25 @@ export async function getStudentEssayById(id: string) {
     .eq("student_id", studentId)
     .in("visibility_scope", ["student", "family", "firm"])
     .maybeSingle();
-  return data ?? null;
+  if (!data) return null;
+
+  // The page header says which college the essay is for.
+  let collegeName: string | null = null;
+  if (data.student_college_id) {
+    const { data: link } = await db
+      .from("student_colleges")
+      .select("colleges(name)")
+      .eq("id", data.student_college_id)
+      .eq("firm_id", ctx.firmId)
+      .eq("student_id", studentId)
+      .maybeSingle();
+    const college = (Array.isArray(link?.colleges) ? link.colleges[0] : link?.colleges) as
+      | { name: string }
+      | null
+      | undefined;
+    collegeName = college?.name ?? null;
+  }
+  return { ...data, college_name: collegeName };
 }
 
 /** Recommendation-letter tracking rows for one student (staff view). */
@@ -6390,6 +6459,13 @@ export interface EssayFeedbackRow {
   created_at: string;
   author_name: string;
   author_is_staff: boolean;
+  /** True when the signed-in reader wrote this comment. */
+  author_is_viewer: boolean;
+  /** Set on a reply: the top-level comment it answers. */
+  parent_id: string | null;
+  /** Where the quote sat in the version it was written against. */
+  anchor_start: number | null;
+  anchor_end: number | null;
   ai_provenance?: EssayProvenance;
 }
 
@@ -6405,7 +6481,7 @@ export async function getEssayFeedback(
   const { data, error: feedbackError } = await db
     .from("essay_feedback")
     .select(
-      "id, version_number, body, quoted_text, ai_source_refs, resolved_at, created_at, users:author_user_id(first_name, last_name), author_user_id"
+      "id, version_number, body, quoted_text, anchor_start, anchor_end, parent_feedback_id, ai_source_refs, resolved_at, created_at, users:author_user_id(first_name, last_name), author_user_id"
     )
     .eq("firm_id", ctx.firmId)
     .eq("essay_draft_id", essayId)
@@ -6456,6 +6532,10 @@ export async function getEssayFeedback(
       created_at: f.created_at,
       author_name: user ? `${user.first_name} ${user.last_name}` : "Unknown",
       author_is_staff: staffAuthors.has(f.author_user_id),
+      author_is_viewer: f.author_user_id === ctx.dbUserId,
+      parent_id: f.parent_feedback_id,
+      anchor_start: f.anchor_start,
+      anchor_end: f.anchor_end,
       ai_provenance:Array.isArray(f.ai_source_refs)&&f.ai_source_refs.length?reviewEssayProvenance(f.ai_source_refs,sources,[],essay.student_id,ctx.role==="student"?"student":"staff"):undefined,
     };
   });
@@ -7013,6 +7093,11 @@ export async function getEssayPlanningBoard(studentId: string, editingEssayId?: 
 
 /** The editor receives only its own essay's authorized planning material.
  * Family pages never fetch feedback/history or serialize hidden context IDs. */
+function versionAuthor(users: unknown, isViewer: boolean) {
+  const user = (Array.isArray(users) ? users[0] : users) as { first_name: string; last_name: string } | null;
+  return { authorName: user ? `${user.first_name} ${user.last_name}` : "Unknown", authorIsViewer: isViewer };
+}
+
 export async function getEssayDraftingContext(essayId: string): Promise<EssayDraftingData | null> {
  const ctx = await resolveUserAndFirm(); if (!ctx) return null;
  const db = getDb();
@@ -7028,7 +7113,7 @@ export async function getEssayDraftingContext(essayId: string): Promise<EssayDra
  const [outlineResult,contextResult,versionResult,taskResult,submissionResult] = await Promise.all([
   outlineQuery.maybeSingle(),
   db.rpc("essay_outline_context",{p_firm:ctx.firmId,p_essay:essayId}),
-  family ? Promise.resolve({data:[],error:null}) : db.from("essay_draft_versions").select("id,version_number,body,created_at,essay_drafts!essay_draft_versions_essay_draft_id_fkey!inner(firm_id)")
+  family ? Promise.resolve({data:[],error:null}) : db.from("essay_draft_versions").select("id,version_number,body,commentary,created_at,created_by_user_id,users:created_by_user_id(first_name,last_name),essay_drafts!essay_draft_versions_essay_draft_id_fkey!inner(firm_id)")
    .eq("essay_draft_id",essayId).eq("essay_drafts.firm_id",ctx.firmId).order("version_number",{ascending:false}).limit(50),
   family ? Promise.resolve({data:[],error:null}) : coachingTaskScope(db.from("tasks").select("id,essay_feedback_id,title,status,owner_pending,visibility_scope"),hiddenCoachTasks)
    .eq("firm_id",ctx.firmId).eq("student_id",essay.student_id).eq("related_entity_type","essay").eq("related_entity_id",essayId).not("essay_feedback_id","is",null).is("archived_at",null),
@@ -7058,12 +7143,15 @@ export async function getEssayDraftingContext(essayId: string): Promise<EssayDra
  const signal = planningSignals(board).signals.get(row.id)!;
  const versions = versionResult.data ?? [];
  if (!family && essay.submitted_version_id && !versions.some(v=>v.id===essay.submitted_version_id)) {
-  const extra = await db.from("essay_draft_versions").select("id,version_number,body,created_at,essay_drafts!essay_draft_versions_essay_draft_id_fkey!inner(firm_id)").eq("id",essay.submitted_version_id).eq("essay_draft_id",essayId).eq("essay_drafts.firm_id",ctx.firmId).maybeSingle();
+  const extra = await db.from("essay_draft_versions").select("id,version_number,body,commentary,created_at,created_by_user_id,users:created_by_user_id(first_name,last_name),essay_drafts!essay_draft_versions_essay_draft_id_fkey!inner(firm_id)").eq("id",essay.submitted_version_id).eq("essay_draft_id",essayId).eq("essay_drafts.firm_id",ctx.firmId).maybeSingle();
   if(extra.error)throw new Error("Unable to load the submitted version");if(extra.data)versions.push(extra.data);
  }
  return {essayId,studentId:essay.student_id,decisionHref:essay.application_phase === "post_decision" && essay.application_id ? `${board.surface === "staff" ? "/applications" : `/${board.surface}-applications`}/${essay.application_id}/decisions` : null,surface:board.surface,canEdit:board.canEdit,canAssignRevisions:board.canAssign&&["student","family","firm"].includes(essay.visibility_scope)&&!["approved","final"].includes(essay.status),
   row,entries,outline,context:family?null:context,outlineStale:!family&&stale,sourcesStale:!family&&signal.sourcesChanged,requirementsChanged:row.requirementsChanged,materialNeedsReview:!family&&signal.materialReview,familyReady:!family&&familyReady,
-  versions:versions.map(v=>({id:v.id,number:v.version_number,body:v.body??"",submitted:v.id===essay.submitted_version_id||(submissionResult.data??[]).some(s=>s.version_id===v.id),latestSubmitted:v.id===essay.submitted_version_id,submittedAt:(submissionResult.data??[]).find(s=>s.version_id===v.id)?.submitted_at??null,createdAt:v.created_at})),
+  versions:versions.map(v=>({id:v.id,number:v.version_number,body:v.body??"",submitted:v.id===essay.submitted_version_id||(submissionResult.data??[]).some(s=>s.version_id===v.id),latestSubmitted:v.id===essay.submitted_version_id,submittedAt:(submissionResult.data??[]).find(s=>s.version_id===v.id)?.submitted_at??null,createdAt:v.created_at,
+   ...versionAuthor(v.users,v.created_by_user_id===ctx.dbUserId),
+   // A version note is shown to the counseling team and to the person who wrote it.
+   note:board.surface==="staff"||v.created_by_user_id===ctx.dbUserId?v.commentary??null:null})),
   tasks:(taskResult.data??[]).filter(t=>board.surface==="staff"||(!t.owner_pending&&["student","family","firm"].includes(t.visibility_scope))).map(t=>({id:t.id,feedbackId:t.essay_feedback_id!,title:t.title,status:t.status,ownerPending:t.owner_pending}))};
 }
 

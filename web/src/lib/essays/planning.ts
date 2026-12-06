@@ -36,6 +36,11 @@ export type PlanningRow = { id: string; schoolId: string | null; title: string; 
 export type EssayPlanningBoardData = { student: { id: string; name: string; graduationYear: number }; surface: TaskSurface; canEdit: boolean; canAssign: boolean;
   schools: PlanningSchool[]; rows: PlanningRow[]; entries: PlanningEntry[] };
 
+const ESSAY_FINISHED = new Set(["approved", "final"]);
+/** The story and narrative bank for each surface (the interview page's bank view). */
+export function storyBankPath(studentId: string, surface: TaskSurface) {
+  return `${surface === "staff" ? `/students/${studentId}/interview` : surface === "family" ? `/family-interview/${studentId}` : "/student-interview"}?view=bank`;
+}
 export function essayPlanningPath(studentId: string, surface: TaskSurface) {
   return surface === "staff" ? `/students/${studentId}/essays/planning` : surface === "student" ? "/student-essays/planning" : `/family-essay-planning/${studentId}`;
 }
@@ -100,7 +105,8 @@ export function planningSignals(data: EssayPlanningBoardData) {
     const overlap = row.essay && row.schoolId ? connectedStories(row.entryIds, data.entries).filter(id => (storyUse.get(id) ?? []).some(other => other.id !== row.id && other.schoolId === row.schoolId)) : [];
     const gaps: string[] = [];
     if (!row.essay) { if (row.requirement === "required" && data.surface !== "family") gaps.push(data.surface === "staff" ? "Required response not assigned" : "Required response not assigned to you"); }
-    else if (data.surface !== "family") {
+    // An approved or final essay no longer needs a plan: a missing angle on finished writing is not a gap.
+    else if (data.surface !== "family" && !ESSAY_FINISHED.has(row.essay.status)) {
       if (!row.plan?.angle.trim() || row.plan.approach === "exploring") gaps.push("Choose an approach and angle");
       if (row.plan?.approach === "experience" && !row.entryIds.length) gaps.push("Connect a story or narrative");
     }

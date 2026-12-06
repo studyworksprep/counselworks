@@ -91,6 +91,7 @@ export async function updateNotificationPrefs(formData: FormData) {
   const prefs = resolveNotificationPrefs({
     task_updates: formData.get("task_updates") === "on",
     task_reminders: formData.get("task_reminders") === "on",
+    essay_updates: formData.get("essay_updates") === "on",
     message_email: formData.get("message_email"),
     meeting_reminders: formData.get("meeting_reminders") === "on",
     weekly_digest: formData.get("weekly_digest") === "on",

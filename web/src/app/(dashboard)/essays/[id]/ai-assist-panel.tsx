@@ -119,7 +119,8 @@ function PromptAnalysisSection({
               Prompt analysis
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Extract what this prompt is really asking.
+              Extract what this prompt is really asking. The student sees the
+              saved analysis beside their draft.
             </p>
           </div>
           <Button

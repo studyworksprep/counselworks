@@ -31,6 +31,7 @@ import {
   type StoryMatches,
 } from "@/lib/ai/essay-context";
 import type { OutlineContent } from "@/lib/essays/drafting";
+import { storyBankPath } from "@/lib/essays/planning";
 
 function Citations({
   workspace,
@@ -526,7 +527,16 @@ function AssistanceDialog({
               {!workspace.sources.length && (
                 <p className="text-sm text-gray-600">
                   Save interview responses or confirm stories in the story bank
-                  first.
+                  first.{" "}
+                  <Link
+                    className="font-medium text-primary-700 underline underline-offset-2"
+                    href={storyBankPath(
+                      workspace.drafting.studentId,
+                      workspace.drafting.surface,
+                    )}
+                  >
+                    Open the story and narrative bank
+                  </Link>
                 </p>
               )}
             </fieldset>

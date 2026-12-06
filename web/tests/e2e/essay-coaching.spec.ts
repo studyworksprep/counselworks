@@ -494,7 +494,8 @@ test.describe
       page
         .getByLabel("Later saved version", { exact: true })
         .locator("option")
-        .filter({ hasText: /^Version 3$/ }),
+        // The label continues with the date the version was saved.
+        .filter({ hasText: /^Version 3 · / }),
     ).toHaveCount(1);
     await page
       .getByRole("button", { name: "Saved-version coaching", exact: true })

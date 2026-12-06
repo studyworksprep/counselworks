@@ -20,6 +20,7 @@ import {
 } from "@/lib/ai/student-context";
 import type { CoachingWorkspace } from "@/lib/ai/essay-coaching";
 import type { SavedEssayVersion } from "@/lib/essays/drafting";
+import { storyBankPath } from "@/lib/essays/planning";
 
 export function EssaySavedCoaching({
   essayId,
@@ -139,7 +140,7 @@ export function EssaySavedCoaching({
                 </p>
               )}
               <Button
-                variant="secondary"
+                variant="outline"
                 onClick={close}
                 disabled={pending || saving}
               >
@@ -237,13 +238,13 @@ export function EssaySavedCoaching({
                     {workspace.prompt.characterLimit ?? "No declared"} character
                     limit
                   </p>
-                  <pre className="mt-2 whitespace-pre-wrap break-words rounded border p-3 font-sans text-sm">
+                  <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg border border-gray-200 p-3 font-sans text-sm">
                     {workspace.version.body || "This saved draft is empty."}
                   </pre>
                 </details>
                 <fieldset
                   disabled={disabled}
-                  className="space-y-2 rounded border p-3"
+                  className="space-y-2 rounded-lg border border-gray-200 p-3"
                 >
                   <legend className="px-1 text-sm font-medium">
                     Choose context to send ({selected.length}/20)
@@ -281,7 +282,13 @@ export function EssaySavedCoaching({
                   {!workspace.sources.length && (
                     <p className="text-sm">
                       Save an interview response or confirm story-bank material
-                      before selecting coaching context.
+                      before selecting coaching context.{" "}
+                      <Link
+                        className="font-medium text-primary-700 underline underline-offset-2"
+                        href={storyBankPath(workspace.studentId, workspace.surface)}
+                      >
+                        Open the story and narrative bank
+                      </Link>
                     </p>
                   )}
                 </fieldset>
@@ -298,7 +305,7 @@ export function EssaySavedCoaching({
                 {workspace.requests.map((req) => (
                   <section
                     key={req.id}
-                    className="space-y-3 rounded border p-3"
+                    className="space-y-3 rounded-lg border border-gray-200 p-3"
                     aria-label="Private coaching suggestions"
                   >
                     <p className="text-sm font-medium">

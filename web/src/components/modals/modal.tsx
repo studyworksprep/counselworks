@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { useModalHost } from "./modal-host";
 
 interface ModalProps {
   open: boolean;
@@ -51,6 +53,8 @@ export function Modal({
     return () => { dialog?.removeEventListener("keydown", handleTab); previous?.focus(); };
   }, [open, trapFocus]);
   const overlayRef = useRef<HTMLDivElement>(null);
+  // Set only on pages whose layout would trap the overlay (see ModalHost).
+  const host = useModalHost();
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
@@ -73,7 +77,7 @@ export function Modal({
   // flex-centered overlay clips tall modals at both ends with no way to
   // scroll (found by golden-path step 4: the Schedule Meeting button sat
   // permanently outside the viewport at 1280×720).
-  return (
+  const overlay = (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
       <div
         ref={overlayRef}
@@ -109,4 +113,5 @@ export function Modal({
       </div>
     </div>
   );
+  return host ? createPortal(overlay, host) : overlay;
 }
