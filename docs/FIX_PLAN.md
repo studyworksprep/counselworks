@@ -1237,3 +1237,39 @@ has producers in the essay actions. See
 notes, what was left out and verification. Apply the migration before deploying
 the application code.
 
+
+#### Production rollout — December 6, 2026
+
+After explicit user authorization, the checked-in migration 00072 was applied to
+production Counselworks (`bfgiiapopzexrrcpsmyh`) through the Supabase migration
+tool as `20261206120746` — `essay_feedback_replies_and_withdrawal`, about twenty
+seconds before [PR #89](https://github.com/studyworksprep/counselworks/pull/89)
+merged as `2f2d0d9`. The migration went first because merging starts the
+production deployment.
+
+- **Pre-flight (read-only):** migration history ended at
+  `supplement_source_checks` (00071). `guard_essay_feedback` and `write_essay`
+  matched a clean database built through 00071 (same body hash, security mode
+  and `search_path`), so replacing them overwrote nothing that existed only in
+  production. `essay_feedback` had the expected columns, two guard triggers,
+  four indexes and five policies. Production held three essays, all `draft`, and
+  no feedback rows, so no existing essay changed status.
+- **Verified afterwards (read-only):** the bodies of `guard_essay_feedback`,
+  `resolve_essay_feedback_replies` and `write_essay` hash the same as a clean
+  database built through 00072, which is how the pasted SQL was confirmed to be
+  the checked-in file. `parent_feedback_id`, its self-referencing foreign key
+  (`ON DELETE CASCADE`), `idx_essay_feedback_parent` and the
+  `resolve_essay_feedback_replies` trigger exist. The five `essay_feedback`
+  policies are unchanged and RLS is enabled. `anon` and `PUBLIC` cannot execute
+  the new trigger function. No rows were written or backfilled.
+- **Advisors:** security findings are the same ones recorded for the November 12
+  rollout above and none names an object this migration touched. The
+  performance advisor was not run.
+- **Deployment:** Vercel reported the production deployment of the merge commit
+  complete at 12:08 UTC. Signed out, the live site serves `/` and sends
+  `/student-essays`, `/student-dashboard` and `/essays` to sign-in.
+- **Not verified:** an authenticated production walk-through as student,
+  counselor and parent; that Inngest Cloud registered
+  `send-essay-activity-notification` after the deploy (until it does, comments
+  and review decisions save but send no notice); and notification email through
+  the production Resend configuration. These remain the owner's smoke test.

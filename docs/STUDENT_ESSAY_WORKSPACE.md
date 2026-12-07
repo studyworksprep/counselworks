@@ -119,3 +119,7 @@ and accessibility checks.
 
 Release order: apply migration 00072 before deploying the application code. The
 new Inngest function registers on deploy.
+
+Migration 00072 was applied to production and the application deployed on
+December 6, 2026. The rollout record, including what was not verified, is in
+[FIX_PLAN.md](FIX_PLAN.md) under "Student essay writing workspace".
