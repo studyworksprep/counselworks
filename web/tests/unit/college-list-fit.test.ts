@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { readableResponse, validateStructuredResponse } from "@/lib/interview/conversation";
+import { listProfile, parentListConflicts } from "@/lib/interview/list-profile";
+import { priorityFactor, scoreCollegeWithListProfile } from "@/lib/colleges/list-fit";
+import { questionFor, type InterviewAnswer, type StructuredResponse } from "@/lib/interview/template";
+
+const id = (n: number) => `b7300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const answer = (
+  key: string,
+  optionIds: string[],
+  importance: StructuredResponse["importance"] = "preference",
+  extra: Partial<InterviewAnswer> = {},
+): InterviewAnswer => ({
+  id: `ans-${key}`,
+  student_id: "student",
+  respondent_user_id: "student-user",
+  respondent_kind: "student",
+  question_key: key,
+  template_version: 3,
+  structured_response: { version: 2, optionIds, text: "", importance },
+  discussion_requested: false,
+  answer: optionIds.join("\n"),
+  state: "answered",
+  audience: "family",
+  revision: 1,
+  updated_at: "2026-12-13",
+  ...extra,
+});
+const college = (n: number, extra: Record<string, unknown> = {}) => ({
+  id: id(n),
+  name: `College ${n}`,
+  undergraduate_size: 8000,
+  locale_type: "City",
+  state_region: "PA",
+  institution_type: "Private nonprofit",
+  acceptance_rate: 0.12,
+  net_price_avg: 35000,
+  graduation_rate: 0.9,
+  usnews_national_rank: 21,
+  earnings_median_10yr: 95000,
+  ...extra,
+});
+
+describe("college-list interview validation", () => {
+  it("enforces choice limits, college ids and readable v3 importance", () => {
+    const fields = questionFor("LIST_FIELDS", "student")!;
+    const four = { version: 2 as const, optionIds: ["cs", "engineering", "business", "economics"], text: "", importance: "preference" as const };
+    expect(validateStructuredResponse(fields, four, "answered")).toMatch(/up to 3/);
+    expect(validateStructuredResponse(fields, { ...four, optionIds: ["cs"] }, "answered")).toBeNull();
+    const liked = questionFor("LIST_COLLEGES_LIKED", "student")!;
+    expect(validateStructuredResponse(liked, { ...four, optionIds: ["not-a-college"] }, "answered")).toMatch(/college/);
+    expect(validateStructuredResponse(liked, { ...four, optionIds: [id(1), id(1)] }, "answered")).toMatch(/once/);
+    expect(validateStructuredResponse(liked, { ...four, optionIds: [id(1)] }, "answered")).toBeNull();
+    expect(readableResponse(liked, { ...four, optionIds: [id(1)] }, { [id(1)]: "Carnegie Mellon University" })).toBe("Carnegie Mellon University");
+    const size = questionFor("LIST_SIZE", "student")!;
+    expect(readableResponse(size, { ...four, optionIds: ["medium"], importance: "requirement" })).toBe("5,000 to 15,000\nHow much it matters: Deal-breaker");
+  });
+});
+
+describe("college-list profile", () => {
+  it("uses only current, active, direct student answers", () => {
+    const list = listProfile([
+      answer("LIST_SIZE", ["medium"]),
+      answer("LIST_FIELDS", ["cs"]), // inactive: no major status answer opens it
+      answer("LIST_SETTING", ["rural"], "preference", { respondent_kind: "parent" }),
+      answer("LIST_GREEK", ["join"], "preference", { state: "declined" }),
+      answer("FIT_SIZE", ["large"], "preference", { template_version: 2 }),
+    ]);
+    expect(Object.keys(list.answers)).toEqual(["LIST_SIZE"]);
+  });
+});
+
+describe("college-list scoring", () => {
+  it("scores known catalog data, weights by priority and explains every line", () => {
+    const list = listProfile([
+      answer("LIST_SIZE", ["medium", "large"], "important"),
+      answer("LIST_SETTING", ["college_town"]),
+      answer("LIST_PRIORITIES", ["academics", "size", "location"]),
+    ]);
+    const city = scoreCollegeWithListProfile(null, college(1), list, null);
+    const remoteTown = scoreCollegeWithListProfile(null, college(2, { locale_type: "Town" }), list, null);
+    const suburb = scoreCollegeWithListProfile(null, college(3, { locale_type: "Suburb" }), list, null);
+    // A college town is never assumed from "Town" or "City": it is checked.
+    expect(city.fitComparisons.find((c) => c.questionKey === "LIST_SETTING")?.status).toBe("verify");
+    expect(remoteTown.fitComparisons.find((c) => c.questionKey === "LIST_SETTING")?.status).toBe("verify");
+    expect(suburb.fitComparisons.find((c) => c.questionKey === "LIST_SETTING")?.status).toBe("mismatch");
+    // Size is the second priority: 14 × 1.25.
+    expect(city.fitComparisons.find((c) => c.questionKey === "LIST_SIZE")?.points).toBe(18);
+    expect(city.score - remoteTown.score).toBe(0);
+    expect(suburb.score).toBeLessThan(city.score);
+    expect(priorityFactor(["academics"], "academics")).toBe(1.5);
+  });
+
+  it("removes a college only on a known deal-breaker mismatch or the student's own rule-out", () => {
+    const list = listProfile([
+      answer("LIST_REGIONS_AVOID", ["south"], "requirement"),
+      answer("LIST_TYPE", ["public"], "requirement"),
+      answer("LIST_COLLEGES_RULED_OUT", [id(9)]),
+    ]);
+    expect(scoreCollegeWithListProfile(null, college(4, { state_region: "GA", institution_type: "Public" }), list, null).excludedReasons[0]).toMatch(/avoid/);
+    expect(scoreCollegeWithListProfile(null, college(5, { institution_type: "Private nonprofit" }), list, null).excludedReasons).toHaveLength(1);
+    // Missing data is never a mismatch.
+    expect(scoreCollegeWithListProfile(null, college(6, { state_region: null, institution_type: null }), list, null).excludedReasons).toEqual([]);
+    expect(scoreCollegeWithListProfile(null, college(9, { institution_type: "Public", state_region: "PA" }), list, null).excludedReasons[0]).toMatch(/ruled this college out/);
+  });
+
+  it("checks majors and campus life per college instead of guessing, and keeps named colleges", () => {
+    const list = listProfile([
+      answer("LIST_MAJOR_STATUS", ["set"]),
+      answer("LIST_FIELDS", ["cs"], "requirement"),
+      answer("LIST_GREEK", ["join"], "important"),
+      answer("LIST_COLLEGES_LIKED", [id(7)]),
+    ]);
+    const result = scoreCollegeWithListProfile(null, college(7), list, null);
+    expect(result.namedByStudent).toBe(true);
+    expect(result.excludedReasons).toEqual([]);
+    const checks = result.fitComparisons.filter((c) => c.status === "verify").map((c) => c.questionKey);
+    expect(checks).toEqual(expect.arrayContaining(["LIST_FIELDS", "LIST_GREEK"]));
+    expect(result.fitComparisons.every((c) => c.status !== "verify" || c.points === 0)).toBe(true);
+  });
+
+  it("uses the family's home state for in-state publics and replaces duplicate profile fields", () => {
+    const list = listProfile([answer("LIST_TYPE", ["in_state"]), answer("LIST_REGIONS", ["mid_atlantic"])]);
+    const profile = { geographic_preferences: ["CA"], target_school_type: "Private" };
+    const inState = scoreCollegeWithListProfile(profile, college(8, { institution_type: "Public" }), list, "PA");
+    expect(inState.fitComparisons.find((c) => c.questionKey === "LIST_TYPE")?.status).toBe("match");
+    expect(inState.factors).not.toContain("Matches geographic preference");
+    expect(scoreCollegeWithListProfile(profile, college(8, { institution_type: "Public" }), list, null).fitComparisons.find((c) => c.questionKey === "LIST_TYPE")?.status).toBe("unknown");
+  });
+
+  it("rewards rankings and earnings only when the student made them a priority", () => {
+    const withCareer = listProfile([answer("LIST_PRIORITIES", ["career", "reputation"])]);
+    const without = listProfile([answer("LIST_PRIORITIES", ["cost"])]);
+    const a = scoreCollegeWithListProfile(null, college(10), withCareer, null);
+    const b = scoreCollegeWithListProfile(null, college(10), without, null);
+    expect(a.score - b.score).toBe(12 + 5);
+  });
+});
+
+describe("parent and student differences", () => {
+  it("flags a parent cost answer that differs from the student's", () => {
+    const conflicts = parentListConflicts([
+      answer("LIST_COST", ["no_limit"]),
+      answer("R9", ["need_aid"], "requirement", { respondent_kind: "parent", respondent_user_id: "parent-user" }),
+    ]);
+    expect(conflicts).toEqual([expect.objectContaining({ topic: "Cost", parentUserId: "parent-user" })]);
+  });
+});

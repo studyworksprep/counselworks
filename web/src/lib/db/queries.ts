@@ -7,6 +7,8 @@ import { requireEssayWriteAccess } from "../auth/essays";
 import { contextKey, contextReferenceSchema } from "../ai/student-context";
 import { essayCitation, essaySourceSchema, selectEssaySources, validateEssayAssistance, type EssayAiWorkspace, type EssayAiRequest, type EssayProvenance } from "../ai/essay-context";
 import { fitPreferences } from "../interview/fit";
+import { listProfile } from "../interview/list-profile";
+import { scoreCollegeWithListProfile } from "../colleges/list-fit";
 import { scoreCollegeWithInterview } from "../colleges/recommendation";
 import { canRecoverTaskWorkflow } from "../auth/task-recovery";
 import { requireEssayReadAccess } from "../auth/essays";
@@ -1846,6 +1848,7 @@ export async function getCollegeRecommendations(studentId: string) {
   const interview = await db.from("student_interview_answers").select("id,student_id,respondent_user_id,respondent_kind,question_key,template_version,structured_response,discussion_requested,answer,state,audience,revision,updated_at").eq("firm_id",ctx.firmId).eq("student_id",studentId).eq("respondent_kind","student");
   if(interview.error)throw new Error("Unable to load interview preferences");
   const preferences=fitPreferences((interview.data??[]) as InterviewAnswer[]);
+  const list=listProfile((interview.data??[]) as InterviewAnswer[]);
   const existingIds = new Set((existing ?? []).map((e) => e.college_id));
 
   // Fetch all colleges with scorecard data
@@ -1856,6 +1859,46 @@ export async function getCollegeRecommendations(studentId: string) {
     .order("name", { ascending: true });
 
   if (!allColleges) return { student, recommendations: [] };
+
+  // v3 interview: stage 1 college-list answers drive filtering and scoring
+  // (src/lib/colleges/list-fit.ts, unit-tested). Students who have only the
+  // earlier v2 answers keep the earlier scoring below until they redo stage 1.
+  if (list.hasAny) {
+    let homeState: string | null = null;
+    if (student.family_id) {
+      const family = await db.from("families").select("state_region").eq("firm_id", ctx.firmId).eq("id", student.family_id).maybeSingle();
+      if (family.error) throw new Error("Unable to load the family's home state");
+      homeState = family.data?.state_region?.trim().toUpperCase().slice(0, 2) || null;
+    }
+    const all = allColleges
+      .filter((c) => !existingIds.has(c.id))
+      .map((college) => ({
+        ...college,
+        ...scoreCollegeWithListProfile(profile, college, list, homeState),
+        odds: classifyAdmissionOdds(profile, college),
+      }));
+    const kept = all.filter((c) => c.excludedReasons.length === 0).sort((a, b) => b.score - a.score);
+    const named = kept.filter((c) => c.namedByStudent);
+    const top = kept.filter((c) => !c.namedByStudent).slice(0, 20);
+    const excluded = all.filter((c) => c.excludedReasons.length > 0);
+    const reasonCounts = new Map<string, number>();
+    for (const c of excluded) {
+      const key = c.excludedReasons[0].replace(/^In [A-Z]{2}, /, "In ").replace(/^[\d,]+ undergraduates \(/, "Size (").replace(/\.$/, "");
+      reasonCounts.set(key, (reasonCounts.get(key) ?? 0) + 1);
+    }
+    return {
+      student,
+      recommendations: [...named, ...top],
+      excluded: {
+        total: excluded.length,
+        reasons: [...reasonCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([reason, count]) => ({ reason, count })),
+        // The best-scoring excluded schools plus any the student named, for review.
+        colleges: [...excluded.filter((c) => c.namedByStudent), ...excluded.filter((c) => !c.namedByStudent).sort((a, b) => b.score - a.score).slice(0, 10)]
+          .map((c) => ({ id: c.id, name: c.name, state_region: c.state_region, score: c.score, reasons: c.excludedReasons, namedByStudent: c.namedByStudent })),
+      },
+      interviewVersion: 3 as const,
+    };
+  }
 
   // Score each college against the profile (pure logic in
   // src/lib/colleges/recommendation.ts, unit-tested).
@@ -6974,6 +7017,7 @@ export async function getInterviewWorkspace(studentId:string):Promise<InterviewW
    student.family_id?db.from("family_members").select("user_id").eq("firm_id",ctx.firmId).eq("family_id",student.family_id):Promise.resolve({data:[],error:null}),
    kind!=="parent"?db.from("student_story_sources").select("entry_id,original_text").eq("firm_id",ctx.firmId).eq("student_id",studentId):Promise.resolve({data:[],error:null}),
    strategy,
+   db.from("colleges").select("id,name,state_region").order("name"),
  ]);
  if(results.some(r=>r.error))throw new Error("Unable to load interview responses or stories");
  const sources=new Map((results[7].data??[]).map(s=>[s.entry_id,s.original_text]));
@@ -6996,6 +7040,8 @@ export async function getInterviewWorkspace(studentId:string):Promise<InterviewW
   followups:(results[2].data??[]) as InterviewFollowup[],checkpoints:results[3].data??[],
   respondents:(names.data??[]).filter(u=>respondents.has(u.id)).map(u=>({id:u.id,name:`${u.first_name} ${u.last_name}`,kind:u.id===student.user_id?"student" as const:"parent" as const})),
   essays:essayRows,links:(results[5].data??[]).filter(l=>entryIds.has(l.entry_id)&&essayIds.has(l.essay_id)),
+  // The global college catalog, for the stage 1 college pickers.
+  collegeOptions:((results[9].data??[]) as {id:string;name:string;state_region:string|null}[]).map(c=>({id:c.id,name:c.name,state:c.state_region})),
  };
 }
 

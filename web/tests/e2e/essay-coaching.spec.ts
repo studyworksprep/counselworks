@@ -179,7 +179,7 @@ test.describe
           student_id: student,
           respondent_user_id: studentUser,
           respondent_kind: "student",
-          question_key: "B1",
+          question_key: "B4",
           answer:
             "I repaired a workshop item with a friend and tried three designs.",
           state: "answered",
@@ -465,7 +465,7 @@ test.describe
     ).toHaveAttribute("href", `/student-tasks/${revisionTask}`);
     const d = await coach(page, 2);
     await expect(d.getByLabel("Private coaching suggestions")).toHaveCount(0);
-    await d.getByRole("checkbox", { name: /^B1 ·/ }).check();
+    await d.getByRole("checkbox", { name: /^B4 ·/ }).check();
     await ask(page);
     await expect(d.locator("blockquote")).toContainText(saved2);
     await page.setViewportSize({ width: 390, height: 844 });

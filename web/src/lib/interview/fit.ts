@@ -32,7 +32,8 @@ export const CRITERION_GAPS: Record<string, string> = {
 /** Only direct, current student responses affect scoring. No free-text classification. */
 export function fitPreferences(answers: InterviewAnswer[]): FitPreference[] {
   return answers.flatMap((a) => {
-    const q = questionFor(a.question_key, a.respondent_kind),
+    // The earlier (v2) fit questions; v3 college-list answers use list-profile.ts.
+    const q = questionFor(a.question_key, a.respondent_kind, a.template_version ?? 1),
       s = a.structured_response;
     if (
       !q?.criterion ||

@@ -8,10 +8,18 @@ import {
 } from "./template";
 
 export const IMPORTANCE_LABELS = {
+  preference: "Nice to have",
+  important: "Important",
+  requirement: "Deal-breaker",
+} as const;
+/** Labels the database wrote into v2 answers; kept so saved text still reads correctly. */
+export const V2_IMPORTANCE_LABELS = {
   preference: "A preference — I can be flexible",
   important: "Important — worth weighing carefully",
   requirement: "A requirement — please check this",
 } as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const MAX_COLLEGE_CHOICES = 15;
 export const structuredResponseSchema = z
   .object({
     version: z.literal(2),
@@ -34,8 +42,19 @@ export function validateStructuredResponse(
 ) {
   const ids = response.optionIds,
     allowed = new Set(question.options?.map((o) => o.id));
+  if (question.format === "colleges") {
+    if (new Set(ids).size !== ids.length || ids.some((id) => !UUID.test(id)))
+      return "Choose each college only once.";
+    if (ids.length > MAX_COLLEGE_CHOICES)
+      return `Choose up to ${MAX_COLLEGE_CHOICES} colleges.`;
+    if (state === "answered" && !ids.length && !response.text)
+      return "Choose a college, add a note, or come back to this.";
+    return null;
+  }
   if (new Set(ids).size !== ids.length || ids.some((id) => !allowed.has(id)))
     return "Choose each available option only once.";
+  if (question.maxChoices && ids.length > question.maxChoices)
+    return `Choose up to ${question.maxChoices}.`;
   if (
     (question.format === "single" || question.format === "confirm") &&
     ids.length > 1
@@ -67,16 +86,22 @@ export function validateStructuredResponse(
 export function readableResponse(
   question: InterviewQuestion,
   response: StructuredResponse,
+  collegeNames: Record<string, string> = {},
 ) {
-  const labels = response.optionIds.map(
-    (id, i) =>
-      `${question.format === "rank" ? `${i + 1}. ` : ""}${question.options?.find((o) => o.id === id)?.label ?? id}`,
+  const labels = response.optionIds.map((id, i) =>
+    question.format === "colleges"
+      ? (collegeNames[id] ?? id)
+      : `${question.format === "rank" ? `${i + 1}. ` : ""}${question.options?.find((o) => o.id === id)?.label ?? id}`,
   );
   return [
     ...labels,
     response.text,
     ...(question.criterion && (labels.length > 0 || response.text)
-      ? [IMPORTANCE_LABELS[response.importance]]
+      ? [
+          question.version === 2
+            ? V2_IMPORTANCE_LABELS[response.importance]
+            : `How much it matters: ${IMPORTANCE_LABELS[response.importance]}`,
+        ]
       : []),
   ]
     .filter(Boolean)
@@ -133,6 +158,28 @@ export function answerStatus(answer?: InterviewAnswer) {
   }[answer.state];
 }
 export const TOPIC_INTROS: Record<string, { title: string; intro: string }> = {
+  ACADEMICS: {
+    title: "What you want to study",
+    intro:
+      "These answers decide which colleges fit your academic plans. Not knowing yet is a real answer.",
+  },
+  PLACE: {
+    title: "Where you want to be",
+    intro: "Size, setting and distance narrow the list quickly. Pick everything that would work.",
+  },
+  CAMPUS: {
+    title: "Life on campus",
+    intro:
+      "Colleges feel very different on a Saturday night. Be honest: every answer here is a normal one.",
+  },
+  COST: {
+    title: "Cost and what you need",
+    intro: "Practical limits and support needs. Share only what helps us plan.",
+  },
+  START: {
+    title: "Where you're starting",
+    intro: "Colleges you already like or don't, and what matters most when everything else is equal.",
+  },
   A: {
     title: "A familiar starting point",
     intro:

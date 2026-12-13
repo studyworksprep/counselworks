@@ -9,11 +9,32 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
-import type { InterviewFitComparison } from "@/lib/colleges/recommendation";
+type FitComparison = {
+  questionKey: string;
+  answerId: string;
+  revision: number;
+  version: number;
+  status: string;
+  reason: string;
+  points?: number;
+};
+type Excluded = {
+  total: number;
+  reasons: { reason: string; count: number }[];
+  colleges: { id: string; name: string; state_region: string | null; score: number; reasons: string[]; namedByStudent: boolean }[];
+};
+const FIT_GROUPS = [
+  { status: "match", title: "Fits" },
+  { status: "mismatch", title: "Doesn't fit" },
+  { status: "verify", title: "To check at this college" },
+  { status: "unknown", title: "Missing data" },
+  { status: "flexible", title: "No preference" },
+] as const;
 
 interface Recommendation {
-  fitComparisons: InterviewFitComparison[];
+  fitComparisons: FitComparison[];
   requirementMismatches: number;
+  namedByStudent?: boolean;
   id: string;
   name: string;
   city: string | null;
@@ -46,11 +67,15 @@ export function RecommendClient({
   selectedStudentId,
   studentData,
   recommendations,
+  excluded,
+  interviewVersion,
 }: {
   students: { id: string; name: string }[];
   selectedStudentId: string | null;
   studentData: Record<string, unknown> | null;
   recommendations: Recommendation[];
+  excluded: Excluded | null;
+  interviewVersion: 2 | 3;
 }) {
   const router = useRouter();
 
@@ -107,7 +132,9 @@ export function RecommendClient({
         </CardContent>
       </Card>
 
-      {selectedStudentId&&<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer.</p>}
+      {selectedStudentId&&(interviewVersion===3
+        ?<p className="mb-4 text-sm text-gray-600">Ranked from the student’s college-list interview. Size, setting, region, weather, public or private, cost and academic intensity are compared with catalog data, weighted by the student’s top three priorities. A deal-breaker removes a college only when catalog data shows a mismatch. Majors, Greek life, sports, housing, support and activities are listed as checks for each college until that data is in the catalog. Colleges the student named always appear. Average net price is not a personal aid offer.</p>
+        :<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
       {!selectedStudentId ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -155,6 +182,11 @@ export function RecommendClient({
                           {[rec.city, rec.state_region].filter(Boolean).join(", ")}
                           {rec.institution_type && ` · ${rec.institution_type}`}
                         </p>
+                        {rec.namedByStudent && (
+                          <Badge variant="primary" className="mt-1 mr-1">
+                            Named by the student
+                          </Badge>
+                        )}
                         {rec.odds && (
                           <Badge
                             variant={ODDS_BADGE[rec.odds].variant}
@@ -188,7 +220,9 @@ export function RecommendClient({
                       )}
                     </div>
                   </div>
-                  {rec.fitComparisons.length>0&&<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: matches and questions to check</summary><ul className="mt-3 space-y-2">{rec.fitComparisons.map((fit,i)=><li key={i} className="text-sm"><span className="font-medium">{fit.status} · </span>{fit.reason} <Link className="text-primary-700 underline" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source {fit.questionKey}, v{fit.version}, revision {fit.revision}</Link></li>)}</ul></details>}
+                  {rec.fitComparisons.length>0&&(interviewVersion===3
+                    ?<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="text-primary-700 underline" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
+                    :<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: matches and questions to check</summary><ul className="mt-3 space-y-2">{rec.fitComparisons.map((fit,i)=><li key={i} className="text-sm"><span className="font-medium">{fit.status} · </span>{fit.reason} <Link className="text-primary-700 underline" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source {fit.questionKey}, v{fit.version}, revision {fit.revision}</Link></li>)}</ul></details>)}
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-5 mt-4 pt-3 border-t border-gray-100">
                     <div>
                       <p className="text-xs text-gray-500">Accept Rate</p>
@@ -215,6 +249,46 @@ export function RecommendClient({
               </Card>
             );
           })}
+          {excluded && excluded.total > 0 && (
+            <Card>
+              <CardContent className="py-4">
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Excluded, and why: {excluded.total} college{excluded.total === 1 ? "" : "s"}
+                  </summary>
+                  <p className="mt-2 text-xs text-gray-500">
+                    Removed by a deal-breaker that catalog data contradicts, or ruled out by the student. Change the answer in the interview to bring a college back.
+                  </p>
+                  <ul className="mt-3 space-y-1 text-sm">
+                    {excluded.reasons.map((r) => (
+                      <li key={r.reason}>
+                        {r.count} · {r.reason}
+                      </li>
+                    ))}
+                  </ul>
+                  {excluded.colleges.length > 0 && (
+                    <>
+                      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Highest-scoring excluded colleges</h4>
+                      <ul className="mt-1 space-y-2 text-sm">
+                        {excluded.colleges.map((c) => (
+                          <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              <Link href={`/college-planning/${c.id}`} className="text-primary-700 underline">{c.name}</Link>
+                              {c.namedByStudent && " · named by the student"}
+                              <span className="text-gray-500"> · {c.reasons.join(" ")}</span>
+                            </span>
+                            {selectedStudentId && (
+                              <AddToListButton collegeId={c.id} collegeName={c.name} studentId={selectedStudentId} />
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </details>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
     </PageShell>

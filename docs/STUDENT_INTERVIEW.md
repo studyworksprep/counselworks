@@ -23,6 +23,26 @@ Parent interviews use the same presentation with eight separate written prompts.
 
 Stories, narratives, strategy sections, plans and essays keep their independent consent/review controls. Sharing a response never publishes a derived item. Withdrawing response access invalidates dependent source access under the existing revision/permission rules. Shared story text does not expose its protected original snapshot.
 
+## Interview v3: a college-list stage 1 (migration 00073)
+
+Every question now has one job. **Stage 1 builds the college list**; stage 2 gathers essay material; stage 3 reviews and sets boundaries. The approved proposal is the "Counselworks interview rewrite proposal" doc (December 13, 2026).
+
+- `web/src/lib/interview/definitions-v3.json` holds 27 new `LIST_*` stage 1 questions and 29 reworded stage 2/3 questions (same keys, new version); `parent-definitions-v3.json` adds parent R9 (cost) and R10 (distance). `STUDENT_KEYS` in `template.ts` is the current interview, in order. Unchanged questions keep their v2 definition, so saved answers to them stay current.
+- **Retired** (definitions kept, answers kept and shown read-only under "Earlier answers"): all v2 stage 1 questions, plus B1, B2, B3 (now profile data), C6 and G6. I2 moved to stage 2.
+- A saved answer to an older wording of a current key is shown read-only with its original prompt. **Review and use the new format** converts it up a version; the database refuses any downgrade.
+- New formats and rules: `colleges` (catalog college ids, rendered as names, at most 15) and `maxChoices` on multi-select questions, enforced in the action and the database guard. v3 importance reads Nice to have / Important / Deal-breaker; v2 answer text keeps its original labels.
+- Stage 2 questions carry essay tags (`ESSAY_TAGS`), shown to the student as "Useful for".
+
+### How stage 1 answers build the list
+
+`list-profile.ts` reads the student's current, active `LIST_*` answers (never parent answers, outdated wordings, inactive branches, deferred/declined answers, or free text). `colleges/list-fit.ts` scores each catalog college and returns sourced lines with a status: **match / mismatch** (catalog data compared, ±8 nice to have, ±14 important, ±20 deal-breaker), **verify** (no catalog data yet: a named check for that college), **unknown** (the college is missing the value) or **flexible**. Weights are multiplied by the student's ranked priorities (1.5×, 1.25×, 1.1×). Reputation and career-outcome priorities add a rank or 10-year-earnings bonus.
+
+| Scored now (catalog data) | Checked per college until the data exists |
+| --- | --- |
+| Size bands, setting (city / suburb / rural; "college town" is checked, because federal "Town" means a remote town), region want and avoid, weather (approximate, by state), public/private and in-state public (family home state), average net price, admit rate as academic intensity, city/outdoors Saturday picks | Fields of study, direct admission, class size, distance from home, Greek life, sports, housing, student body, support services, special programs, activities |
+
+A college is **excluded** only when it is ruled out by the student or a deal-breaker contradicts known catalog data; unknown data never excludes or penalizes. Excluded colleges are summarized by reason on the recommendations page, with the best-scoring ones listed and addable. Colleges the student names always appear, badged. Students with only v2 answers keep the earlier v2 scoring until they answer the new stage 1.
+
 ## Versioned structured answers and provenance
 
 `web/src/lib/interview/definitions-v2.json` is the released v2 student definition manifest. Stable question keys, stable option IDs, format, stage/topic, source reference, optional criterion and optional branch condition live together. `template.ts` retains v1 student prompts and parent definitions. `interview_question_definitions` stores the released definitions in the database; authenticated users can only read them. Meaning/wording changes require a new definition version rather than editing released definitions.

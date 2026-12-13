@@ -229,7 +229,7 @@ test.describe.serial("Grounded story matches and connected outlines", () => {
           student_id: student,
           respondent_user_id: studentUser,
           respondent_kind: "student",
-          question_key: "B1",
+          question_key: "B4",
           answer:
             "I repaired a workshop item with a friend and tried three designs.",
           state: "answered",
@@ -395,7 +395,7 @@ test.describe.serial("Grounded story matches and connected outlines", () => {
     await dialog
       .getByRole("checkbox", { name: /^Story · A real workshop repair/ })
       .check();
-    await dialog.getByRole("checkbox", { name: /^B1 ·/ }).check();
+    await dialog.getByRole("checkbox", { name: /^B4 ·/ }).check();
     await ask(page);
     const card = dialog.getByRole("article", {
       name: "Explore a real design decision",
@@ -460,7 +460,7 @@ test.describe.serial("Grounded story matches and connected outlines", () => {
       }),
     ).toBeChecked();
     await expect(
-      outlineDialog.getByRole("checkbox", { name: /^B1 ·/ }),
+      outlineDialog.getByRole("checkbox", { name: /^B4 ·/ }),
     ).toBeChecked();
     expect(provider.calls).toHaveLength(1);
     await outlineDialog
@@ -538,9 +538,9 @@ test.describe.serial("Grounded story matches and connected outlines", () => {
       .getByRole("button", { name: "Save plan", exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
-    const link = page.getByRole("link", { name: /^B1 ·/ });
+    const link = page.getByRole("link", { name: /^B4 ·/ });
     await link.click();
-    await expect(page.locator('form[data-question="B1"]')).toBeVisible();
+    await expect(page.locator('form[data-question="B4"]')).toBeVisible();
   });
   test("student builds and edits a connected outline, then independently reviews and shares it", async ({
     page,
@@ -554,7 +554,7 @@ test.describe.serial("Grounded story matches and connected outlines", () => {
     await expect(
       dialog.getByRole("checkbox", { name: /^Story · A real workshop repair/ }),
     ).toBeChecked();
-    await expect(dialog.getByRole("checkbox", { name: /^B1 ·/ })).toBeChecked();
+    await expect(dialog.getByRole("checkbox", { name: /^B4 ·/ })).toBeChecked();
     await ask(page);
     const card = dialog.getByRole("article", {
       name: "Suggested connected outline",
@@ -712,7 +712,7 @@ test.describe.serial("Grounded story matches and connected outlines", () => {
     await dialog
       .getByRole("checkbox", { name: /^Story · A real workshop repair/ })
       .check();
-    await dialog.getByRole("checkbox", { name: /^B1 ·/ }).check();
+    await dialog.getByRole("checkbox", { name: /^B4 ·/ }).check();
     provider.controls.fail = true;
     await ask(page);
     await expect(dialog.getByRole("alert")).toContainText(

@@ -2,16 +2,22 @@ import { describe,expect,it } from "vitest";
 import { bankConsentIssue, interviewBankWriteAllowed, interviewResponseWriteAllowed } from "@/lib/auth/interview";
 import { ANSWER_STATES, STUDENT_QUESTIONS, PARENT_QUESTIONS, familyVisibleEntries, orderedPriorities, questionFor, type BankEntry } from "@/lib/interview/template";
 describe("interview template and consent",()=>{
- it("keeps all 58 original questions and four additions in exactly one stage",()=>{
-  expect(STUDENT_QUESTIONS.filter(q=>/^[A-J]\d$/.test(q.key))).toHaveLength(58);
-  expect(STUDENT_QUESTIONS).toHaveLength(76);
-  expect(new Set(STUDENT_QUESTIONS.map(q=>q.key)).size).toBe(76);
+ it("asks each current question once, in exactly one stage, with a college-list stage 1",()=>{
+  expect(STUDENT_QUESTIONS).toHaveLength(71);
+  expect(new Set(STUDENT_QUESTIONS.map(q=>q.key)).size).toBe(71);
   expect(STUDENT_QUESTIONS.every(q=>[1,2,3].includes(q.stage))).toBe(true);
+  expect(STUDENT_QUESTIONS.filter(q=>q.stage===1).every(q=>q.key.startsWith("LIST_")&&q.version===3)).toBe(true);
   expect(questionFor("A5","student")?.stage).toBe(3);
   expect(questionFor("H6","student")?.stage).toBe(2);
+  expect(questionFor("I2","student")?.stage).toBe(2);
+  // Retired questions stay readable at their released version only.
+  for(const key of ["A1","P1","FIT_FRIDAY","B1","B2","B3","C6","G6"]){
+   expect(questionFor(key,"student")).toBeUndefined();
+   expect(questionFor(key,"student",2)?.key).toBe(key);
+  }
  });
  it("keeps parent questions independent from student responses",()=>{
-  expect(PARENT_QUESTIONS).toHaveLength(8);
+  expect(PARENT_QUESTIONS.map(q=>q.key)).toEqual(["R1","R2","R3","R9","R10","R4","R5","R6","R7","R8"]);
   expect(questionFor("R1","student")).toBeUndefined();
   expect(questionFor("A1","parent")).toBeUndefined();
   expect(ANSWER_STATES).toEqual(["answered","unsure","skip","discuss","deferred","declined"]);

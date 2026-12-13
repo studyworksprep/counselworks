@@ -1,0 +1,62 @@
+[
+ {
+  "key": "R9",
+  "text": "How should cost shape your student's college list?",
+  "stage": 1,
+  "section": "R",
+  "version": 3,
+  "format": "single",
+  "options": [
+   {
+    "id": "need_aid",
+    "label": "We'll need a lot of financial aid"
+   },
+   {
+    "id": "compare",
+    "label": "Cost matters. We'll compare net prices."
+   },
+   {
+    "id": "merit",
+    "label": "We're hoping for merit scholarships"
+   },
+   {
+    "id": "no_limit",
+    "label": "Cost won't limit our choices"
+   },
+   {
+    "id": "discuss",
+    "label": "I'd rather discuss cost privately with the counselor"
+   }
+  ],
+  "criterion": "cost",
+  "help": "Pick what fits today, then say how much it matters. This stays separate from your student's answer."
+ },
+ {
+  "key": "R10",
+  "text": "How far from home are you comfortable with your student going?",
+  "stage": 1,
+  "section": "R",
+  "version": 3,
+  "format": "single",
+  "options": [
+   {
+    "id": "drive",
+    "label": "Within about a 3-hour drive"
+   },
+   {
+    "id": "flight",
+    "label": "A short flight away"
+   },
+   {
+    "id": "us",
+    "label": "Anywhere in the US"
+   },
+   {
+    "id": "world",
+    "label": "Anywhere, including outside the US"
+   }
+  ],
+  "criterion": "distance",
+  "help": "Pick what fits today, then say how much it matters. This stays separate from your student's answer."
+ }
+]
