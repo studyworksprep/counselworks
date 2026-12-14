@@ -244,7 +244,7 @@ export function ApplicationsClient({
           </div>
 
           {visible.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-gray-300 p-6 text-sm text-gray-600">
+            <p className="inset py-6 text-center text-sm text-gray-700">
               No applications match these filters.
             </p>
           ) : view === "timeline" ? (
