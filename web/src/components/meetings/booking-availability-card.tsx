@@ -86,7 +86,7 @@ export function BookingAvailabilityCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="schedule">
         <h3>Booking Availability</h3>
         <p className="mt-1 text-sm text-gray-500">
           Let the families of your assigned students book time with you from

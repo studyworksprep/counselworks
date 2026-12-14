@@ -132,7 +132,7 @@ export default async function StudentFamilyPage({ params }: Props) {
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader icon="sign">
             <h3>Service Agreement</h3>
           </CardHeader>
           <CardContent>
@@ -175,7 +175,7 @@ export default async function StudentFamilyPage({ params }: Props) {
           <InvoicesCard invoices={invoices} />
         ) : (
           <Card>
-            <CardHeader>
+            <CardHeader icon="billing">
               <h3>Invoices</h3>
             </CardHeader>
             <CardContent>

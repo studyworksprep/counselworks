@@ -83,7 +83,7 @@ export function RecommendersCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="email">
         <div className="flex items-center justify-between">
           <h3>Recommenders</h3>
           <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>

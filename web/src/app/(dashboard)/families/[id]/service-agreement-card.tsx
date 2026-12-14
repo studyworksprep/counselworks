@@ -199,7 +199,7 @@ export function ServiceAgreementCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="sign">
         <div className="flex items-center justify-between">
           <h3>Service Agreement</h3>
           {canSend && templates.length > 0 && (

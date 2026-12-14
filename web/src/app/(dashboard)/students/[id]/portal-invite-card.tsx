@@ -106,7 +106,7 @@ export function PortalInviteCard({
   return (
     <section aria-label="Student portal account">
     <Card>
-      <CardHeader>
+      <CardHeader icon="profile">
         <h3>Portal Account</h3>
       </CardHeader>
       <CardContent>

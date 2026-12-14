@@ -60,7 +60,7 @@ export default async function FamilyOverviewPage({ params }: Props) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
         <Card>
-          <CardHeader>
+          <CardHeader icon="families">
             <div className="flex items-center justify-between">
               <h3>Family Members</h3>
               <AddMemberForm familyId={id} />
@@ -131,7 +131,7 @@ export default async function FamilyOverviewPage({ params }: Props) {
         </Card>
 
         <Card>
-          <CardHeader>
+          <CardHeader icon="students">
             <h3>Students</h3>
           </CardHeader>
           <CardContent>
@@ -170,7 +170,7 @@ export default async function FamilyOverviewPage({ params }: Props) {
 
       <div className="space-y-6">
         <Card>
-          <CardHeader>
+          <CardHeader icon="email">
             <h3>Contact Information</h3>
           </CardHeader>
           <CardContent>

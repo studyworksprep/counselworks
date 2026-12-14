@@ -144,7 +144,7 @@ export function DiscoverClient({
     >
       {/* Filters */}
       <Card className="mb-6">
-        <CardHeader>
+        <CardHeader icon="filter">
           <div className="flex items-center justify-between">
             <h3>Filters</h3>
             <div className="flex gap-2">

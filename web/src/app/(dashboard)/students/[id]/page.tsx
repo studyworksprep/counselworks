@@ -2,7 +2,7 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { taskPriorityLabel } from "@/lib/constants/tasks";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { Badge } from "@/components/ui/badge";
 import { StatCard } from "@/components/cards/stat-card";
 import {
@@ -107,23 +107,27 @@ export default async function StudentOverviewPage({ params }: Props) {
 
   return (
     <>
-      <div className="mb-8 grid auto-rows-fr grid-cols-1 gap-4 @min-[28rem]/student-body:grid-cols-2 @min-[64rem]/student-body:grid-cols-4">
+      <div className="mb-8 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 @min-[64rem]/student-body:grid-cols-4">
         <StatCard
           title="Overdue tasks"
           value={overdueCount}
-          className={overdueCount > 0 ? "border-danger-200" : undefined}
+          icon="due"
+          tone={overdueCount > 0 ? "rose" : "slate"}
         />
         <StatCard
           title="Applications"
           value={student.applications.length}
+          icon="applications"
           href={`/students/${id}/applications`}
         />
         <StatCard
           title="Next deadline"
+          icon="calendar"
           value={nextDeadline ? formatCalendarDate(nextDeadline) : "—"}
         />
         <StatCard
           title="Balance due"
+          icon="billing"
           value={invoices.length > 0 ? formatCents(balance.open_cents) : "—"}
           subtitle={
             balance.overdue_cents > 0
@@ -137,15 +141,15 @@ export default async function StudentOverviewPage({ params }: Props) {
       <div className="grid grid-cols-1 gap-6 @min-[56rem]/student-body:grid-cols-2 @min-[80rem]/student-body:grid-cols-12">
         {/* Left: what needs doing */}
         <div className="min-w-0 space-y-6 @min-[80rem]/student-body:col-span-4">
-          <Card>
-            <CardHeader>
-              <h3>Upcoming Tasks</h3>
-            </CardHeader>
-            <CardContent>
+          <SectionCard
+            title="Upcoming tasks"
+            icon="tasks"
+            count={student.upcomingTasks.length || undefined}
+          >
               {student.upcomingTasks.length === 0 ? (
-                <p className="text-sm text-gray-500">No upcoming tasks.</p>
+                <SectionEmpty>No upcoming tasks.</SectionEmpty>
               ) : (
-                <ul className="space-y-3">
+                <ul className="row-list">
                   {student.upcomingTasks.map(
                     (task: {
                       id: string;
@@ -157,7 +161,7 @@ export default async function StudentOverviewPage({ params }: Props) {
                     }) => (
                       <li
                         key={task.id}
-                        className="flex flex-wrap items-start justify-between gap-2 text-sm"
+                        className="list-row text-sm"
                       >
                         <div>
                           <p className="break-words font-medium text-gray-900">{task.title}</p>
@@ -183,23 +187,21 @@ export default async function StudentOverviewPage({ params }: Props) {
                   )}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+          </SectionCard>
 
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3>Upcoming Meetings</h3>
-                <ArrowLink icon="calendar" href="/calendar">
-                  Calendar
-                </ArrowLink>
-              </div>
-            </CardHeader>
-            <CardContent>
+          <SectionCard
+            title="Upcoming meetings"
+            icon="calendar"
+            action={
+              <ArrowLink icon="calendar" href="/calendar">
+                Calendar
+              </ArrowLink>
+            }
+          >
               {meetings.length === 0 ? (
-                <p className="text-sm text-gray-500">No upcoming meetings scheduled.</p>
+                <SectionEmpty>No upcoming meetings scheduled.</SectionEmpty>
               ) : (
-                <ul className="space-y-3">
+                <ul className="row-list">
                   {meetings.map(
                     (m: {
                       id: string;
@@ -208,7 +210,7 @@ export default async function StudentOverviewPage({ params }: Props) {
                       scheduled_start_at: string | null;
                       location_text: string | null;
                     }) => (
-                      <li key={m.id} className="text-sm">
+                      <li key={m.id} className="list-row block text-sm">
                         <p className="break-words font-medium text-gray-900">{m.title}</p>
                         <p className="text-xs text-gray-500">
                           {m.scheduled_start_at
@@ -221,30 +223,28 @@ export default async function StudentOverviewPage({ params }: Props) {
                   )}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+          </SectionCard>
 
           <NotesCard notes={student.recentNotes} studentId={student.id} />
         </div>
 
         {/* Center: progress */}
         <div className="min-w-0 space-y-6 @min-[80rem]/student-body:col-span-5">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3>Applications</h3>
-                <ArrowLink icon="applications" href={`/students/${id}/applications`}>
-                  All applications
-                </ArrowLink>
-              </div>
-            </CardHeader>
-            <CardContent>
+          <SectionCard
+            title="Applications"
+            icon="applications"
+            action={
+              <ArrowLink icon="applications" href={`/students/${id}/applications`}>
+                All applications
+              </ArrowLink>
+            }
+          >
               {student.applications.length === 0 ? (
-                <p className="text-sm text-gray-500">
+                <p className="inset text-sm text-gray-600">
                   No applications yet.{" "}
                   <Link
                     href={`/students/${id}/colleges`}
-                    className="text-primary-600 hover:text-primary-700"
+                    className="link"
                   >
                     Build the college list
                   </Link>{" "}
@@ -293,22 +293,19 @@ export default async function StudentOverviewPage({ params }: Props) {
                   </table>
                 </div>
               )}
-            </CardContent>
-          </Card>
+          </SectionCard>
 
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3>Workflows</h3>
-                <ArrowLink icon="workflows" href="/workflows">
-                  Browse templates
-                </ArrowLink>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <StaffWorkflowList workflows={workflows} canRecover={!!permissionCtx && hasPermission(permissionCtx, "edit_task")} />
-            </CardContent>
-          </Card>
+          <SectionCard
+            title="Workflows"
+            icon="workflows"
+            action={
+              <ArrowLink icon="workflows" href="/workflows">
+                Browse templates
+              </ArrowLink>
+            }
+          >
+            <StaffWorkflowList workflows={workflows} canRecover={!!permissionCtx && hasPermission(permissionCtx, "edit_task")} />
+          </SectionCard>
         </div>
 
         {/* Right: people & access */}
@@ -338,15 +335,12 @@ export default async function StudentOverviewPage({ params }: Props) {
             canInvite={canManageClients}
           />
 
-          <Card>
-            <CardHeader>
-              <h3>Family</h3>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
+          <SectionCard title="Family" icon="families">
+            <div className="space-y-2 text-sm">
               {student.family_id ? (
                 <Link
                   href={`/families/${student.family_id}`}
-                  className="font-medium text-primary-600 hover:text-primary-700"
+                  className="link"
                 >
                   {familyName}
                 </Link>
@@ -359,8 +353,8 @@ export default async function StudentOverviewPage({ params }: Props) {
                   Family &amp; billing
                 </ArrowLink>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </SectionCard>
         </div>
       </div>
     </>

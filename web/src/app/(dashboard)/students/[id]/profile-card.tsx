@@ -53,7 +53,7 @@ export function ProfileCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="profile">
         <div className="flex items-center justify-between">
           <h3>Profile & Preferences</h3>
           <Button icon="edit" size="sm" variant="outline" onClick={() => setOpen(true)}>
