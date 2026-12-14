@@ -1,5 +1,6 @@
 "use client";
 
+import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
@@ -104,6 +105,7 @@ export function CompareClient({ colleges }: { colleges: CollegeData[] }) {
         </div>
       }
     >
+      <CollegePlanningTabs />
       {/* College names header */}
       <Card>
         <div className="overflow-x-auto">

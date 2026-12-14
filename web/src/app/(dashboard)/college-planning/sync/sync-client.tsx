@@ -1,5 +1,6 @@
 "use client";
 
+import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
@@ -110,19 +111,12 @@ export function SyncClient({
       title="Scorecard Data Sync"
       description="Bulk import College Scorecard data for all colleges"
       actions={
-        <div className="flex gap-2">
-          <Button icon="refresh" variant="outline" onClick={() => router.refresh()}>
-            Refresh Status
-          </Button>
-          <Button icon="back"
-            variant="outline"
-            onClick={() => router.push("/college-planning")}
-          >
-            Back to Planning
-          </Button>
-        </div>
+        <Button icon="refresh" variant="outline" onClick={() => router.refresh()}>
+          Refresh Status
+        </Button>
       }
     >
+      <CollegePlanningTabs />
       {error && (
         <Alert className="mb-4">{error}</Alert>
       )}
