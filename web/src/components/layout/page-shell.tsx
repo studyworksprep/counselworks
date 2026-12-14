@@ -20,7 +20,7 @@ export function PageShell({
   return (
     <>
       <Header title={title} description={description} actions={actions} icon={icon} />
-      <main className="p-4 sm:p-8">{children}</main>
+      <main className="px-4 pb-8 pt-5 sm:px-8 sm:pt-6">{children}</main>
     </>
   );
 }

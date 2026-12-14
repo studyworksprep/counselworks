@@ -3,8 +3,11 @@
 import { UserButton } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "./notification-bell";
-import { areaIconForPath } from "./nav-config";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { areaForPath } from "./nav-config";
+import { areaTone, TONE_TEXT } from "@/components/ui/area-tones";
+import { IconTile } from "@/components/ui/icon-tile";
+import { cn } from "@/lib/utils";
+import type { IconName } from "@/components/ui/icon";
 
 interface HeaderProps {
   title: string;
@@ -21,24 +24,36 @@ interface HeaderProps {
 
 export function Header({ title, description, actions, icon }: HeaderProps) {
   const pathname = usePathname();
-  const areaIcon = icon === false ? null : (icon ?? areaIconForPath(pathname));
+  const area = areaForPath(pathname);
+  const areaIcon = icon === false ? null : (icon ?? area?.icon ?? null);
+  // The eyebrow names the sidebar section the page sits in, in the area's
+  // color, so a person always knows which part of the product they are in.
+  const eyebrow = area ? (area.group ?? "Overview") : null;
   return (
-    <header className="border-b border-gray-200 bg-white px-4 py-4 sm:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 max-w-full items-center gap-3.5 [overflow-wrap:anywhere]">
-          {areaIcon && (
-            <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 ring-1 ring-inset ring-primary-100 sm:flex">
-              <Icon name={areaIcon} className="h-6 w-6" />
-            </span>
-          )}
+    <header className="px-4 pt-5 sm:px-8 sm:pt-7">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 max-w-full items-center gap-4 [overflow-wrap:anywhere]">
+          {areaIcon && <IconTile icon={areaIcon} size="lg" className="hidden sm:inline-flex" />}
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
+            {eyebrow && (
+              <p
+                className={cn(
+                  "text-[11px] font-bold uppercase tracking-[0.08em]",
+                  TONE_TEXT[areaTone(areaIcon ?? area?.icon)]
+                )}
+              >
+                {eyebrow}
+              </p>
+            )}
+            <h1 className="text-[1.75rem] font-bold leading-tight text-ink-900 sm:text-[2rem]">
+              {title}
+            </h1>
             {description && (
-              <p className="mt-1 text-sm text-gray-500">{description}</p>
+              <p className="mt-0.5 text-sm text-gray-600">{description}</p>
             )}
           </div>
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-4">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
           {actions}
           <NotificationBell />
           <UserButton />

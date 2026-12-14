@@ -99,12 +99,12 @@ export function QuickFind() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg bg-sidebar-hover px-3 py-2 text-sm text-sidebar-text hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
+        className="mx-3 mb-3 flex w-[calc(100%-1.5rem)] items-center gap-2 rounded-xl border border-gray-200 bg-canvas px-3 py-2 text-sm text-gray-600 hover:border-gray-300 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
         aria-label="Search students, families, colleges, messages, and documents"
       >
         <SearchIcon className="h-4 w-4 shrink-0" />
         <span className="flex-1 text-left">Search…</span>
-        <kbd className="rounded bg-black/20 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+        <kbd className="rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-600">⌘K</kbd>
       </button>
 
       {open && (

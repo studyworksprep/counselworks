@@ -126,7 +126,7 @@ test.describe.serial("Student essay workspace", () => {
     await dialog.getByLabel("What should this essay reveal?", { exact: true }).fill(`${prefix} patience with a broken radio.`);
     // The side panel stays in view while the draft scrolls. A dialog opened
     // from it must still sit above the sidebar and the draft's bottom bar.
-    await expect(page.getByRole("link", { name: "My Dashboard", exact: true }).click({ trial: true, timeout: 1500 })).rejects.toThrow();
+    await expect(page.getByRole("complementary", { name: "Main navigation" }).getByRole("link", { name: "Dashboard", exact: true }).click({ trial: true, timeout: 1500 })).rejects.toThrow();
     await dialog.getByRole("button", { name: "Save outline", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Essay outline", exact: true })).toContainText("patience with a broken radio");

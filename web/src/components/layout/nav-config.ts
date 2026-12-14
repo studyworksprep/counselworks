@@ -70,23 +70,47 @@ export const NAV: Record<ShellVariant, NavGroup[]> = {
       ],
     },
   ],
+  // Grouped like the family nav (theme refresh): twelve flat "My …" items
+  // become five short sections, and the last three (Planning, Your
+  // counselor, Account) carry the same names in both portals.
   student: [
     {
       label: null,
+      items: [{ name: "Dashboard", href: "/student-dashboard", icon: "dashboard" }],
+    },
+    {
+      label: "My story",
       items: [
-        { name: "My Dashboard", href: "/student-dashboard", icon: "dashboard" },
-        { name: "My Profile", href: "/student-profile", icon: "profile" },
-        { name: "My Interview & Stories", href: "/student-interview", icon: "interview" },
-        { name: "College List", href: "/student-colleges", icon: "colleges" },
-        { name: "My Tasks", href: "/student-tasks", icon: "tasks" },
-        { name: "My Workflows", href: "/student-workflows", icon: "workflows" },
-        { name: "My Applications", href: "/student-applications", icon: "applications" },
-        { name: "Application readiness", href: "/student-readiness", icon: "readiness" },
-        { name: "My Essays", href: "/student-essays", icon: "essays" },
-        { name: "My Documents", href: "/student-documents", icon: "documents" },
-        { name: "Messages", href: "/student-messages", icon: "messages" },
-        { name: "My settings", href: "/student-settings", icon: "settings" },
+        { name: "Profile", href: "/student-profile", icon: "profile" },
+        { name: "Interview & Stories", href: "/student-interview", icon: "interview" },
+        { name: "Essays", href: "/student-essays", icon: "essays" },
       ],
+    },
+    {
+      label: "Colleges",
+      items: [
+        { name: "College List", href: "/student-colleges", icon: "colleges" },
+        { name: "Applications", href: "/student-applications", icon: "applications" },
+        { name: "Application readiness", href: "/student-readiness", icon: "readiness" },
+      ],
+    },
+    {
+      label: "Planning",
+      items: [
+        { name: "Tasks", href: "/student-tasks", icon: "tasks" },
+        { name: "Workflows", href: "/student-workflows", icon: "workflows" },
+      ],
+    },
+    {
+      label: "Your counselor",
+      items: [
+        { name: "Messages", href: "/student-messages", icon: "messages" },
+        { name: "Documents", href: "/student-documents", icon: "documents" },
+      ],
+    },
+    {
+      label: "Account",
+      items: [{ name: "My settings", href: "/student-settings", icon: "settings" }],
     },
   ],
   // Grouped like the staff nav (parent portal rework): thirteen flat items
@@ -140,13 +164,25 @@ export interface TabItem {
 }
 
 /**
- * Phone tab bar (fix plan 9.5, parent portal rework): parents mostly open
- * the portal on phones, so below `lg` the family shell pins its four most
- * used destinations to the bottom of the screen; "More" opens the full
- * grouped drawer. Each tab reuses its sidebar item's name and area icon.
- * Staff and student shells have no tab bar.
+ * Phone tab bar (fix plan 9.5, parent portal rework; all shells since the
+ * theme refresh): below `lg` every shell pins its four most used
+ * destinations to the bottom of the screen, and "More" opens the full
+ * grouped drawer. Each tab reuses its sidebar item's href and area icon; a
+ * tab whose sidebar item the role may not see is left out (AppShell).
  */
-export const TABS: Partial<Record<ShellVariant, TabItem[]>> = {
+export const TABS: Record<ShellVariant, TabItem[]> = {
+  staff: [
+    { name: "Home", href: "/dashboard", icon: "dashboard" },
+    { name: "Students", href: "/students", icon: "students" },
+    { name: "Tasks", href: "/tasks", icon: "tasks" },
+    { name: "Messages", href: "/messages", icon: "messages" },
+  ],
+  student: [
+    { name: "Home", href: "/student-dashboard", icon: "dashboard" },
+    { name: "Tasks", href: "/student-tasks", icon: "tasks" },
+    { name: "Essays", href: "/student-essays", icon: "essays" },
+    { name: "Messages", href: "/student-messages", icon: "messages" },
+  ],
   family: [
     { name: "Home", href: "/family-dashboard", icon: "dashboard" },
     { name: "Tasks", href: "/family-tasks", icon: "tasks" },
@@ -173,20 +209,29 @@ const EXTRA_AREAS: { href: string; icon: IconName }[] = [
   { href: "/family-agreements", icon: "billing" },
 ];
 
-const AREA_PREFIXES: { href: string; icon: IconName }[] = [
+const AREA_PREFIXES: { href: string; icon: IconName; group: string | null }[] = [
   ...Object.values(NAV).flatMap((groups) =>
-    groups.flatMap((g) => g.items.map((i) => ({ href: i.href.split("#")[0], icon: i.icon })))
+    groups.flatMap((g) =>
+      g.items.map((i) => ({ href: i.href.split("#")[0], icon: i.icon, group: g.label }))
+    )
   ),
-  ...EXTRA_AREAS,
+  ...EXTRA_AREAS.map((a) => ({ ...a, group: null })),
 ]
   // Longest prefix first, so /colleges/discrepancies beats /colleges.
   .sort((a, b) => b.href.length - a.href.length);
 
-/** The area icon for a path, or null outside every area. */
-export function areaIconForPath(pathname: string | null): IconName | null {
+/** The area a path sits in: its icon and sidebar section, or null outside every area. */
+export function areaForPath(
+  pathname: string | null
+): { icon: IconName; group: string | null } | null {
   if (!pathname) return null;
   const hit = AREA_PREFIXES.find(
     (a) => pathname === a.href || pathname.startsWith(a.href + "/")
   );
-  return hit?.icon ?? null;
+  return hit ? { icon: hit.icon, group: hit.group } : null;
+}
+
+/** The area icon for a path, or null outside every area. */
+export function areaIconForPath(pathname: string | null): IconName | null {
+  return areaForPath(pathname)?.icon ?? null;
 }

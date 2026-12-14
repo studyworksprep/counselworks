@@ -8,9 +8,12 @@ import { cn } from "@/lib/utils";
 export function Wordmark({
   className,
   dark = false,
+  markOnly = false,
 }: {
   className?: string;
   dark?: boolean;
+  /** The cap glyph alone, for the collapsed sidebar. */
+  markOnly?: boolean;
 }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
@@ -32,14 +35,16 @@ export function Wordmark({
           strokeLinecap="round"
         />
       </svg>
-      <span
-        className={cn(
-          "text-lg font-bold tracking-tight",
-          dark ? "text-white" : "text-gray-900"
-        )}
-      >
-        CounselWorks
-      </span>
+      {!markOnly && (
+        <span
+          className={cn(
+            "font-display text-xl font-bold tracking-tight",
+            dark ? "text-white" : "text-ink-900"
+          )}
+        >
+          CounselWorks
+        </span>
+      )}
     </span>
   );
 }

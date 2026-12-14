@@ -9,7 +9,7 @@ export function Card({ children, className }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-gray-200 bg-white shadow-sm",
+        "rounded-2xl border border-gray-200 bg-white shadow-card",
         className
       )}
     >
@@ -20,7 +20,7 @@ export function Card({ children, className }: CardProps) {
 
 export function CardHeader({ children, className }: CardProps) {
   return (
-    <div className={cn("border-b border-gray-200 px-6 py-4", className)}>
+    <div className={cn("px-6 pb-1 pt-5 text-ink-900", className)}>
       {children}
     </div>
   );

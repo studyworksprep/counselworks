@@ -26,8 +26,9 @@ describe("icon system", () => {
         expect(tab.icon).toBe(item!.icon);
       }
     }
-    // Only the parent portal has a tab bar.
-    expect(Object.keys(TABS)).toEqual(["family"]);
+    // Every shell has a phone tab bar of at most four destinations.
+    expect(Object.keys(TABS).sort()).toEqual(["family", "staff", "student"]);
+    for (const tabs of Object.values(TABS)) expect(tabs.length).toBeLessThanOrEqual(4);
   });
 
   it("groups the family sidebar into labeled sections", () => {
@@ -39,6 +40,18 @@ describe("icon system", () => {
       "Account",
     ]);
     expect(NAV.family.flatMap((g) => g.items)).toHaveLength(13);
+  });
+
+  it("groups the student sidebar like the family one", () => {
+    expect(NAV.student.map((g) => g.label)).toEqual([
+      null,
+      "My story",
+      "Colleges",
+      "Planning",
+      "Your counselor",
+      "Account",
+    ]);
+    expect(NAV.student.flatMap((g) => g.items)).toHaveLength(12);
   });
 
   it("titles each page with the icon of the area it sits in", () => {
