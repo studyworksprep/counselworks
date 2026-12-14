@@ -170,7 +170,7 @@ export function ImportClient({ template }: { template: string }) {
                     <div className="overflow-x-auto">
                       <table className="min-w-full text-sm">
                         <thead>
-                          <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+                          <tr className="border-b border-gray-200 text-left eyebrow">
                             <th className="py-2 pr-3">Line</th>
                             <th className="py-2 pr-3">Household</th>
                             <th className="py-2 pr-3">Student</th>

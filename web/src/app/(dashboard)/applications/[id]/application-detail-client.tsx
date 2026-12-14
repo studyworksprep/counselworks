@@ -314,7 +314,7 @@ export function ApplicationDetailClient({
                       <div>
                         <Link
                           href={`/essays/${essay.id}`}
-                          className="text-sm font-medium text-primary-600 hover:text-primary-700"
+                          className="text-sm link"
                         >
                           {essay.title}
                         </Link>
@@ -462,7 +462,7 @@ export function ApplicationDetailClient({
             <CardContent>
               <Link
                 href={`/college-planning/${college?.id ?? ""}`}
-                className="text-sm font-medium text-primary-600 hover:text-primary-700"
+                className="text-sm link"
               >
                 {college?.name}
               </Link>

@@ -409,7 +409,7 @@ export function ReportsClient({
             <div className="overflow-x-auto">
               <table className="data-table">
                 <thead>
-                  <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                  <tr className="border-b border-gray-200 eyebrow">
                     <th className="py-2 pr-3">Student</th>
                     <th className="py-2 pr-3">Class</th>
                     <th className="py-2 pr-3">College</th>
@@ -432,7 +432,7 @@ export function ReportsClient({
                         {r.college_id ? (
                           <Link
                             href={`/college-planning/${r.college_id}#admissions-history`}
-                            className="text-primary-600 hover:underline"
+                            className="link"
                             title="Open this college's admission outcomes"
                           >
                             {r.college_name}
@@ -487,7 +487,7 @@ export function ReportsClient({
             <div className="overflow-x-auto">
               <table className="data-table">
                 <thead>
-                  <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                  <tr className="border-b border-gray-200 eyebrow">
                     <th className="py-2 pr-3">Student</th>
                     <th className="py-2 pr-3">Class</th>
                     <th className="py-2 pr-3 text-right">List</th>
@@ -620,7 +620,7 @@ export function ReportsClient({
                 <div className="overflow-x-auto">
                   <table className="data-table">
                     <thead>
-                      <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+                      <tr className="border-b border-gray-200 eyebrow">
                         <th className="py-2 pr-3">Family</th>
                         <th className="py-2 pr-3 text-right">Open</th>
                         <th className="py-2 pr-3 text-right">Overdue</th>

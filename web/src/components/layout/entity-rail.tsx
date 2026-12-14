@@ -111,7 +111,7 @@ export function EntityRail({
     >
       <div className="sticky top-0 flex max-h-screen flex-col">
         <div className="flex items-center justify-between px-3 pt-3">
-          <span className="px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+          <span className="px-1 eyebrow">
             {label}
           </span>
           <div className="flex items-center gap-1">

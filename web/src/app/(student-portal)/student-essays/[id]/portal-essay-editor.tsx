@@ -343,7 +343,7 @@ export function PortalEssayEditor({
                 </div>
                 {prompt && (
                   <div className="mt-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <p className="eyebrow">
                       Prompt
                     </p>
                     <p

@@ -118,7 +118,7 @@ function AttendeePicker({
       </label>
       <div className="max-h-40 space-y-1.5 overflow-y-auto panel p-3">
         {clients.length > 0 && (
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+          <p className="eyebrow">
             Student &amp; family
           </p>
         )}
@@ -137,7 +137,7 @@ function AttendeePicker({
             <Badge variant="default">{c.role}</Badge>
           </label>
         ))}
-        <p className="pt-1 text-xs font-medium uppercase tracking-wide text-gray-500">
+        <p className="pt-1 eyebrow">
           Staff
         </p>
         {staff.map((s) => (
@@ -976,7 +976,7 @@ export function CalendarClient({
                 <div className="divide-y divide-gray-100">
                   {agendaDays.map(({ key, list }) => (
                     <div key={key} className="px-6 py-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      <p className="eyebrow">
                         {format(parseISO(`${key}T00:00`), "EEEE, MMM d")}
                       </p>
                       <ul className="mt-1 space-y-1">

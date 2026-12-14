@@ -54,7 +54,7 @@ function Fact({
   // One wrapper div per dt/dd pair: the only nesting a <dl> allows.
   return (
     <div className={cn("min-w-0 rounded-xl bg-canvas px-3.5 py-3", className)}>
-      <dt className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{label}</dt>
+      <dt className="eyebrow">{label}</dt>
       <dd className="mt-1 text-sm text-gray-900">{children}</dd>
     </div>
   );

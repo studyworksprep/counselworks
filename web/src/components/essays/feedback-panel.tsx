@@ -185,7 +185,7 @@ function CommentItem({
               type="button"
               onClick={() => setReplying(true)}
               disabled={!ready}
-              className="text-xs font-medium text-primary-700 hover:underline"
+              className="text-xs link"
             >
               Reply
             </button>

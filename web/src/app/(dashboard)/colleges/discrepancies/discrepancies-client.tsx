@@ -125,13 +125,13 @@ export function DiscrepanciesClient({
     >
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <div className="tile-box px-4 py-3">
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="eyebrow">
             Pending
           </p>
           <p className="text-2xl font-semibold text-gray-900">{pendingCount}</p>
         </div>
         <div className="tile-box px-4 py-3">
-          <p className="text-xs uppercase tracking-wide text-gray-500">
+          <p className="eyebrow">
             Pending meaningful
           </p>
           <p className="text-2xl font-semibold text-gray-900">
@@ -219,7 +219,7 @@ function FilterGroup({
 }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">
+      <p className="mb-1 eyebrow">
         {label}
       </p>
       <div className="flex flex-wrap gap-1">
@@ -378,7 +378,7 @@ function ValueBlock({
         muted ? "border-gray-200 bg-gray-50" : "border-gray-200 bg-white"
       }`}
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+      <p className="eyebrow">
         {label}
       </p>
       <p className="mt-1 text-sm text-gray-900 break-words">

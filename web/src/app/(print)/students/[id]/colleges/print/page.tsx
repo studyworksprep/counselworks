@@ -104,7 +104,7 @@ export default async function CollegeListPrintPage({ params }: Props) {
               />
             )}
             <div>
-              <p className="text-xs uppercase tracking-wider text-gray-500">
+              <p className="eyebrow">
                 {firm.name}
               </p>
               <h1
@@ -124,7 +124,7 @@ export default async function CollegeListPrintPage({ params }: Props) {
         {/* Student block */}
         <section className="mt-6 grid grid-cols-2 gap-6 text-sm">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
+            <p className="eyebrow">
               Student
             </p>
             <p className="mt-1 text-lg font-semibold text-gray-900">
@@ -136,7 +136,7 @@ export default async function CollegeListPrintPage({ params }: Props) {
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
+            <p className="eyebrow">
               {counselorsToShow.length === 1 ? "Counselor" : "Counselors"}
             </p>
             {counselorsToShow.length === 0 ? (

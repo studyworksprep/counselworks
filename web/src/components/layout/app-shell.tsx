@@ -190,7 +190,7 @@ export function AppShell({
                 <>
                   <p
                     className={cn(
-                      "px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500",
+                      "px-2.5 pb-1.5 eyebrow",
                       collapsed && "lg:sr-only"
                     )}
                   >

@@ -96,7 +96,7 @@ function StatCard({
 }) {
   return (
     <div className="tile-box p-4">
-      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+      <p className="eyebrow">
         {label}
       </p>
       <p className="mt-1 text-2xl font-bold text-gray-900">{value}</p>

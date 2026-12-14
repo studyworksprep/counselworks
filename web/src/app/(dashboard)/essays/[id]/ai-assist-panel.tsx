@@ -165,13 +165,13 @@ function PromptAnalysisSection({
               )}
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+              <p className="eyebrow mb-1">
                 What the reader actually wants to know
               </p>
               <p className="text-gray-900">{analysis.underlying_question}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+              <p className="eyebrow mb-1">
                 Qualities this prompt is designed to surface
               </p>
               <ul className="list-disc pl-5 space-y-1 text-gray-700">
@@ -181,7 +181,7 @@ function PromptAnalysisSection({
               </ul>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+              <p className="eyebrow mb-1">
                 Common pitfalls
               </p>
               <ul className="list-disc pl-5 space-y-1 text-gray-700">
@@ -324,7 +324,7 @@ function AngleCard({
       </p>
       <p className="mt-2 text-sm text-gray-700">{angle.why_it_works}</p>
       <div className="mt-3">
-        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+        <p className="eyebrow mb-1">
           Questions to draw out detail
         </p>
         <ul className="list-disc pl-5 space-y-1 text-sm text-gray-700">
@@ -354,7 +354,7 @@ function OutlineDisplay({ outline }: { outline: OutlineResult }) {
   return (
     <div className="mt-4 space-y-4 panel p-4">
       <div>
-        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+        <p className="eyebrow mb-1">
           Original purpose or thesis
         </p>
         <p className="text-sm font-medium text-gray-900">{outline.thesis}</p>
@@ -364,7 +364,7 @@ function OutlineDisplay({ outline }: { outline: OutlineResult }) {
         if (beats.length === 0) return null;
         return (
           <div key={section.key}>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+            <p className="eyebrow mb-1">
               {section.label}
             </p>
             <ol className="space-y-2">

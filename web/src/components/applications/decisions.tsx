@@ -614,7 +614,7 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
         <section className={panel} aria-labelledby="current-outcome">
           <h2
             id="current-outcome"
-            className="text-xs font-semibold uppercase tracking-wider text-gray-600"
+            className="eyebrow"
           >
             Current outcome
           </h2>

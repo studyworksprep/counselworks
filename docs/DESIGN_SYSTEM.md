@@ -49,6 +49,10 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `inset` | A tinted panel inside a card: notes, facts, empty messages |
 | `tile-box` | A plain bordered box |
 | `card-head` | Applied by `CardHeader` when it is given an `icon`: icon tile, then the title row |
+| `thread-item` | A conversation in a message list (`data-active` marks the open one) |
+| `bubble`, `bubble-meta` | A message bubble and its timestamp (`data-mine` for the sender's own) |
+| `compose-bar` | The reply row under a thread |
+| `pane-empty` | A centered placeholder in an empty pane |
 | `panel` | An outlined group nested inside a card (no fill, no shadow) |
 | `row-link` + `row-arrow` | A list row that is itself a link (add `group`) |
 | `list-row`, `row-list` | A list row holding its own controls; `data-done="true"` mutes it |

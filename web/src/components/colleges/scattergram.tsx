@@ -175,7 +175,7 @@ export function Scattergram({
           <button
             type="button"
             onClick={() => setShowTable((v) => !v)}
-            className="text-xs font-medium text-primary-600 hover:underline"
+            className="text-xs link"
           >
             {showTable ? "Hide table" : "Show table"}
           </button>
@@ -310,7 +310,7 @@ export function Scattergram({
         <div className="mt-4 overflow-x-auto">
           <table className="data-table" data-testid="scattergram-table">
             <thead>
-              <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-gray-200 eyebrow">
                 {showNames && <th className="py-2 pr-3">Student</th>}
                 {showNames && <th className="py-2 pr-3">Class</th>}
                 <th className="py-2 pr-3">Round</th>

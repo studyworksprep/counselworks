@@ -353,7 +353,7 @@ export function ApplicationActionsMenu({
             <div role="group" aria-labelledby={groupId}>
               <p
                 id={groupId}
-                className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+                className="px-2.5 pb-1 pt-1.5 eyebrow"
               >
                 Move to stage
               </p>

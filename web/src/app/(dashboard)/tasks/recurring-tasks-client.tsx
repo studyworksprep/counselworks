@@ -251,7 +251,7 @@ export function RecurringTasksCard({
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-sm">
-            <thead className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+            <thead className="bg-gray-50 text-left eyebrow">
               <tr>
                 <th className="px-6 py-3">Task</th>
                 <th className="px-6 py-3">Repeats</th>
