@@ -1,5 +1,6 @@
 "use client";
 
+import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import { useState, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -124,24 +125,21 @@ export function DiscoverClient({
       title="Discover Colleges"
       description="Search and filter colleges by criteria"
       actions={
-        <div className="flex gap-2">
-          {compareList.size >= 2 && (
-            <Button
-              onClick={() =>
-                router.push(
-                  `/college-planning/compare?ids=${[...compareList].join(",")}`
-                )
-              }
-            >
-              Compare ({compareList.size})
-            </Button>
-          )}
-          <Button icon="back" variant="outline" onClick={() => router.push("/college-planning")}>
-            Back to Planning
+        compareList.size >= 2 ? (
+          <Button
+            icon="viewBoard"
+            onClick={() =>
+              router.push(
+                `/college-planning/compare?ids=${[...compareList].join(",")}`
+              )
+            }
+          >
+            Compare ({compareList.size})
           </Button>
-        </div>
+        ) : undefined
       }
     >
+      <CollegePlanningTabs />
       {/* Filters */}
       <Card className="mb-6">
         <CardHeader icon="filter">

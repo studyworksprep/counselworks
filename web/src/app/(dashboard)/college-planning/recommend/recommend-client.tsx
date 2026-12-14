@@ -1,11 +1,13 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AddToListButton } from "@/components/colleges/add-to-list-button";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
@@ -97,12 +99,8 @@ export function RecommendClient({
     <PageShell
       title="College Recommendations"
       description="Rule-based suggestions using profile information and direct interview preferences"
-      actions={
-        <Button icon="back" variant="outline" onClick={() => router.push("/college-planning")}>
-          Back to Planning
-        </Button>
-      }
     >
+      <CollegePlanningTabs />
       {/* Student selector */}
       <Card className="mb-6">
         <CardContent className="py-4">
@@ -136,24 +134,17 @@ export function RecommendClient({
         ?<p className="mb-4 text-sm text-gray-600">Ranked from the student’s college-list interview. Size, setting, region, weather, public or private, cost and academic intensity are compared with catalog data, weighted by the student’s top three priorities. A deal-breaker removes a college only when catalog data shows a mismatch. Majors, Greek life, sports, housing, support and activities are listed as checks for each college until that data is in the catalog. Colleges the student named always appear. Average net price is not a personal aid offer.</p>
         :<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
       {!selectedStudentId ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-gray-500">
-              Select a student to see personalized college recommendations based on their academic profile, test scores, geographic preferences, and financial needs.
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<Icon name="students" />}
+          title="Select a student"
+          description="See personalized college recommendations based on their academic profile, test scores, geographic preferences, and financial needs."
+        />
       ) : recommendations.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-gray-500 mb-2">
-              No recommendations found for this student.
-            </p>
-            <p className="text-xs text-gray-500">
-              Make sure the student has test scores and preferences filled in, and that colleges have scorecard data synced.
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<Icon name="colleges" />}
+          title="No recommendations found for this student."
+          description="Make sure the student has test scores and preferences filled in, and that colleges have scorecard data synced."
+        />
       ) : (
         <div className="space-y-4">
           {recommendations.map((rec, index) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import Link from "next/link";
 
 import { useState, useCallback, useTransition, useMemo } from "react";
@@ -714,15 +715,6 @@ export function CollegePlanningClient({
       description="Manage college lists across all students"
       actions={
         <div className="flex gap-2">
-          <Button icon="search" variant="outline" onClick={() => router.push("/college-planning/discover")}>
-            Discover
-          </Button>
-          <Button icon="colleges" variant="outline" onClick={() => router.push("/college-planning/recommend")}>
-            Recommendations
-          </Button>
-          <Button icon="refresh" variant="outline" onClick={() => router.push("/college-planning/sync")}>
-            Sync Data
-          </Button>
           <Button icon="adjust" variant="outline" onClick={() => setShowColumnModal(true)}>
             Columns
           </Button>
@@ -732,6 +724,7 @@ export function CollegePlanningClient({
         </div>
       }
     >
+      <CollegePlanningTabs />
       <Card>
         <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
