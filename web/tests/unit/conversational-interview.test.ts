@@ -9,6 +9,7 @@ import {
 import { fitPreferences } from "@/lib/interview/fit";
 import { scoreCollegeWithInterview } from "@/lib/colleges/recommendation";
 import {
+  PARENT_QUESTIONS,
   questionFor,
   STUDENT_QUESTIONS,
   type InterviewAnswer,
@@ -52,42 +53,42 @@ describe("conversational responses", () => {
   it("validates option ownership, exclusivity, single choices and ranked duplicates", () => {
     expect(
       validateStructuredResponse(
-        questionFor("FIT_SIZE", "student")!,
+        questionFor("FIT_SIZE", "student", 2)!,
         payload(["city"]),
         "answered",
       ),
     ).toBeTruthy();
     expect(
       validateStructuredResponse(
-        questionFor("FIT_SIZE", "student")!,
+        questionFor("FIT_SIZE", "student", 2)!,
         payload(["small", "flexible"]),
         "answered",
       ),
     ).toBeTruthy();
     expect(
       validateStructuredResponse(
-        questionFor("P1", "student")!,
+        questionFor("P1", "student", 2)!,
         payload(["cost", "cost"]),
         "answered",
       ),
     ).toBeTruthy();
     expect(
       validateStructuredResponse(
-        questionFor("A3", "student")!,
+        questionFor("A3", "student", 2)!,
         payload(["focused", "exploring"]),
         "answered",
       ),
     ).toBeTruthy();
     expect(
       validateStructuredResponse(
-        questionFor("FIT_SIZE", "student")!,
+        questionFor("FIT_SIZE", "student", 2)!,
         payload(["small", "medium"]),
         "answered",
       ),
     ).toBeNull();
   });
   it("distinguishes uncertainty, deferral, decline and a flexible answer from preferences", () => {
-    const q = questionFor("FIT_SIZE", "student")!;
+    const q = questionFor("FIT_SIZE", "student", 2)!;
     expect(validateStructuredResponse(q, payload([]), "answered")).toBeTruthy();
     for (const state of ["unsure", "deferred", "declined"])
       expect(validateStructuredResponse(q, payload([]), state)).toBeNull();
@@ -99,51 +100,45 @@ describe("conversational responses", () => {
     ).toBeNull();
   });
   it("branches only on current structured answers, never old free text or a declined topic", () => {
-    expect(
-      activeQuestions("student", []).some(
-        (q) => q.key === "FIT_PROGRAM_DETAIL",
-      ),
-    ).toBe(false);
+    const v3 = { template_version: 3 };
+    const fields = (answers: InterviewAnswer[]) =>
+      activeQuestions("student", answers).some((q) => q.key === "LIST_FIELDS");
+    expect(fields([])).toBe(false);
+    expect(fields([answer("LIST_MAJOR_STATUS", ["set"], v3)])).toBe(true);
+    expect(fields([answer("LIST_MAJOR_STATUS", ["explore"], v3)])).toBe(false);
+    expect(fields([answer("LIST_MAJOR_STATUS", ["set"], { ...v3, state: "declined" })])).toBe(false);
+    // The retired v2 branch never reappears.
     expect(
       activeQuestions("student", [answer("A3", ["focused"])]).some(
         (q) => q.key === "FIT_PROGRAM_DETAIL",
       ),
-    ).toBe(true);
-    for (const a of [
-      answer("A3", [], {
-        template_version: 1,
-        structured_response: null,
-        answer: "focused",
-      }),
-      answer("A3", ["focused"], { state: "declined" }),
-    ])
-      expect(
-        activeQuestions("student", [a]).some(
-          (q) => q.key === "FIT_PROGRAM_DETAIL",
-        ),
-      ).toBe(false);
+    ).toBe(false);
   });
   it("gives existing consumers a readable answer without turning a discussion flag into an answer state", () => {
     const a = answer("FIT_SIZE", ["small"], { discussion_requested: true });
     expect(
       readableResponse(
-        questionFor(a.question_key, "student")!,
+        questionFor(a.question_key, "student", 2)!,
         a.structured_response!,
       ),
     ).toContain("Under 5,000 undergraduates");
     expect(fitPreferences([a])[0].status).toBe("Answered");
   });
-  it("ships matching database definitions for every v2 student option", () => {
-    const sql = readFileSync(
-      "supabase/migrations/00065_conversational_interview.sql",
-      "utf8",
-    );
+  it("ships matching database definitions for every current student and parent question", () => {
     const released = [
-      ...sql.matchAll(/\(\'([^\']+)\',([12]),\'((?:[^\']|\'\')+)\'::jsonb\)/g),
-    ].map((m) => ({ version: Number(m[2]), definition: JSON.parse(m[3].replaceAll("''", "'")) }));
+      "supabase/migrations/00065_conversational_interview.sql",
+      "supabase/migrations/00073_interview_v3_college_list.sql",
+      "supabase/migrations/00074_interview_v4_essays_boundaries_parents.sql",
+    ].flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/\(\'([^\']+)\',([1234]),\'((?:[^\']|\'\')+)\'::jsonb\)/g)].map((m) => ({
+        key: m[1],
+        version: Number(m[2]),
+        definition: JSON.parse(m[3].replaceAll("''", "'")),
+      })),
+    );
     for (const row of released) expect(row.definition.version ?? row.version).toBe(row.version);
-    const definitions = released.filter(row => row.version === 2).map(row => row.definition);
-    for (const q of STUDENT_QUESTIONS) expect(definitions).toContainEqual(q);
+    for (const q of [...STUDENT_QUESTIONS, ...PARENT_QUESTIONS])
+      expect(released.find((row) => row.key === q.key && row.version === q.version)?.definition).toEqual(q);
   });
 });
 describe("structured college-fit overlay", () => {

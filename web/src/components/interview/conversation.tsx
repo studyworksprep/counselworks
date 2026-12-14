@@ -11,9 +11,11 @@ import {
   answerStatus,
   defaultAnswerAudience,
   IMPORTANCE_LABELS,
+  MAX_COLLEGE_CHOICES,
   TOPIC_INTROS,
 } from "@/lib/interview/conversation";
 import {
+  ESSAY_TAGS,
   questionFor,
   questionsFor,
   type InterviewAnswer,
@@ -204,6 +206,27 @@ export function Conversation({
                   </article>
                 );
               })}
+              {answers.some((a) => !questionFor(a.question_key, kind)) && (
+                <details className="rounded-xl border border-gray-200 bg-white p-4">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Earlier answers to questions we no longer ask
+                  </summary>
+                  <p className="mt-2 text-xs text-gray-500">
+                    Kept for your counseling team, with the same sharing
+                    choices. They no longer shape your college list.
+                  </p>
+                  {answers
+                    .filter((a) => !questionFor(a.question_key, kind))
+                    .map((a) => (
+                      <article key={a.question_key} className="mt-3 text-sm">
+                        <h3 className="font-medium">
+                          {questionFor(a.question_key, kind, a.template_version ?? 1)?.text ?? a.question_key}
+                        </h3>
+                        <p className="mt-1 whitespace-pre-wrap text-gray-700">{a.answer || answerStatus(a)}</p>
+                      </article>
+                    ))}
+                </details>
+              )}
               {!answers.length && (
                 <p className="text-sm text-gray-500">
                   Your saved responses will appear here.
@@ -357,7 +380,10 @@ function QuestionEditor({
   aiPrompt?: string;
 }) {
   const id = useId(),
-    legacy = !!answer && answer.template_version !== 2;
+    legacy = !!answer && answer.template_version !== (question.version ?? 2),
+    // Only v1 answers have a historical editor; a newer outdated answer is
+    // read-only until the respondent converts it to the current wording.
+    legacyEditable = legacy && answer?.template_version === 1;
   const [convert, setConvert] = useState(false),
     [revision, setRevision] = useState(answer?.revision ?? 0),
     [savedAnswer, setSavedAnswer] = useState(answer);
@@ -403,6 +429,18 @@ function QuestionEditor({
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
   function choose(option: string) {
+    if (
+      question.maxChoices &&
+      question.format === "multi" &&
+      !options.includes(option) &&
+      !["flexible", "undecided"].includes(option) &&
+      options.filter((id) => !["flexible", "undecided"].includes(id))
+        .length >= question.maxChoices
+    ) {
+      setError(`Choose up to ${question.maxChoices}. Unselect one first.`);
+      return;
+    }
+    setError("");
     changed();
     setState(option === "undecided" ? "unsure" : "answered");
     setOptions((old) => {
@@ -419,8 +457,15 @@ function QuestionEditor({
     setError("");
     setDirty(true);
     onDirty(true);
-    const form = new FormData();
     const keepLegacy = legacy && !convert;
+    if (keepLegacy && !legacyEditable && answer) {
+      // Nothing to save on a read-only earlier answer; just move on.
+      setDirty(false);
+      onDirty(false);
+      onSaved(answer, move);
+      return;
+    }
+    const form = new FormData();
     const payload: StructuredResponse = {
       version: 2,
       optionIds: override === "declined" ? [] : options.filter(Boolean),
@@ -436,7 +481,10 @@ function QuestionEditor({
     form.set("question_key", question.key);
     form.set("revision", String(revision));
     form.set("respondent_kind", data.kind);
-    form.set("template_version", keepLegacy ? "1" : "2");
+    form.set(
+      "template_version",
+      keepLegacy ? "1" : String(question.version ?? 2),
+    );
     form.set("state", override ?? state);
     form.set("audience", audience);
     if (audience === "family") form.set("share_with_family", "yes");
@@ -476,7 +524,13 @@ function QuestionEditor({
       label={
         question.format === "text"
           ? "Your response"
-          : question.format === "confirm" ? "What would you like to update?" : "Anything to add? (optional)"
+          : question.format === "confirm"
+            ? "What would you like to update?"
+            : question.format === "colleges"
+              ? "What draws you, or why not? (optional)"
+              : options.includes("other")
+                ? "Tell us what else"
+                : "Anything to add? (optional)"
       }
       value={text}
       onChange={(e) => {
@@ -523,7 +577,7 @@ function QuestionEditor({
                 questionFor(
                   question.key,
                   data.kind === "parent" ? "parent" : "student",
-                  1,
+                  answer?.template_version ?? 1,
                 )?.text
               }
             </p>
@@ -531,17 +585,23 @@ function QuestionEditor({
               This is your earlier response. Its sharing and context choices are
               preserved. We have not guessed choices from your writing.
             </p>
-            <Textarea
-              id={`${id}-legacy`}
-              name="answer"
-              label="Your response"
-              value={text || answer?.answer || ""}
-              onChange={(e) => {
-                setText(e.target.value);
-                changed();
-              }}
-              maxLength={12000}
-            />
+            {legacyEditable ? (
+              <Textarea
+                id={`${id}-legacy`}
+                name="answer"
+                label="Your response"
+                value={text || answer?.answer || ""}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  changed();
+                }}
+                maxLength={12000}
+              />
+            ) : (
+              <p className="whitespace-pre-wrap rounded-lg bg-gray-50 p-3 text-sm">
+                {answer?.answer || "No written response."}
+              </p>
+            )}
             <p className="text-xs text-gray-500">
               Earlier status: {answerStatus(answer)}
             </p>
@@ -550,7 +610,8 @@ function QuestionEditor({
               type="button"
               onClick={() => {
                 setConvert(true);
-                setText(answer?.answer ?? "");
+                setText(question.format === "text" ? (answer?.answer ?? "") : "");
+                setOptions([]);
                 setState("answered");
                 changed();
               }}
@@ -563,7 +624,23 @@ function QuestionEditor({
             {known && (
               <p className="text-lg font-medium text-primary-800">{known}</p>
             )}
-            {question.format === "rank" ? (
+            {question.stage === 2 && ESSAY_TAGS[question.key] && (
+              <p className="text-xs text-gray-500">
+                Useful for: {ESSAY_TAGS[question.key].join(" · ")}
+              </p>
+            )}
+            {question.format === "colleges" ? (
+              <CollegePicker
+                id={id}
+                colleges={data.collegeOptions}
+                selected={options}
+                onChange={(next) => {
+                  setOptions(next);
+                  setState("answered");
+                  changed();
+                }}
+              />
+            ) : question.format === "rank" ? (
               <div className="space-y-3">
                 {[0, 1, 2].map((index) => (
                   <Select
@@ -598,7 +675,9 @@ function QuestionEditor({
               >
                 <legend className={question.format === "multi" ? "mb-2 text-sm text-gray-600" : "sr-only"}>
                   {question.format === "multi"
-                    ? "Choose any that fit"
+                    ? question.maxChoices
+                      ? `Choose up to ${question.maxChoices}`
+                      : "Choose any that fit"
                     : "Choose what fits best today"}
                 </legend>
                 {question.options.map((option) => (
@@ -619,7 +698,11 @@ function QuestionEditor({
                 ))}
               </fieldset>
             ) : null}
-            {(question.format === "text" || options.includes("correction")) && responseField}
+            {(question.format === "text" ||
+              question.format === "colleges" ||
+              options.includes("correction") ||
+              options.includes("other")) &&
+              responseField}
             {question.criterion && (
               <Select
                 id={`${id}-importance`}
@@ -658,7 +741,11 @@ function QuestionEditor({
           {(!legacy || convert) && (
             <div className="space-y-2">
               {question.help && question.format !== "confirm" && question.help !== "Choose what fits today. It is okay for this to change." && <p>{question.help}</p>}
-              {question.format !== "text" && question.format !== "confirm" && responseField}
+              {question.format !== "text" &&
+                question.format !== "confirm" &&
+                question.format !== "colleges" &&
+                !options.includes("other") &&
+                responseField}
               {!question.options?.some(option => option.id === "undecided") && (
                 <label className="flex min-h-11 items-center gap-3 text-sm">
                   <input
@@ -787,5 +874,89 @@ function QuestionEditor({
         {pending ? "Saving your response…" : notice}
       </p>
     </form>
+  );
+}
+
+function CollegePicker({
+  id,
+  colleges,
+  selected,
+  onChange,
+}: {
+  id: string;
+  colleges: { id: string; name: string; state: string | null }[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const matches = term.length < 2
+    ? []
+    : colleges
+        .filter((c) => !selected.includes(c.id) && c.name.toLowerCase().includes(term))
+        .slice(0, 8);
+  const full = selected.length >= MAX_COLLEGE_CHOICES;
+  return (
+    <div className="space-y-3">
+      {selected.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Chosen colleges">
+          {selected.map((collegeId) => {
+            const college = colleges.find((c) => c.id === collegeId);
+            return (
+              <li key={collegeId} className="flex items-center gap-1 rounded-full bg-primary-50 py-1 pl-3 pr-1 text-sm text-primary-800">
+                {college?.name ?? "College no longer listed"}
+                <button
+                  type="button"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-primary-100"
+                  aria-label={`Remove ${college?.name ?? "college"}`}
+                  onClick={() => onChange(selected.filter((c) => c !== collegeId))}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div>
+        <label htmlFor={`${id}-college-search`} className="mb-1.5 block text-sm font-medium text-gray-700">
+          {full ? `You've chosen ${MAX_COLLEGE_CHOICES} colleges` : "Search for a college"}
+        </label>
+        <input
+          id={`${id}-college-search`}
+          type="search"
+          autoComplete="off"
+          disabled={full}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Type at least two letters"
+          className="block min-h-11 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+        />
+      </div>
+      {matches.length > 0 && (
+        <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+          {matches.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                className="flex min-h-11 w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-gray-50"
+                onClick={() => {
+                  onChange([...selected, c.id]);
+                  setSearch("");
+                }}
+              >
+                <span>{c.name}</span>
+                {c.state && <span className="text-xs text-gray-500">{c.state}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {term.length >= 2 && matches.length === 0 && (
+        <p className="text-xs text-gray-500">
+          No matching college in our catalog. Add it in the note below and your counselor will look it up.
+        </p>
+      )}
+    </div>
   );
 }

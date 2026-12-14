@@ -1378,20 +1378,20 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await expect(student.getByRole("heading", { name: "My interview and stories", exact: true })).toBeVisible();
     await student.getByRole("button",{name:"Let’s begin",exact:true}).click();
     await student.getByText("Topics in this stage",{exact:true}).click();
-    await student.getByLabel("Go to a question",{exact:true}).selectOption("P1");
-    const priorities = student.locator('form[data-question="P1"]');
+    await student.getByLabel("Go to a question",{exact:true}).selectOption("LIST_PRIORITIES");
+    const priorities = student.locator('form[data-question="LIST_PRIORITIES"]');
     await priorities.locator("summary").filter({hasText:"Response options"}).click();
     await priorities.getByLabel("Allow my parents or guardians to see this response",{exact:true}).uncheck();
-    await priorities.getByLabel("Priority 1", { exact: true }).selectOption("exploration");
+    await priorities.getByLabel("Priority 1", { exact: true }).selectOption("social");
     await priorities.getByRole("button", { name: "Save response", exact: true }).click();
     await expect(priorities.getByRole("status")).toHaveText("Saved");
     await parent1.goto(`/family-interview/${studentId}`);
     await expect(parent1.getByRole("heading", { name: `Parent interview · ${studentName}`, exact: true })).toBeVisible();
-    await expect(parent1.locator('details[data-question="P1"]')).toHaveCount(0);
+    await expect(parent1.locator('details[data-question="LIST_PRIORITIES"]')).toHaveCount(0);
     await counselor.goto(`/students/${studentId}/interview`);
     await expect(counselor.getByRole("heading", { name: "Interview and story bank", exact: true })).toBeVisible();
     await expect(counselor.getByLabel("Whose interview?")).toBeVisible();
-    await expect(counselor.locator('details[data-question="P1"]')).toContainText("Freedom to explore");
+    await expect(counselor.locator('details[data-question="LIST_PRIORITIES"]')).toContainText("Social life and campus feel");
   });
 
   test("10c. counselor strategy draft becomes a student-reviewed family brief", async () => {

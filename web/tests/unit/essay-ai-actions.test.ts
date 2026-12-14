@@ -38,6 +38,7 @@ const input = {
   essayId: id(2),
   mode: "story_matches",
   taskStamp: "b".repeat(32),
+  offLimitTopics: [],
   refs: [
     {
       kind: source.kind,

@@ -36,8 +36,8 @@ function databaseError(error:{message:string;code?:string}|null,changed=true) {
 }
 
 export async function saveInterviewAnswer(form:FormData) {
- const version=value(form,"template_version")==="2"?2:1;
- const input=answerSchema.safeParse({studentId:value(form,"student_id"),questionKey:value(form,"question_key"),answer:value(form,"answer"),state:value(form,"state"),audience:version===2&&value(form,"respondent_kind")==="student"?(value(form,"share_with_family")==="yes"?"family":"counselor"):value(form,"audience"),revision:Number(value(form,"revision"))});
+ const requested=Number(value(form,"template_version")),version=[1,2,3,4].includes(requested)?requested:1;
+ const input=answerSchema.safeParse({studentId:value(form,"student_id"),questionKey:value(form,"question_key"),answer:value(form,"answer"),state:value(form,"state"),audience:version>=2&&value(form,"respondent_kind")==="student"?(value(form,"share_with_family")==="yes"?"family":"counselor"):value(form,"audience"),revision:Number(value(form,"revision"))});
  if(!input.success)return {error:"Check the response and sharing selection."};
  const p=input.data;
  try {
@@ -49,14 +49,22 @@ export async function saveInterviewAnswer(form:FormData) {
   if(previous.error)return {error:"Unable to check the saved response. Try again."};
   if((previous.data?.revision??0)!==p.revision)return {error:"This response changed in another window. Reload before saving; your response is still here."};
   let structured=null;
-  if(version===2) {
+  if(version>=2) {
+   // New answers always use the question's current definition.
+   if(version!==(question.version??2))return {error:"This question was updated. Reload to see the current version."};
    if(!(NEW_ANSWER_STATES as readonly string[]).includes(p.state))return {error:"Choose an answer, still figuring it out, come back to this, or decline."};
-   if(previous.data?.template_version===1&&value(form,"confirm_conversion")!=="yes")return {error:"Review your earlier response and confirm before using the new format."};
+   if(previous.data&&previous.data.template_version<version&&value(form,"confirm_conversion")!=="yes")return {error:"Review your earlier response and confirm before using the new format."};
    let raw:unknown;try{raw=JSON.parse(value(form,"structured_response"));}catch{return {error:"Check your response choices."};}
    const parsed=structuredResponseSchema.safeParse(raw);if(!parsed.success)return {error:"Check your response choices and note length."};
    structured=parsed.data;
    const issue=validateStructuredResponse(question,structured,p.state);if(issue)return {error:issue};
-   p.answer=readableResponse(question,structured);
+   let names:Record<string,string>={};
+   if(question.format==="colleges"&&structured.optionIds.length){
+    const found=await db.from("colleges").select("id,name").in("id",structured.optionIds);
+    if(found.error||(found.data??[]).length!==structured.optionIds.length)return {error:"One of those colleges is no longer in the catalog. Choose again."};
+    names=Object.fromEntries((found.data??[]).map(c=>[c.id,c.name]));
+   }
+   p.answer=readableResponse(question,structured,names);
   } else {
    // Only existing v1 rows may use the historical editor; no new legacy answers.
    if(previous.data?.template_version!==1)return {error:"Use the conversational interview to add this response."};
@@ -66,7 +74,7 @@ export async function saveInterviewAnswer(form:FormData) {
    }
    if(p.state==="answered"&&!p.answer)return {error:"Add a response or choose still exploring."};
   }
-  const row={answer:p.answer,state:p.state,audience:p.audience,template_version:version,structured_response:structured,discussion_requested:version===2?value(form,"discussion_requested")==="yes":previous.data?.discussion_requested??false,revision:p.revision+1};
+  const row={answer:p.answer,state:p.state,audience:p.audience,template_version:version,structured_response:structured,discussion_requested:version>=2?value(form,"discussion_requested")==="yes":previous.data?.discussion_requested??false,revision:p.revision+1};
   const columns="id,student_id,respondent_user_id,respondent_kind,question_key,template_version,structured_response,discussion_requested,answer,state,audience,revision,updated_at";
   const result=p.revision===0?
    await db.from("student_interview_answers").insert({...row,firm_id:ctx.firmId,student_id:p.studentId,respondent_user_id:ctx.dbUserId,respondent_kind:kind,question_key:p.questionKey}).select(columns).single():
