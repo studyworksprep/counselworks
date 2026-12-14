@@ -95,13 +95,13 @@ function StatCard({
   sublabel?: string;
 }) {
   return (
-    <div className="tile-box p-4">
+    <div className="inset">
       <p className="eyebrow">
         {label}
       </p>
-      <p className="mt-1 text-2xl font-bold text-gray-900">{value}</p>
+      <p className="mt-1 text-2xl font-bold tracking-tight text-ink-900">{value}</p>
       {sublabel && (
-        <p className="mt-0.5 text-xs text-gray-500">{sublabel}</p>
+        <p className="meta mt-0.5">{sublabel}</p>
       )}
     </div>
   );
@@ -248,8 +248,8 @@ export function CollegeDetailClient({
 
       {/* Rankings (always shown if available) */}
       {(college.usnews_national_rank || college.usnews_liberal_arts_rank || college.usnews_business_rank) && (
-        <Card>
-          <CardHeader>
+        <Card className="mb-6">
+          <CardHeader icon="reports">
             <h2 className="section-title">
               US News Rankings
             </h2>
@@ -282,7 +282,7 @@ export function CollegeDetailClient({
       {!hasData ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-gray-500 mb-4">
+            <p className="mb-4 text-gray-600">
               No College Scorecard data has been loaded for this school yet.
             </p>
             <Button icon="refresh" onClick={handleSync} loading={isPending}>
@@ -294,7 +294,7 @@ export function CollegeDetailClient({
         <div className="space-y-6">
           {/* Overview */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="colleges">
               <h2 className="section-title">Overview</h2>
               <p className="text-xs text-gray-500">
                 Data from College Scorecard &middot; Last synced {syncDate}
@@ -343,7 +343,7 @@ export function CollegeDetailClient({
 
           {/* Admissions */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="applications">
               <h2 className="section-title">
                 Admissions
               </h2>
@@ -370,7 +370,7 @@ export function CollegeDetailClient({
 
           {/* Cost & Financial */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="billing">
               <h2 className="section-title">
                 Cost & Financial Aid
               </h2>
@@ -406,7 +406,7 @@ export function CollegeDetailClient({
 
           {/* Outcomes */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="decisions">
               <h2 className="section-title">Outcomes</h2>
             </CardHeader>
             <CardContent>
@@ -435,7 +435,7 @@ export function CollegeDetailClient({
           Always rendered: the empty state tells staff how it fills. */}
       <section id="admissions-history" className="mt-6 scroll-mt-6">
         <Card>
-          <CardHeader>
+          <CardHeader icon="viewTimeline">
             <h2 className="section-title">
               Admission outcomes at {college.name}
             </h2>
@@ -466,7 +466,7 @@ export function CollegeDetailClient({
       {/* Student Fit Analysis */}
       {fitStudents.length > 0 && (
         <Card className="mt-6">
-          <CardHeader>
+          <CardHeader icon="students">
             <h2 className="section-title">
               Student Fit Analysis
             </h2>
@@ -529,7 +529,7 @@ export function CollegeDetailClient({
 
       {/* Research Notes */}
       <Card className="mt-6">
-        <CardHeader>
+        <CardHeader icon="edit">
           <div className="flex items-center justify-between">
             <h2 className="section-title">
               Research Notes
