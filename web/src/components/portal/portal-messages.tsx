@@ -197,18 +197,18 @@ export function PortalMessages({
   return (
     <div className="space-y-3">
       <div className="flex justify-end">{newButton}</div>
-      <div className="flex gap-4 h-[calc(100vh-15rem)]">
+      <div className="flex flex-col gap-4 md:h-[calc(100vh-15rem)] md:flex-row">
         {/* Conversation list */}
-        <Card className="w-80 shrink-0 overflow-y-auto">
+        <Card className="max-h-60 shrink-0 overflow-y-auto md:max-h-none md:w-80">
           <CardContent className="p-0">
-            <ul className="divide-y divide-gray-100">
+            <ul>
               {conversations.map((conv) => (
                 <li key={conv.id}>
                   <button
                     onClick={() => openConversation(conv.id)}
-                    className={`w-full text-left px-4 py-3 hover:bg-gray-50 transition-colors ${
-                      selectedId === conv.id ? "bg-primary-50" : ""
-                    }`}
+                    className="thread-item block"
+                    data-active={selectedId === conv.id}
+                    aria-current={selectedId === conv.id ? "true" : undefined}
                   >
                     <div className="flex items-center justify-between">
                       <p
@@ -240,17 +240,11 @@ export function PortalMessages({
         </Card>
 
         {/* Message thread */}
-        <Card className="flex-1 flex flex-col overflow-hidden">
+        <Card className="flex min-h-[26rem] flex-1 flex-col overflow-hidden md:min-h-0">
           {!selectedId ? (
-            <CardContent className="flex-1 flex items-center justify-center">
-              <p className="text-sm text-gray-500">
-                Select a conversation to view messages
-              </p>
-            </CardContent>
+            <p className="pane-empty">Select a conversation to view messages</p>
           ) : loadingMessages ? (
-            <CardContent className="flex-1 flex items-center justify-center">
-              <p className="text-sm text-gray-500">Loading messages...</p>
-            </CardContent>
+            <p className="pane-empty">Loading messages...</p>
           ) : (
             <>
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -267,13 +261,7 @@ export function PortalMessages({
                         {formatDateTime(msg.sent_at)}
                       </span>
                     </div>
-                    <div
-                      className={`text-sm mt-0.5 rounded-lg px-3 py-1.5 max-w-[80%] ${
-                        msg.is_mine
-                          ? "bg-primary-600 text-white"
-                          : "bg-gray-100 text-gray-700"
-                      }`}
-                    >
+                    <div className="bubble mt-0.5" data-mine={msg.is_mine}>
                       <MessageBody body={msg.body} />
                       <AttachmentChips
                         attachments={msg.attachments}
@@ -286,7 +274,7 @@ export function PortalMessages({
               </div>
 
               {/* Compose */}
-              <div className="border-t border-gray-200 p-3 flex gap-2">
+              <div className="compose-bar">
                 <textarea
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value)}

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
 import { Modal } from "@/components/modals/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
@@ -246,42 +247,43 @@ function ThreadItem({
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 border-b border-gray-100 transition-colors ${
-        isActive ? "bg-primary-50" : "hover:bg-gray-50"
-      }`}
+      className="thread-item"
+      data-active={isActive}
+      aria-current={isActive ? "true" : undefined}
     >
-      <div className="flex items-center justify-between">
-        <span
-          className={`text-sm truncate ${
-            convo.unread_count > 0
-              ? "font-bold text-gray-900"
-              : "font-medium text-gray-900"
-          }`}
-        >
-          {label}
+      <Avatar firstName={label.split(" ")[0] ?? ""} lastName={label.split(" ").slice(1).join(" ")} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span
+            className={`truncate text-sm text-gray-900 ${
+              convo.unread_count > 0 ? "font-bold" : "font-medium"
+            }`}
+          >
+            {label}
+          </span>
+          {convo.unread_count > 0 && (
+            <Badge variant="primary" className="flex-shrink-0">
+              {convo.unread_count}
+            </Badge>
+          )}
+          {convo.last_message_at && (
+            <span className="meta flex-shrink-0">
+              {format(parseISO(convo.last_message_at), "MMM d")}
+            </span>
+          )}
         </span>
-        {convo.unread_count > 0 && (
-          <Badge variant="primary" className="ml-2 flex-shrink-0">
-            {convo.unread_count}
-          </Badge>
-        )}
-        {convo.last_message_at && (
-          <span className="text-[10px] text-gray-500 flex-shrink-0 ml-2">
-            {format(parseISO(convo.last_message_at), "MMM d")}
+        {convo.last_message && (
+          <span className="mt-0.5 block truncate text-xs text-gray-600">
+            {convo.last_sender && (
+              <span className="font-medium">{convo.last_sender.split(" ")[0]}: </span>
+            )}
+            {convo.last_message}
           </span>
         )}
-      </div>
-      {convo.last_message && (
-        <p className="text-xs text-gray-500 truncate mt-0.5">
-          {convo.last_sender && (
-            <span className="font-medium">{convo.last_sender.split(" ")[0]}: </span>
-          )}
-          {convo.last_message}
-        </p>
-      )}
-      <Badge variant="default" className="mt-1">
-        {humanizeToken(convo.conversation_type)}
-      </Badge>
+        <Badge variant="default" className="mt-1">
+          {humanizeToken(convo.conversation_type)}
+        </Badge>
+      </span>
     </button>
   );
 }
@@ -294,13 +296,7 @@ function MessageBubble({ message }: { message: Message }) {
     <div
       className={`flex ${message.is_mine ? "justify-end" : "justify-start"} mb-3`}
     >
-      <div
-        className={`max-w-[75%] rounded-xl px-4 py-2 ${
-          message.is_mine
-            ? "bg-primary-600 text-white"
-            : "bg-gray-100 text-gray-900"
-        }`}
-      >
+      <div className="bubble" data-mine={message.is_mine}>
         {!message.is_mine && (
           <p className="text-xs font-medium mb-0.5 opacity-70">
             {message.sender_name}
@@ -311,11 +307,7 @@ function MessageBubble({ message }: { message: Message }) {
           attachments={message.attachments}
           mine={message.is_mine}
         />
-        <p
-          className={`text-[10px] mt-1 ${
-            message.is_mine ? "text-white/60" : "text-gray-500"
-          }`}
-        >
+        <p className="bubble-meta">
           {format(parseISO(message.sent_at), "h:mm a")}
         </p>
       </div>
@@ -496,15 +488,9 @@ export function MessagesClient({
         <div className="lg:col-span-5">
           <Card className="h-full flex flex-col">
             {!activeId ? (
-              <div className="flex-1 flex items-center justify-center">
-                <p className="text-sm text-gray-500">
-                  Select a conversation to view messages
-                </p>
-              </div>
+              <p className="pane-empty">Select a conversation to view messages</p>
             ) : loadingDetail ? (
-              <div className="flex-1 flex items-center justify-center">
-                <p className="text-sm text-gray-500">Loading...</p>
-              </div>
+              <p className="pane-empty">Loading...</p>
             ) : detail ? (
               <>
                 {/* Messages */}
@@ -522,8 +508,8 @@ export function MessagesClient({
                 </div>
 
                 {/* Compose */}
-                <div className="border-t border-gray-200 p-4">
-                  <div className="flex gap-2">
+                <div className="compose-bar">
+                  <div className="flex flex-1 gap-2">
                     <input
                       value={messageText}
                       onChange={(e) => setMessageText(e.target.value)}
@@ -565,7 +551,7 @@ export function MessagesClient({
               {detail ? (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                    <h3 className="eyebrow mb-1">
                       Type
                     </h3>
                     <Badge variant="default">
@@ -575,7 +561,7 @@ export function MessagesClient({
 
                   {detail.student_name && (
                     <div>
-                      <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                      <h3 className="eyebrow mb-1">
                         Student
                       </h3>
                       <p className="text-sm text-gray-600">
@@ -585,7 +571,7 @@ export function MessagesClient({
                   )}
 
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                    <h3 className="eyebrow mb-1">
                       Participants
                     </h3>
                     {detail.participants.length === 0 ? (
@@ -602,7 +588,7 @@ export function MessagesClient({
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                    <h3 className="eyebrow mb-1">
                       Messages
                     </h3>
                     <p className="text-sm text-gray-600">
