@@ -225,7 +225,7 @@ export function TemplateDetailClient({ template, students }: Props) {
                 {" "}
                 <button
                   type="button"
-                  className="text-primary-600 hover:underline"
+                  className="link"
                   onClick={() => setShowAddStep(true)}
                 >
                   Add the first step

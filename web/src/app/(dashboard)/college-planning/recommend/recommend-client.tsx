@@ -221,7 +221,7 @@ export function RecommendClient({
                     </div>
                   </div>
                   {rec.fitComparisons.length>0&&(interviewVersion===3
-                    ?<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
+                    ?<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="eyebrow">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
                     :<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: matches and questions to check</summary><ul className="mt-3 space-y-2">{rec.fitComparisons.map((fit,i)=><li key={i} className="text-sm"><span className="font-medium">{fit.status} · </span>{fit.reason} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source {fit.questionKey}, v{fit.version}, revision {fit.revision}</Link></li>)}</ul></details>)}
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-5 mt-4 pt-3 border-t border-gray-100">
                     <div>
@@ -268,7 +268,7 @@ export function RecommendClient({
                   </ul>
                   {excluded.colleges.length > 0 && (
                     <>
-                      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Highest-scoring excluded colleges</h4>
+                      <h4 className="mt-4 eyebrow">Highest-scoring excluded colleges</h4>
                       <ul className="mt-1 space-y-2 text-sm">
                         {excluded.colleges.map((c) => (
                           <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">

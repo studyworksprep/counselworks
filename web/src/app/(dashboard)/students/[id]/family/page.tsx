@@ -141,7 +141,7 @@ export default async function StudentFamilyPage({ params }: Props) {
                 No agreement sent yet.{" "}
                 <Link
                   href={`/families/${family.id}/billing`}
-                  className="text-primary-600 hover:text-primary-700"
+                  className="link"
                 >
                   Send one from the family&apos;s Billing page.
                 </Link>

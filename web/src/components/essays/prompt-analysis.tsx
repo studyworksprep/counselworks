@@ -20,7 +20,7 @@ export function EssayPromptAnalysis({ analysis }: { analysis: unknown }) {
       <div className="mt-2 space-y-3 pb-1 text-gray-800">
         <p>{underlying_question}</p>
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-600">
+          <p className="eyebrow">
             What readers hope to see
           </p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -30,7 +30,7 @@ export function EssayPromptAnalysis({ analysis }: { analysis: unknown }) {
           </ul>
         </div>
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-600">
+          <p className="eyebrow">
             Common pitfalls
           </p>
           <ul className="mt-1 list-disc space-y-1 pl-5">

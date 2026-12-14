@@ -172,7 +172,7 @@ export function StudentDashboardView({ data, notes, essays, listStageFinished }:
               <div className="overflow-x-auto">
                 <table className="data-table">
                   <thead>
-                    <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
+                    <tr className="text-left eyebrow">
                       <th className="pb-2 font-semibold">School</th>
                       <th className="pb-2 font-semibold">Type</th>
                       <th className="pb-2 font-semibold">Status</th>

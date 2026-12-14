@@ -75,7 +75,7 @@ export function StaffAssignmentsCard({
                 {" "}
                 <button
                   type="button"
-                  className="text-primary-600 hover:underline"
+                  className="link"
                   onClick={() => setShowAdd(true)}
                 >
                   Assign someone

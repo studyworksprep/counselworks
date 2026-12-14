@@ -365,7 +365,7 @@ export function DiscoverClient({
                           <div>
                             <Link
                               href={`/college-planning/${c.id}`}
-                              className="font-medium text-primary-600 hover:text-primary-700"
+                              className="link"
                             >
                               {c.name}
                             </Link>

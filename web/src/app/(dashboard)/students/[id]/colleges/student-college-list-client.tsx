@@ -876,7 +876,7 @@ function ColumnSettingsModal({
       <div className="space-y-4">
         {Object.entries(groups).map(([group, cols]) => (
           <div key={group}>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <p className="mb-2 eyebrow">
               {group}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

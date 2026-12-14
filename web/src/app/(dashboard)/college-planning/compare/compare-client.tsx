@@ -136,7 +136,7 @@ export function CompareClient({ colleges }: { colleges: CollegeData[] }) {
                     <tr key={`group-${group}`} className="bg-gray-50">
                       <td
                         colSpan={colleges.length + 1}
-                        className="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider"
+                        className="px-4 py-2 eyebrow"
                       >
                         {group}
                       </td>

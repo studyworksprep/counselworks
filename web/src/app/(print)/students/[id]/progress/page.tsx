@@ -110,7 +110,7 @@ export default async function ProgressReportPage({ params }: Props) {
         ) : (
           <table className="mt-2 w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-gray-300 text-left text-xs uppercase tracking-wide text-gray-500">
+              <tr className="border-b border-gray-300 text-left eyebrow">
                 <th className="py-1.5 pr-2">College</th>
                 <th className="py-1.5 pr-2">Round</th>
                 <th className="py-1.5 pr-2">Stage</th>
@@ -174,7 +174,7 @@ export default async function ProgressReportPage({ params }: Props) {
         <h2 className="subsection-title">Coming up</h2>
         <div className="mt-2 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 print:grid-cols-2">
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="eyebrow">
               Meetings
             </h3>
             {data.meetings.length === 0 ? (
@@ -193,7 +193,7 @@ export default async function ProgressReportPage({ params }: Props) {
             )}
           </div>
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="eyebrow">
               Open tasks
             </h3>
             {data.tasks.length === 0 ? (

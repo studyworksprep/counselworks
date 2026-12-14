@@ -208,7 +208,7 @@ export function ProposalActions({
         <dl className="space-y-2 text-sm">
           {facts.map((fact) => (
             <div key={fact.label}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+              <dt className="eyebrow">
                 {fact.label}
               </dt>
               <dd className="text-gray-800 [overflow-wrap:anywhere]">{fact.value}</dd>
@@ -216,7 +216,7 @@ export function ProposalActions({
           ))}
           {linkedFamily && (
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+              <dt className="eyebrow">
                 Family
               </dt>
               <dd>
@@ -230,7 +230,7 @@ export function ProposalActions({
           )}
           {agreement && (
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">
+              <dt className="eyebrow">
                 Service agreement
               </dt>
               <dd className="text-gray-800">
@@ -250,7 +250,7 @@ export function ProposalActions({
           <div>
             <label
               htmlFor="proposal_link"
-              className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500"
+              className="mb-1 block eyebrow"
             >
               Client link
             </label>

@@ -469,7 +469,7 @@ function ColumnSettingsModal({
       <div className="space-y-4 max-h-[60vh] overflow-y-auto">
         {Array.from(groups.entries()).map(([group, cols]) => (
           <div key={group}>
-            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+            <h3 className="eyebrow mb-2">
               {group}
             </h3>
             <div className="grid grid-cols-2 gap-2">
@@ -757,7 +757,7 @@ export function CollegePlanningClient({
               <button
                 type="button"
                 onClick={() => router.push("/college-planning/discover")}
-                className="text-primary-600 hover:underline"
+                className="link"
               >
                 Search the catalog
               </button>

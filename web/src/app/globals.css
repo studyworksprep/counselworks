@@ -186,6 +186,38 @@
   .tile-box {
     @apply rounded-xl border border-gray-200 bg-white;
   }
+  /* Messaging: a conversation in the list, and a message bubble. Staff and
+     portal message pages share these. */
+  .thread-item {
+    @apply flex w-full items-start gap-3 border-b border-gray-100 px-4 py-3 text-left transition-colors;
+  }
+  .thread-item:hover {
+    @apply bg-canvas;
+  }
+  .thread-item[data-active="true"] {
+    @apply bg-primary-50;
+    box-shadow: inset 3px 0 0 var(--color-primary-600);
+  }
+  .bubble {
+    @apply max-w-[80%] rounded-2xl rounded-bl-md bg-gray-100 px-4 py-2 text-sm text-gray-900;
+  }
+  .bubble[data-mine="true"] {
+    @apply rounded-bl-2xl rounded-br-md bg-primary-600 text-white;
+  }
+  .bubble-meta {
+    @apply mt-1 text-[11px] text-gray-600;
+  }
+  .bubble[data-mine="true"] .bubble-meta {
+    @apply text-white/75;
+  }
+  .compose-bar {
+    @apply flex items-end gap-2 border-t border-gray-200 bg-canvas/60 p-3;
+  }
+  /* Centered placeholder inside an empty pane. */
+  .pane-empty {
+    @apply flex flex-1 items-center justify-center p-6 text-center text-sm text-gray-600;
+  }
+
   /* A card header led by its area icon (CardHeader with `icon`); its plain
      h3 takes the section-title look so it matches SectionCard. */
   .card-head {

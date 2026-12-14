@@ -59,7 +59,7 @@ export function NetCostComparison({
                     {linkBase ? (
                       <Link
                         href={`${linkBase}/${row.application_id}`}
-                        className="font-medium text-primary-600 hover:text-primary-700"
+                        className="link"
                       >
                         {row.college_name}
                       </Link>

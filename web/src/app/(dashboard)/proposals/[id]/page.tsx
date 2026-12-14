@@ -136,7 +136,7 @@ export default async function ProposalDetailPage({ params }: Props) {
           </div>
         </div>
         <section className="lg:order-1 lg:col-span-2" aria-label="Proposal preview">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">
+          <p className="mb-3 eyebrow">
             {proposal.status === "draft"
               ? "Preview — what the client will see"
               : "What the client sees"}
