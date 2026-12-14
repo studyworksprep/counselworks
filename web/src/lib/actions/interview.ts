@@ -36,7 +36,7 @@ function databaseError(error:{message:string;code?:string}|null,changed=true) {
 }
 
 export async function saveInterviewAnswer(form:FormData) {
- const requested=Number(value(form,"template_version")),version=[1,2,3].includes(requested)?requested:1;
+ const requested=Number(value(form,"template_version")),version=[1,2,3,4].includes(requested)?requested:1;
  const input=answerSchema.safeParse({studentId:value(form,"student_id"),questionKey:value(form,"question_key"),answer:value(form,"answer"),state:value(form,"state"),audience:version>=2&&value(form,"respondent_kind")==="student"?(value(form,"share_with_family")==="yes"?"family":"counselor"):value(form,"audience"),revision:Number(value(form,"revision"))});
  if(!input.success)return {error:"Check the response and sharing selection."};
  const p=input.data;

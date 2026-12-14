@@ -63,20 +63,6 @@ export function FitSummary({
               );
             })}
           </ul>
-          {conflicts.length > 0 && (
-            <div className="mt-4 rounded-lg bg-warning-50 p-3 text-sm">
-              <h3 className="font-semibold">Where a parent and the student differ</h3>
-              <ul className="mt-2 space-y-2">
-                {conflicts.map((c, i) => (
-                  <li key={i}>
-                    <span className="font-medium">{c.topic}:</span> student says “{c.studentAnswer.split("\n")[0]}”;{" "}
-                    {data.respondents.find((r) => r.id === c.parentUserId)?.name ?? "a parent"} says “{c.parentAnswer.split("\n")[0]}”.
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-gray-600">Discuss together. Parent answers never change rankings.</p>
-            </div>
-          )}
         </>
       ) : (
       <>
@@ -136,6 +122,20 @@ export function FitSummary({
         ))}
       </ul>
       </>
+      )}
+      {conflicts.length > 0 && (
+        <div className="mt-4 rounded-lg bg-warning-50 p-3 text-sm">
+          <h3 className="font-semibold">Where a parent and the student differ</h3>
+          <ul className="mt-2 space-y-2">
+            {conflicts.map((c, i) => (
+              <li key={i}>
+                <span className="font-medium">{c.topic}:</span> student says “{c.studentAnswer}”;{" "}
+                {data.respondents.find((r) => r.id === c.parentUserId)?.name ?? "a parent"} says “{c.parentAnswer}”.
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-gray-600">Discuss together. Parent answers never change rankings or the student’s own choices.</p>
+        </div>
       )}
       <div className="mt-4">
         <h3 className="text-sm font-semibold">

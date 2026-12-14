@@ -8,6 +8,7 @@ import { contextKey, contextReferenceSchema } from "../ai/student-context";
 import { essayCitation, essaySourceSchema, selectEssaySources, validateEssayAssistance, type EssayAiWorkspace, type EssayAiRequest, type EssayProvenance } from "../ai/essay-context";
 import { fitPreferences } from "../interview/fit";
 import { listProfile } from "../interview/list-profile";
+import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoundary } from "../interview/boundaries";
 import { scoreCollegeWithListProfile } from "../colleges/list-fit";
 import { scoreCollegeWithInterview } from "../colleges/recommendation";
 import { canRecoverTaskWorkflow } from "../auth/task-recovery";
@@ -7073,6 +7074,18 @@ export async function getStudentAiWorkspace(studentId: string, recipientId: stri
 /** The planning board returns only persona-visible essays, material and notes.
  * Gap/reuse calculations happen after these filters; no hidden-work counts or
  * original interview snapshots are included, even with local RLS disabled. */
+/** Off-limits essay topics (student J5, parent R14). Callers authorize access
+ * to the student first. Staff see both voices; a student or parent gets only
+ * their own answer here, whatever its sharing setting. */
+async function loadEssayBoundaries(db: SupabaseClient, ctx: ActorContext, studentId: string): Promise<EssayBoundary[]> {
+ let query = db.from("student_interview_answers").select("respondent_user_id,respondent_kind,question_key,template_version,structured_response,state")
+  .eq("firm_id",ctx.firmId).eq("student_id",studentId).in("question_key",BOUNDARY_QUESTION_KEYS).eq("state","answered");
+ if (!isStaffRole(ctx.role)) query = query.eq("respondent_user_id",ctx.dbUserId);
+ const { data, error } = await query.order("respondent_kind",{ascending:false});
+ if (error) throw new Error("Unable to load essay boundaries");
+ return essayBoundaries(data ?? [], ctx.dbUserId);
+}
+
 export async function getEssayPlanningBoard(studentId: string, editingEssayId?: string): Promise<EssayPlanningBoardData | null> {
  const ctx = await resolveUserAndFirm(); if (!ctx || !z.uuid().safeParse(studentId).success) return null;
  const db = getDb();
@@ -7085,11 +7098,11 @@ export async function getEssayPlanningBoard(studentId: string, editingEssayId?: 
   .eq("firm_id",ctx.firmId).eq("student_id",studentId).order("title");
  if (surface !== "staff") essaysQuery = essaysQuery.in("visibility_scope",surface === "student" ? ["student","family","firm"] : ["family","firm"]);
  if (surface === "family") entriesQuery = entriesQuery.eq("audience","family").eq("review_state","confirmed");
- const [student,lists,apps,essays,entries] = await Promise.all([
+ const [student,lists,apps,essays,entries,boundaries] = await Promise.all([
   db.from("students").select("id,first_name,last_name,graduation_year").eq("firm_id",ctx.firmId).eq("id",studentId).maybeSingle(),
   db.from("student_colleges").select("id,college_id,round_type,colleges(name,scorecard_id)").eq("firm_id",ctx.firmId).eq("student_id",studentId),
   db.from("applications").select("id,student_college_id,deadline_at,application_type,stage").eq("firm_id",ctx.firmId).eq("student_id",studentId),
-  essaysQuery,entriesQuery,
+  essaysQuery,entriesQuery,loadEssayBoundaries(db,ctx,studentId),
  ]);
  if ([student,lists,apps,essays,entries].some(r=>r.error)) throw new Error("Unable to load the essay planning board");
  if (!student.data) return null;
@@ -7134,7 +7147,7 @@ export async function getEssayPlanningBoard(studentId: string, editingEssayId?: 
  }));
  return {student:{id:student.data.id,name:`${student.data.first_name} ${student.data.last_name}`,graduationYear:student.data.graduation_year},surface,
   canEdit:surface==="student"||canCounselInterview(ctx.role),canAssign:surface==="staff"&&canCounselInterview(ctx.role),
-  schools:schools.map(s=>({id:s.id,name:s.name,applicationId:s.applicationId,deadline:s.deadline,round:s.round,coverage:s.coverage,sourceUrl:s.sourceUrl,checkedOn:s.checkedOn,notes:s.notes})),rows,entries:visibleEntries};
+  schools:schools.map(s=>({id:s.id,name:s.name,applicationId:s.applicationId,deadline:s.deadline,round:s.round,coverage:s.coverage,sourceUrl:s.sourceUrl,checkedOn:s.checkedOn,notes:s.notes})),rows,entries:visibleEntries,boundaries};
 }
 
 /** The editor receives only its own essay's authorized planning material.
@@ -7740,7 +7753,8 @@ export async function getEssayAiWorkspace(essayId: string): Promise<EssayAiWorks
  const ctx=await resolveUserAndFirm(); if(!ctx) throw new AuthorizationError("Please sign in");
  const db=getDb(); const essay=await requireEssayAiAccess(db,ctx,essayId);
  const drafting=await getEssayDraftingContext(essayId); if(!drafting) throw new AuthorizationError("Essay planning is unavailable");
- const [sourceResult,stampResult,requestsResult,familyResult]=await Promise.all([
+ const [boundaries,sourceResult,stampResult,requestsResult,familyResult]=await Promise.all([
+  loadEssayBoundaries(db,ctx,essay.student_id),
   db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false}),
   db.rpc("essay_ai_task_stamp",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_essay:essayId}),
   db.from("essay_ai_requests").select("id,mode,source_refs,task_stamp,result,created_at").eq("firm_id",ctx.firmId).eq("student_id",essay.student_id).eq("essay_id",essayId).eq("owner_user_id",ctx.dbUserId).eq("status","ready").gte("created_at",new Date(Date.now()-30*86400000).toISOString()).order("created_at",{ascending:false}).limit(20),
@@ -7757,7 +7771,7 @@ export async function getEssayAiWorkspace(essayId: string): Promise<EssayAiWorks
    requests.push({id:request.id,mode:request.mode,source_refs:refs,result,created_at:request.created_at});
   } catch { /* Source withdrawal suppresses derived text, including fallback. */ }
  }
- return {drafting:{essayId:drafting.essayId,studentId:drafting.studentId,surface:drafting.surface,row:drafting.row,entries:drafting.entries,outline:drafting.outline},sources,taskStamp,requests,familySourceKeys:essaySourceSchema.array().parse(familyResult.data).map(contextKey)};
+ return {drafting:{essayId:drafting.essayId,studentId:drafting.studentId,surface:drafting.surface,row:drafting.row,entries:drafting.entries,outline:drafting.outline},sources,taskStamp,requests,offLimitTopics:boundaryTopics(boundaries.filter(b=>b.source==="student")),familySourceKeys:essaySourceSchema.array().parse(familyResult.data).map(contextKey)};
 }
 
 /** Only the chosen saved body is returned to coaching; working text is separate. */

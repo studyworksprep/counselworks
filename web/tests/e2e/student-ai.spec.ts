@@ -40,7 +40,7 @@ test.describe.serial("Shared student context and interview AI",()=>{
   await done(await db.from("students").insert({id:student,firm_id:firm,family_id:family,user_id:studentUser,first_name:"AI",last_name:"Student",school_name:"Example High",graduation_year:2027,created_by_user_id:counselor,updated_by_user_id:counselor}));
   await done(await db.from("student_profiles").insert({firm_id:firm,student_id:student}));
   await done(await db.from("student_staff_assignments").insert({firm_id:firm,student_id:student,user_id:counselor,assignment_type:"counselor"}));
-  await done(await db.from("student_interview_answers").insert([{id:answer,firm_id:firm,student_id:student,respondent_user_id:studentUser,respondent_kind:"student",question_key:"B4",answer:studentText,state:"answered",audience:"counselor"},{id:randomUUID(),firm_id:firm,student_id:student,respondent_user_id:parent1,respondent_kind:"parent",question_key:"R1",answer:privateOne,state:"answered",audience:"counselor"},{id:randomUUID(),firm_id:firm,student_id:student,respondent_user_id:parent2,respondent_kind:"parent",question_key:"R1",answer:privateTwo,state:"answered",audience:"counselor"}]));
+  await done(await db.from("student_interview_answers").insert([{id:answer,firm_id:firm,student_id:student,respondent_user_id:studentUser,respondent_kind:"student",question_key:"B5",answer:studentText,state:"answered",audience:"counselor"},{id:randomUUID(),firm_id:firm,student_id:student,respondent_user_id:parent1,respondent_kind:"parent",question_key:"R1",answer:privateOne,state:"answered",audience:"counselor"},{id:randomUUID(),firm_id:firm,student_id:student,respondent_user_id:parent2,respondent_kind:"parent",question_key:"R1",answer:privateTwo,state:"answered",audience:"counselor"}]));
   await done(await db.from("student_strategy_sections").insert({firm_id:firm,student_id:student,section_key:"counselor_notes",body:"PRIVATE COUNSELOR CONTEXT",publication_state:"draft",created_by_user_id:counselor,updated_by_user_id:counselor}));
  });
  test.afterAll(async()=>{
@@ -51,17 +51,17 @@ test.describe.serial("Shared student context and interview AI",()=>{
  });
  test("student explores a question in their own words; changed context hides the old suggestion",async({page})=>{
   await signInAs(page,emails.student,"/student-interview");await openAi(page);await page.getByLabel("Interview stage",{exact:true}).selectOption("2");
-  const card=await generate(page,"questions",/^B4 ·/);expect(JSON.stringify(provider.calls.at(-1))).not.toMatch(/PRIVATE|counselor_notes/);
-  await card.getByRole("button",{name:"Explore in my interview",exact:true}).click();const response=page.locator('form[data-question="B4"]');await expect(response).toContainText("AI question to explore");
+  const card=await generate(page,"questions",/^B5 ·/);expect(JSON.stringify(provider.calls.at(-1))).not.toMatch(/PRIVATE|counselor_notes/);
+  await card.getByRole("button",{name:"Explore in my interview",exact:true}).click();const response=page.locator('form[data-question="B5"]');await expect(response).toContainText("AI question to explore");
   await response.getByLabel("Your response",{exact:true}).fill(`${studentText} We compared the results together.`);await response.getByText("Response options",{exact:true}).click();await response.getByRole("button",{name:"Save response",exact:true}).click();await expect(response.getByText("Saved",{exact:true})).toBeVisible();
   await openAi(page);await expect(page.getByRole("article",{name:"AI questions suggestion",exact:true})).toHaveCount(0);
  });
  test("student context gaps cite evidence and open the existing response without writing an answer or story",async({page})=>{
   await signInAs(page,emails.student,"/student-interview");await openAi(page);
   const before=(await db.from("student_interview_answers").select("answer,audience").eq("firm_id",firm).eq("id",answer).single()).data!;
-  const card=await generateGap(page,"story",/^B4 ·/);
+  const card=await generateGap(page,"story",/^B5 ·/);
   await expect(card).toContainText("One question to explore");await expect(card.getByRole("button",{name:/Save .*draft|Add counselor follow-up/})).toHaveCount(0);
-  await card.getByText(/^B4 ·/).click();await expect(card).toContainText(before.answer);
+  await card.getByText(/^B5 ·/).click();await expect(card).toContainText(before.answer);
   const record=(await db.from("student_ai_requests").select("result,source_refs").eq("firm_id",firm).eq("student_id",student).eq("owner_user_id",studentUser).eq("mode","story").single()).data!;
   expect(record.result).toMatchObject({outcome:"needs_more_context",items:[],contextGap:{sourceKeys:[`answer:${answer}`]}});
   expect((await db.from("student_story_bank").select("id",{count:"exact",head:true}).eq("firm_id",firm).eq("student_id",student)).count).toBe(0);
@@ -69,7 +69,7 @@ test.describe.serial("Shared student context and interview AI",()=>{
   expect((await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa"]).analyze()).violations).toEqual([]);
   await page.screenshot({path:test.info().outputPath("needs-context-mobile.png"),fullPage:true});
   await card.getByRole("button",{name:"Explore in my response",exact:true}).click();
-  const response=page.locator('form[data-question="B4"]');await expect(response).toContainText("AI question to explore");await expect(response.getByLabel("Your response",{exact:true})).toHaveValue(before.answer);
+  const response=page.locator('form[data-question="B5"]');await expect(response).toContainText("AI question to explore");await expect(response.getByLabel("Your response",{exact:true})).toHaveValue(before.answer);
   const ownWords="I remember comparing the three designs with my friend. I am still deciding which detail matters to me.";
   await response.getByLabel("Your response",{exact:true}).fill(ownWords);await response.getByText("Response options",{exact:true}).click();await response.getByRole("button",{name:"Save response",exact:true}).click();await expect(response.getByText("Saved",{exact:true})).toBeVisible();
   expect((await db.from("student_interview_answers").select("answer,audience").eq("firm_id",firm).eq("id",answer).single()).data).toEqual({answer:ownWords,audience:before.audience});
@@ -77,13 +77,13 @@ test.describe.serial("Shared student context and interview AI",()=>{
  });
  test("counselor reviews a question and a story before saving; parent cannot read drafts",async({page,browser})=>{
   await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);await page.getByLabel("Interview stage",{exact:true}).selectOption("2");
-  const question=await generate(page,"questions",/^B4 ·/);await question.getByText("Review before saving",{exact:true}).click();await question.getByRole("button",{name:"Add counselor follow-up",exact:true}).click();await expect(question).toContainText("Saved for review");
-  const story=await generate(page,"story",/^B4 ·/);await story.getByText("Review before saving",{exact:true}).click();await story.getByRole("textbox",{name:"Suggestion title",exact:true}).fill("A reviewed workshop story");await story.getByRole("button",{name:"Save story draft",exact:true}).click();await expect(story).toContainText("Saved for review");
+  const question=await generate(page,"questions",/^B5 ·/);await question.getByText("Review before saving",{exact:true}).click();await question.getByRole("button",{name:"Add counselor follow-up",exact:true}).click();await expect(question).toContainText("Saved for review");
+  const story=await generate(page,"story",/^B5 ·/);await story.getByText("Review before saving",{exact:true}).click();await story.getByRole("textbox",{name:"Suggestion title",exact:true}).fill("A reviewed workshop story");await story.getByRole("button",{name:"Save story draft",exact:true}).click();await expect(story).toContainText("Saved for review");
   const saved=(await db.from("student_story_bank").select("id,audience,review_state").eq("firm_id",firm).eq("student_id",student).eq("title","A reviewed workshop story").single()).data!;storyId=saved.id;expect(saved).toMatchObject({audience:"counselor",review_state:"draft"});
   const context=await browser.newContext(),parent=await context.newPage();await signInAs(parent,emails.parent1,parentPath);await openAi(parent);expect(await parent.content()).not.toMatch(/A reviewed workshop story|PRIVATE SECOND|PRIVATE COUNSELOR|AI story suggestion/);await context.close();
  });
  test("counselor reviews a context-gap follow-up; the student independently chooses whether to share a reply",async({page,browser})=>{
-  await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);const card=await generateGap(page,"story",/^B4 ·/);
+  await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);const card=await generateGap(page,"story",/^B5 ·/);
   await expect(card.getByRole("button",{name:"Save story draft",exact:true})).toHaveCount(0);
   const context=await browser.newContext(),portal=await context.newPage();await signInAs(portal,emails.parent1,parentPath);await openAi(portal);await expect(portal.getByRole("article",{name:/^Needs more context:/})).toHaveCount(0);
   await card.getByText("Review before saving",{exact:true}).click();const question="Which small detail from comparing those designs would you like to discuss?";
@@ -134,7 +134,7 @@ test.describe.serial("Shared student context and interview AI",()=>{
   expect((await db.from("student_strategy_sections").select("family_shared").eq("firm_id",firm).eq("id",briefId).single()).data?.family_shared).toBe(true); // source withdrawal, not a destructive rewrite
  });
  test("provider failure and source changes during generation preserve work and suppress stale output",async({page})=>{
-  await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);await page.getByLabel("Help with",{exact:true}).selectOption("story");await page.getByRole("checkbox",{name:/^B4 ·/}).check();provider.controls.fail=true;
+  await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);await page.getByLabel("Help with",{exact:true}).selectOption("story");await page.getByRole("checkbox",{name:/^B5 ·/}).check();provider.controls.fail=true;
   await page.getByRole("button",{name:"Ask for suggestions",exact:true}).click();await expect(page.getByRole("region",{name:"Interview assistance",exact:true}).getByRole("alert")).toContainText("AI assistance is unavailable");provider.controls.fail=false;
   provider.controls.beforeResponse=async()=>{await done(await db.from("student_interview_answers").update({answer:"Corrected while waiting",revision:4}).eq("firm_id",firm).eq("id",answer));};
   await page.getByRole("button",{name:"Ask for suggestions",exact:true}).click();await expect(page.getByRole("region",{name:"Interview assistance",exact:true}).getByRole("alert")).toContainText("AI assistance is unavailable");provider.controls.beforeResponse=null;
@@ -143,7 +143,7 @@ test.describe.serial("Shared student context and interview AI",()=>{
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:test.info().outputPath("ai-context-mobile.png"),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect((await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa"]).analyze()).violations).toEqual([]);
  });
  test("a source withdrawn during context-gap generation suppresses the question and preserves saved work",async({page})=>{
-  await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);await page.getByLabel("Help with",{exact:true}).selectOption("story");await page.getByRole("checkbox",{name:/^B4 ·/}).check();
+  await signInAs(page,env!.counselorEmail,staffPath);await openAi(page);await page.getByLabel("Help with",{exact:true}).selectOption("story");await page.getByRole("checkbox",{name:/^B5 ·/}).check();
   provider.controls.needsContext=true;provider.controls.beforeResponse=async()=>{await done(await db.from("student_interview_answers").update({answer:"Changed during context-gap generation",revision:5}).eq("firm_id",firm).eq("id",answer));};
   try{await page.getByRole("button",{name:"Ask for suggestions",exact:true}).click();await expect(page.getByRole("region",{name:"Interview assistance",exact:true}).getByRole("alert")).toContainText("AI assistance is unavailable");}finally{provider.controls.needsContext=false;provider.controls.beforeResponse=null;}
   await page.getByRole("button",{name:"Refresh context and suggestions",exact:true}).click();await expect(page.getByRole("article",{name:/^Needs more context:/})).toHaveCount(0);

@@ -143,6 +143,30 @@ describe("parent and student differences", () => {
       answer("LIST_COST", ["no_limit"]),
       answer("R9", ["need_aid"], "requirement", { respondent_kind: "parent", respondent_user_id: "parent-user" }),
     ]);
-    expect(conflicts).toEqual([expect.objectContaining({ topic: "Cost", parentUserId: "parent-user" })]);
+    expect(conflicts).toEqual([expect.objectContaining({ topic: "Cost", parentUserId: "parent-user", parentAnswer: "We'll need a lot of financial aid", studentAnswer: "Cost won't limit our choices" })]);
+  });
+  const parent = (key: string, ids: string[], extra: Partial<InterviewAnswer> = {}) =>
+    answer(key, ids, "preference", { respondent_kind: "parent", respondent_user_id: "parent-user", template_version: 4, ...extra });
+  const v4 = (key: string, ids: string[]) => answer(key, ids, "preference", { template_version: 4 });
+  it("compares priorities and support as sets, in any order", () => {
+    expect(parentListConflicts([answer("LIST_PRIORITIES", ["cost", "academics", "size"]), parent("R1", ["academics", "size", "cost"])])).toEqual([]);
+    expect(parentListConflicts([answer("LIST_PRIORITIES", ["social", "academics", "size"]), parent("R1", ["academics", "size", "cost"])]).map((c) => c.topic)).toEqual(["Top priorities"]);
+    expect(parentListConflicts([answer("LIST_SUPPORT", ["flexible"]), parent("R12", ["accommodations"])])).toEqual([
+      expect.objectContaining({ topic: "Support at college", parentAnswer: "Accommodations for a learning difference or ADHD", studentAnswer: "None of these" }),
+    ]);
+  });
+  it("compares essay involvement and the final decision", () => {
+    expect(parentListConflicts([v4("J7", ["student_shares"]), parent("R7", ["every_draft"]), v4("J8", ["together"]), parent("R13", ["together"])]).map((c) => c.topic)).toEqual(["Parents reading essays"]);
+  });
+  it("flags only off-limits topics the parent adds beyond the student's", () => {
+    expect(parentListConflicts([v4("J5", ["family", "money"]), parent("R14", ["money"])])).toEqual([]);
+    expect(parentListConflicts([v4("J5", ["family"]), parent("R14", ["flexible"])])).toEqual([]);
+    expect(parentListConflicts([v4("J5", ["flexible"]), parent("R14", ["health"])]).map((c) => c.topic)).toEqual(["Off-limits essay topics"]);
+  });
+  it("never infers a difference from an earlier free-text answer or an unanswered one", () => {
+    const oldText = parent("R1", [], { template_version: 2, answer: "A good education" });
+    expect(parentListConflicts([answer("LIST_PRIORITIES", ["cost"]), oldText])).toEqual([]);
+    expect(parentListConflicts([v4("J7", [], ), parent("R7", ["every_draft"])].map((a, i) => (i ? a : { ...a, state: "deferred" as const })))).toEqual([]);
+    expect(parentListConflicts([parent("R7", ["every_draft"])])).toEqual([]);
   });
 });
