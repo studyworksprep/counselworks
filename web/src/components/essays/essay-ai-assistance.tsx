@@ -107,7 +107,7 @@ function ReviewSuggestion({
     onDirty(true);
   }
   return (
-    <div className="mt-3 rounded-lg border border-gray-200 p-3">
+    <div className="mt-3 panel p-3">
       <Button
         type="button"
         size="sm"
@@ -224,7 +224,7 @@ function ReviewSuggestion({
                 {content.beats.map((beat, i) => (
                   <fieldset
                     key={beat.id}
-                    className="space-y-3 rounded-lg border border-gray-200 p-3"
+                    className="space-y-3 panel p-3"
                   >
                     <legend className="px-1 text-sm font-medium">
                       Section {i + 1}
@@ -426,7 +426,7 @@ function AssistanceDialog({
         )}
         {workspace && (
           <>
-            <details open className="rounded-lg border border-gray-200 p-3">
+            <details open className="panel p-3">
               <summary className="cursor-pointer text-sm font-medium">
                 Assigned prompt and limits
               </summary>
@@ -495,7 +495,7 @@ function AssistanceDialog({
                 return (
                   <div
                     key={key}
-                    className="rounded-lg border border-gray-200 p-3"
+                    className="panel p-3"
                   >
                     <label className="flex items-start gap-3 text-sm">
                       <input
@@ -606,7 +606,7 @@ function AssistanceDialog({
                         <article
                           key={i}
                           aria-label={match.title}
-                          className="rounded-xl border border-gray-200 p-4"
+                          className="panel p-4"
                         >
                           <h3 className="font-semibold">{match.title}</h3>
                           <p className="mt-2 text-sm leading-6">
@@ -648,7 +648,7 @@ function AssistanceDialog({
                       {outline && (
                         <article
                           aria-label="Suggested connected outline"
-                          className="rounded-xl border border-gray-200 p-4"
+                          className="panel p-4"
                         >
                           <h3 className="font-semibold">
                             Suggested connected outline

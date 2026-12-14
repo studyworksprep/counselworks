@@ -30,7 +30,7 @@ import { promptQuestionText } from "@/lib/essays/prompt-text";
 
 const linkClass =
   "text-sm font-medium text-primary-700 underline underline-offset-2";
-const cardClass = "rounded-xl border border-gray-200 bg-white p-4";
+const cardClass = "surface p-4";
 function bankPath(data: EssayDraftingData) {
   return data.surface === "staff"
     ? `/students/${data.studentId}/interview?view=bank`
@@ -182,7 +182,7 @@ function OutlineEditor({
           {content.beats.map((beat, index) => (
             <fieldset
               key={beat.id}
-              className="space-y-3 rounded-lg border border-gray-200 p-3"
+              className="space-y-3 panel p-3"
             >
               <legend className="px-1 text-sm font-medium">
                 Section {index + 1}

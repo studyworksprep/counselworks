@@ -48,6 +48,7 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `surface` | A white card when `Card` cannot be used |
 | `inset` | A tinted panel inside a card: notes, facts, empty messages |
 | `tile-box` | A plain bordered box |
+| `panel` | An outlined group nested inside a card (no fill, no shadow) |
 | `row-link` + `row-arrow` | A list row that is itself a link (add `group`) |
 | `list-row`, `row-list` | A list row holding its own controls; `data-done="true"` mutes it |
 | `link` | A link inside a sentence. Stand-alone links are `ArrowLink` or `LinkButton` |

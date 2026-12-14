@@ -99,7 +99,7 @@ export function ProposalPaymentOptionEditor({ values, graduationYear, todayIso, 
             {values.customLines.map((line, index) => (
               <div
                 key={line.key}
-                className="rounded-lg border border-gray-200 p-3"
+                className="panel p-3"
                 data-testid="custom-line"
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem_11rem]">

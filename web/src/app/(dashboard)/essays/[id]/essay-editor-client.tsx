@@ -180,7 +180,7 @@ function VersionHistoryModal({
                   </p>
                 </div>
               )}
-              <div className="rounded-lg border border-gray-200 p-4 max-h-[300px] overflow-y-auto">
+              <div className="panel p-4 max-h-[300px] overflow-y-auto">
                 <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
                   {selectedVersion.body || "(empty)"}
                 </p>

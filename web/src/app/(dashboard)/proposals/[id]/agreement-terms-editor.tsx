@@ -18,11 +18,11 @@ export function AgreementTermsEditor({ terms, onChange, todayIso }: {
   const total = parseDollarsToCents(terms.totalFee);
   const paymentTotal = terms.payments.reduce((sum, line) => sum + (parseDollarsToCents(line.amount) ?? 0), 0);
   const pastDue = terms.payments.filter((line) => !line.atSigning && line.dueOn && line.dueOn < todayIso);
-  return <section aria-label="Agreement terms" className="space-y-5 rounded-xl border border-gray-200 p-4">
+  return <section aria-label="Agreement terms" className="space-y-5 panel p-4">
     <div><h3>Agreement terms</h3><p className="mt-1 text-sm text-gray-600">Review and adjust these details before preparing the final agreement for signature.</p></div>
     <Input id="agreement_total_fee" label="Total engagement fee (USD)" inputMode="decimal" required value={terms.totalFee} onChange={(e) => patch({ totalFee: e.target.value })} />
     <fieldset className="space-y-3"><legend className="mb-2 text-sm font-semibold text-gray-900">Payment schedule</legend>
-      {terms.payments.map((payment, index) => <fieldset key={payment.key} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+      {terms.payments.map((payment, index) => <fieldset key={payment.key} className="panel bg-gray-50 p-3">
         <legend className="px-1 text-sm font-medium text-gray-800">Payment {index + 1}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <Input id={`agreement_label_${payment.key}`} label="Payment label" required maxLength={200} value={payment.label} onChange={(e) => updatePayment(payment.key, { label: e.target.value })} />

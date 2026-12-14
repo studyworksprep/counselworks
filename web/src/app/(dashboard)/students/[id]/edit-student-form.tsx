@@ -157,7 +157,7 @@ export function EditStudentForm({
                 <label className="field-label">
                   Status
                 </label>
-                <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                <p className="panel bg-gray-50 px-3 py-2 text-sm text-gray-500">
                   Archived — restore the student below to change status.
                 </p>
               </div>

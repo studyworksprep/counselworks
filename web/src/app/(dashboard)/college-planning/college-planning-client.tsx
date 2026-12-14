@@ -476,7 +476,7 @@ function ColumnSettingsModal({
               {cols.map((col) => (
                 <label
                   key={col.key}
-                  className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 select-none"
+                  className="flex items-center gap-2 panel px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 select-none"
                 >
                   <input
                     type="checkbox"

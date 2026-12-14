@@ -66,7 +66,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
                     <fieldset className="space-y-2">
                       <legend className="mb-2 text-sm font-semibold text-primary-900">Choose your payment option</legend>
                       {paymentOptions.map((option) => (
-                        <label key={option.structure} className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
+                        <label key={option.structure} className="flex cursor-pointer items-start gap-3 panel p-3 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
                           <input type="radio" name="payment_structure" value={option.structure} required className="mt-1 h-4 w-4 shrink-0 accent-primary-700" />
                           <span><span className="block text-sm font-medium text-gray-900">{paymentOptionLabel(option.structure)}</span><span className="mt-1 block text-xs text-gray-600">{option.lines.length} payments · {formatCents(option.lines.filter((line) => !line.dueOn).reduce((sum, line) => sum + line.amountCents, 0))} at signing</span></span>
                         </label>

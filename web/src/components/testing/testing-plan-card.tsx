@@ -93,7 +93,7 @@ export function TestingPlanCard({
         {editing !== null && !readOnly && (
           <form
             onSubmit={handleSubmit}
-            className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4"
+            className="mb-4 space-y-3 panel bg-gray-50 p-4"
           >
             {current && (
               <input type="hidden" name="sitting_id" value={current.id} />

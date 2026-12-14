@@ -27,7 +27,7 @@ import { formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
 import type { getApplicationFinalReview } from "@/lib/db/queries";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getApplicationFinalReview>>>;
-const panel = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4";
+const panel = "surface p-5 space-y-4";
 const field = "field mt-1";
 
 function Responses({
@@ -48,7 +48,7 @@ function Responses({
       {essays.map((e) => (
         <details
           key={e.id}
-          className="rounded-lg border border-gray-200 p-4"
+          className="panel p-4"
           open
         >
           <summary className="cursor-pointer font-medium">
@@ -259,7 +259,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         ) : (
           <section
             aria-label="Review progress"
-            className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            className="surface p-5"
           >
             <ProcessSteps label="Final review steps" steps={processSteps} />
             <p className="mt-4 flex items-start gap-2 border-t border-gray-100 pt-4 text-sm text-gray-600">
@@ -501,7 +501,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
               </Button>
             )}
             {student && packet.student_approved_at && (
-              <div className="rounded-lg border border-gray-200 p-4 space-y-3">
+              <div className="panel p-4 space-y-3">
                 <h3 className="text-sm font-semibold">
                   Parent access to this packet
                 </h3>

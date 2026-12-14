@@ -95,7 +95,7 @@ function StatCard({
   sublabel?: string;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
+    <div className="tile-box p-4">
       <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
         {label}
       </p>
@@ -479,7 +479,7 @@ export function CollegeDetailClient({
               {fitStudents.map((fs) => (
                 <div
                   key={fs.student_college_id}
-                  className="rounded-lg border border-gray-200 p-4"
+                  className="panel p-4"
                 >
                   <div className="flex items-center justify-between mb-3">
                     <div>

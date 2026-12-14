@@ -116,7 +116,7 @@ function AttendeePicker({
       <label className="field-label">
         Attendees
       </label>
-      <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-gray-200 p-3">
+      <div className="max-h-40 space-y-1.5 overflow-y-auto panel p-3">
         {clients.length > 0 && (
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
             Student &amp; family

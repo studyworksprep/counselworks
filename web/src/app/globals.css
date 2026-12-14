@@ -186,6 +186,10 @@
   .tile-box {
     @apply rounded-xl border border-gray-200 bg-white;
   }
+  /* An outlined group nested inside a card: no fill, no shadow. */
+  .panel {
+    @apply rounded-xl border border-gray-200;
+  }
 
   /* A whole-row button in a list: the row is the link. */
   .row-link {

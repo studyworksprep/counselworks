@@ -39,7 +39,7 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
   }
 
   return (
-    <form action={handleSubmit} className="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-3">
+    <form action={handleSubmit} className="panel bg-gray-50 p-4 space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Input
           id="first_name"

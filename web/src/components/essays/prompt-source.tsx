@@ -14,7 +14,7 @@ export function EssayPromptSource({ snapshot, compact = false }: { snapshot: unk
   const parsed = snapshotSchema.safeParse(snapshot);
   if (!parsed.success) return null;
   const source = parsed.data;
-  return <aside aria-label="Prompt source" className={compact ? "text-xs leading-5 text-gray-500" : "rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600"}>
+  return <aside aria-label="Prompt source" className={compact ? "text-xs leading-5 text-gray-500" : "panel bg-gray-50 p-3 text-sm text-gray-600"}>
     <p>Fall {source.entry_year} · {source.requirement} · {source.text_kind === "summary" ? "Prompt summary — check official wording" : "Official prompt wording"}</p>
     <p className={compact ? undefined : "mt-1"}><ArrowLink external href={source.source_url} className={compact ? "text-xs" : undefined}>Official admissions source</ArrowLink>{source.verified_on && ` · Checked ${source.verified_on}`}</p>
     {source.character_limit && <p className={compact ? undefined : "mt-1"}>Maximum {source.character_limit} characters.</p>}

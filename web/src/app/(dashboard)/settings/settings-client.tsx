@@ -677,7 +677,7 @@ function AgreementsSection({
             {templates.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"
+                className="flex items-center justify-between panel px-3 py-2"
               >
                 <span className="text-sm font-medium text-gray-900">
                   {t.name}

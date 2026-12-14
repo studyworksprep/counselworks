@@ -81,6 +81,12 @@ describe("design guards", () => {
     expect(offenders(/"border-b border-gray-200 px-6 py-4"/)).toEqual([]);
   });
 
+  it("uses the shared surface and panel styles for boxes", () => {
+    expect(
+      offenders(/rounded-(lg|xl) border border-gray-200( bg-white| bg-gray-50)?( p-\d)?["`]/)
+    ).toEqual([]);
+  });
+
   it("draws icons as SVG instead of text glyphs", () => {
     expect(offenders(/[✓✕⚠‹›○]/)).toEqual([]);
   });

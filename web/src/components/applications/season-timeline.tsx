@@ -210,7 +210,7 @@ export function SeasonTimeline({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="overflow-hidden surface">
       <div aria-hidden="true" className={cn(ROW_GRID, "hidden px-5 py-2.5 text-xs font-semibold text-gray-600 lg:grid")}>
         <span>Date</span>
         <span>Application</span>

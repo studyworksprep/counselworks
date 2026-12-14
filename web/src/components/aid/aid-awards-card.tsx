@@ -141,7 +141,7 @@ export function AidAwardsCard({
         {showAdd && (
           <form
             onSubmit={handleAdd}
-            className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4"
+            className="mb-4 space-y-3 panel bg-gray-50 p-4"
           >
             <div className="grid grid-cols-2 gap-3">
               <Select

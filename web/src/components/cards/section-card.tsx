@@ -31,7 +31,7 @@ export function SectionCard({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("rounded-xl border border-gray-200 bg-white p-5 shadow-card sm:p-6", className)}
+      className={cn("surface p-5 sm:p-6", className)}
     >
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <IconTile icon={icon} tone={tone} />

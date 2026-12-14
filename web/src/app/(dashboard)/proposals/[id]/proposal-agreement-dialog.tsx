@@ -114,7 +114,7 @@ export function ProposalAgreementDialog({ proposalId, conversion, family, onClos
             <p>Signing link will be emailed to <strong className="break-all">{preview.recipientEmail}</strong>.</p>
             <p className="mt-2 text-xs">Nothing has been sent. {familyMode === "new" ? "This household will be added when you send." : "The existing household will receive this agreement."}</p>
           </div>
-          <article aria-label="Agreement preview" className="rounded-xl border border-gray-200 bg-white p-5 sm:p-8">
+          <article aria-label="Agreement preview" className="surface p-5 sm:p-8">
             <AgreementBody source={preview.body} />
           </article>
           <section aria-label="Signature requests" className="grid gap-3 rounded-xl bg-gray-50 p-4 text-sm sm:grid-cols-2">
@@ -143,7 +143,7 @@ export function ProposalAgreementDialog({ proposalId, conversion, family, onClos
               </dl>
             </div>
             <AgreementTermsEditor terms={terms} onChange={setTerms} todayIso={conversion.todayIso} />
-            <section className="rounded-xl border border-gray-200 p-4">
+            <section className="panel p-4">
               <h3 className="text-sm font-semibold text-gray-900">Standard service agreement</h3>
               {conversion.standardTemplate ? <>
                 <p className="mt-1 text-sm font-medium text-gray-800">{conversion.standardTemplate.name}</p>

@@ -32,7 +32,7 @@ export function Header({ title, description, actions, icon }: HeaderProps) {
   return (
     <header className="px-4 pt-5 sm:px-8 sm:pt-7">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 max-w-full items-center gap-4 [overflow-wrap:anywhere]">
+        <div className="order-1 flex min-w-0 flex-1 basis-0 items-center gap-4 [overflow-wrap:anywhere] sm:basis-auto">
           {areaIcon && <IconTile icon={areaIcon} size="lg" className="hidden sm:inline-flex" />}
           <div className="min-w-0">
             {eyebrow && (
@@ -53,8 +53,15 @@ export function Header({ title, description, actions, icon }: HeaderProps) {
             )}
           </div>
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-          {actions}
+        {/* The bell and account stay beside the title at every width; page
+            actions drop to their own row on a phone instead of pushing the
+            bell onto a second line. */}
+        {actions && (
+          <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-3 sm:order-2 sm:w-auto">
+            {actions}
+          </div>
+        )}
+        <div className="order-2 flex shrink-0 items-center gap-3 self-start sm:order-3 sm:self-auto">
           <NotificationBell />
           <UserButton />
         </div>

@@ -49,7 +49,7 @@ function PlanEditor({ data, row, onClose }: { data: EssayPlanningBoardData; row:
       <Textarea id={`${id}-angle`} label="What will this response show?" name="angle" rows={5} maxLength={6000} defaultValue={row.plan?.angle ?? ""} placeholder="The specific angle, scene or research detail this response will add. Notes and bullet points are welcome." />
       <fieldset className="space-y-3"><legend className="text-sm font-medium">Stories and narratives to connect</legend>
         <p className="text-xs leading-5 text-gray-600">Choose up to 20. Narrative connections also count their supporting stories when checking overlap. Research or college-fit responses can use an angle without a personal story.</p>
-        <div className="max-h-72 space-y-3 overflow-y-auto rounded-lg border border-gray-200 p-3">
+        <div className="max-h-72 space-y-3 overflow-y-auto panel p-3">
           {data.entries.map(entry => <label key={entry.id} className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" name="entry_id" value={entry.id} checked={selected.includes(entry.id)} onChange={event => setSelected(ids => event.target.checked ? [...ids, entry.id] : ids.filter(value => value !== entry.id))} />
             <span className="min-w-0"><span className="block font-medium">{entry.title}</span><span className="mt-1 block text-xs text-gray-500">{entry.kind === "story" ? "Story" : "Narrative"} · {materialConfirmed(entry, data.entries) ? "Student confirmed" : "Needs student review"} · {shared.has(entry.id) ? "Family-shared" : "Student and counseling team"}</span><span className="mt-1 block text-xs leading-5 text-gray-600">{entry.body.slice(0, 180)}{entry.body.length > 180 ? "…" : ""}</span></span>
           </label>)}
@@ -99,9 +99,9 @@ export function EssayPlanningBoard({ data, initialCollege, initialEssay }: { dat
     </section>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Planning overview">
       {(family ? [["Visible essays", assigned.length], ["Shared planning notes", assigned.filter(r => r.plan).length], ["Visible essays without shared material", assigned.filter(r => !r.entryIds.length).length], ["Visible overlap within a college", overlaps.length]] :
-        [["Responses with planning gaps", gapRows.length], ["Responses needing review", assigned.filter(r => report.signals.get(r.id)!.needsReview).length], ["Overlap within a college", overlaps.length], ["Reviewed plans", assigned.filter(r => report.signals.get(r.id)!.reviewed).length]]).map(([label, value]) => <div key={label} className="rounded-xl border border-gray-200 bg-white p-4"><p className="text-xs leading-5 text-gray-600">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p></div>)}
+        [["Responses with planning gaps", gapRows.length], ["Responses needing review", assigned.filter(r => report.signals.get(r.id)!.needsReview).length], ["Overlap within a college", overlaps.length], ["Reviewed plans", assigned.filter(r => report.signals.get(r.id)!.reviewed).length]]).map(([label, value]) => <div key={label} className="surface p-4"><p className="text-xs leading-5 text-gray-600">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p></div>)}
     </div>
-    <div className="grid gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-3">
+    <div className="grid gap-3 surface p-4 sm:grid-cols-3">
       <Input id="planning-search" label="Find a prompt or essay" value={search} onChange={event => setSearch(event.target.value)} />
       <Select id="planning-college" label="College or application" value={college} onChange={event => { setCollege(event.target.value); setFocusEssay(undefined); }} options={[{ value: "all", label: "All colleges and general essays" }, ...data.schools.map(s => ({ value: s.id, label: s.name })), { value: "general", label: "General and unlinked essays" }]} />
       <Select id="planning-attention" label="Show" value={attention} onChange={event => setAttention(event.target.value)} options={[{ value: "all", label: "All visible responses" }, ...(!family ? [{ value: "gaps", label: "Planning gaps" }, { value: "review", label: "Needs review" }] : []), { value: "reuse", label: "Same-college story overlap" }, { value: "reviewed", label: "Reviewed plans" }]} />
@@ -121,7 +121,7 @@ export function EssayPlanningBoard({ data, initialCollege, initialEssay }: { dat
       {filtered.filter(row => (row.schoolId ?? "general") === group.id).map(row => {
         const signal = report.signals.get(row.id)!;
         const overLimit = !!row.essay && ((row.wordLimit != null && row.essay.wordCount > row.wordLimit) || (row.characterLimit != null && row.essay.characterCount > row.characterLimit));
-        return <article key={row.id} id={row.essay ? `planning-${row.essay.id}` : undefined} aria-label={row.title} className="rounded-xl border border-gray-200 bg-white p-5">
+        return <article key={row.id} id={row.essay ? `planning-${row.essay.id}` : undefined} aria-label={row.title} className="surface p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs capitalize text-gray-500">{row.requirement === "custom" ? "Assigned essay" : `${row.requirement} response`}</p><h3 className="mt-1 break-words font-semibold">{row.title}</h3></div><div className="flex flex-wrap items-center gap-2">
             {row.essay && <Badge variant={ESSAY_STATUS_BADGES[row.essay.status] ?? "default"}>{(data.surface === "staff" ? ESSAY_STATUS_LABELS : ESSAY_STATUS_PORTAL_LABELS)[row.essay.status] ?? row.essay.status}</Badge>}
             {/* A student's approved or final essay no longer offers AI planning help or a new plan.
@@ -148,11 +148,11 @@ export function EssayPlanningBoard({ data, initialCollege, initialEssay }: { dat
         </article>;
       })}
     </section>)}
-    <section aria-labelledby="planning-material-heading" className="rounded-xl border border-gray-200 bg-white p-5">
+    <section aria-labelledby="planning-material-heading" className="surface p-5">
       <h2 id="planning-material-heading" className="section-title">{family ? "Shared material and visible reuse" : "Material bank and reuse"}</h2><p className="mt-2 text-sm leading-6 text-gray-600">Counts include each visible essay once. A story connected directly and through a narrative counts once for overlap. Reusing a theme across colleges can be useful; check repeated stories within one college for repetition.</p>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">{data.entries.map(entry => {
         const uses = entry.kind === "story" ? report.storyUse.get(entry.id) ?? [] : data.rows.filter(row => report.usage.get(entry.id)?.has(row.id));
-        return <details key={entry.id} className="rounded-lg border border-gray-200 p-3"><summary className="cursor-pointer text-sm font-medium">{entry.title}<span className="ml-2 text-xs font-normal text-gray-500">{entry.kind} · {uses.length} visible {uses.length === 1 ? "essay" : "essays"}</span></summary><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{entry.body}</p>{entry.tags.length > 0 && <p className="mt-2 text-xs text-gray-500">{entry.tags.join(" · ")}</p>}<ArrowLink icon="interview" href={`${bankPath(data)}?view=bank#interview-bank-${entry.id}`} className="mt-3">Open in story bank</ArrowLink><ul className="mt-3 space-y-2">{uses.map(row => <li key={row.id}><Link className={linkClass} href={essayPath(data,row.essay!.id)}>{data.schools.find(s => s.id === row.schoolId)?.name ?? "General essay"} · {row.title}</Link></li>)}</ul></details>;
+        return <details key={entry.id} className="panel p-3"><summary className="cursor-pointer text-sm font-medium">{entry.title}<span className="ml-2 text-xs font-normal text-gray-500">{entry.kind} · {uses.length} visible {uses.length === 1 ? "essay" : "essays"}</span></summary><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">{entry.body}</p>{entry.tags.length > 0 && <p className="mt-2 text-xs text-gray-500">{entry.tags.join(" · ")}</p>}<ArrowLink icon="interview" href={`${bankPath(data)}?view=bank#interview-bank-${entry.id}`} className="mt-3">Open in story bank</ArrowLink><ul className="mt-3 space-y-2">{uses.map(row => <li key={row.id}><Link className={linkClass} href={essayPath(data,row.essay!.id)}>{data.schools.find(s => s.id === row.schoolId)?.name ?? "General essay"} · {row.title}</Link></li>)}</ul></details>;
       })}</div>
       {!data.entries.length && <p className="mt-4 text-sm text-gray-500">{family ? "No stories or narratives are currently shared with family." : "Your saved stories and narratives will appear here, including experiences not connected to any essay yet."}</p>}
     </section>

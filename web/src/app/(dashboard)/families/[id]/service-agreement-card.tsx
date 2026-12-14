@@ -337,7 +337,7 @@ export function ServiceAgreementCard({
             options={templates.map((t) => ({ value: t.id, label: t.name }))}
           />
 
-          <fieldset className="space-y-3 rounded-lg border border-gray-200 p-3">
+          <fieldset className="space-y-3 panel p-3">
             <legend className="px-1 text-sm font-medium text-gray-700">
               Fee terms
             </legend>

@@ -29,7 +29,7 @@ type Data = NonNullable<
 >;
 type Item = Data["items"][number];
 type Result = { error?: string; data?: Data | null };
-const panel = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4";
+const panel = "surface p-5 space-y-4";
 const field =
   "field mt-1";
 const labels = {
@@ -651,7 +651,7 @@ export function ApplicationFollowThrough({
                     {item.tasks.map((t) => (
                       <div
                         key={t.id}
-                        className="rounded-lg border border-gray-200 p-3 text-sm"
+                        className="panel p-3 text-sm"
                       >
                         <ArrowLink icon="tasks" href={t.href}>
                           Open follow-up

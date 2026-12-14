@@ -34,7 +34,7 @@ export function FitSummary({
   const listKeys = questionsFor("student").filter((q) => q.stage === 1).map((q) => q.key);
   return (
     <details
-      className="rounded-xl border border-gray-200 bg-white p-5"
+      className="surface p-5"
       open={data.kind === "staff"}
     >
       <summary className="cursor-pointer font-semibold">

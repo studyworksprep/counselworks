@@ -27,7 +27,7 @@ export function PlanPreviewFields({preview,edits,onChange}:{preview:PlanPreview;
       const due=Object.hasOwn(e,"due") ? e.due : step.due_date;
       const owner=preview.owners.find(o=>o.id===selected);
       const invalid=planEditSchema.safeParse(e);
-      return <details key={step.template_step_id} className="rounded-lg border border-gray-200 p-3">
+      return <details key={step.template_step_id} className="panel p-3">
         <summary className="cursor-pointer rounded text-sm focus-visible:outline-2 focus-visible:outline-primary-600">
           <span className="font-semibold break-words">{e.title?.trim() || s.title}</span>
           <span className="mt-1 block text-gray-600">{owner?.name || `Unassigned — ${taskOwnerRoleLabel(s.ownerRole)}`} · {TASK_VISIBILITY_OPTIONS.find(o=>o.value===s.visibility)?.label ?? 'Restricted visibility'} · {due ? `Due ${formatDate(due)}` : 'No due date'}</span>

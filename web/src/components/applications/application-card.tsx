@@ -85,7 +85,7 @@ export function ApplicationCard({
     <article
       id={`application-${app.id}`}
       aria-labelledby={`application-title-${app.id}`}
-      className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+      className="flex flex-col overflow-hidden surface"
     >
       <div className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">

@@ -23,7 +23,7 @@ export function ProposalDocument({ view }: { view: ProposalView }) {
   return (
     <div className="space-y-6">
       <ProposalNextSteps />
-      <article aria-label="Proposal document" className="min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_8px_40px_-20px_rgba(16,42,67,0.2)]">
+      <article aria-label="Proposal document" className="min-w-0 overflow-hidden surface shadow-[0_8px_40px_-20px_rgba(16,42,67,0.2)]">
         <div className="h-1 bg-[#bf8700]" />
         <div className="border-b border-gray-100 bg-[#fcfbf8] px-6 py-7 sm:px-10 sm:py-8">
           <dl className="grid gap-5 text-sm sm:grid-cols-2">
@@ -70,7 +70,7 @@ export function ProposalDocument({ view }: { view: ProposalView }) {
                 {options.length > 1 && <p className="mb-4 text-sm leading-relaxed text-gray-600">The total fee is the same with every option. Choose the schedule you prefer when approving below.</p>}
                 {options.length === 0 ? <p className="text-sm text-danger-700">The payment schedule for this proposal could not be read.</p> : (
                   <div className="space-y-4">
-                    {options.map((option) => <section key={option.structure} aria-label={paymentOptionLabel(option.structure)} className="rounded-xl border border-gray-200 p-4">
+                    {options.map((option) => <section key={option.structure} aria-label={paymentOptionLabel(option.structure)} className="panel p-4">
                       <h4 className="mb-3 text-sm font-semibold text-primary-900">{paymentOptionLabel(option.structure)}</h4>
                       <ol className="divide-y divide-gray-100">
                         {option.lines.map((line) => (
