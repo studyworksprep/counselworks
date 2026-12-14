@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { formatCents } from "@/lib/agreements/schedule";
 import { formatDate } from "@/lib/utils";
 import {
@@ -152,6 +153,7 @@ export function ProposalsClient({
 
         {proposals.length === 0 ? (
           <EmptyState
+            icon={<Icon name="proposals" className="h-6 w-6" />}
             title={filtered ? "No proposals match" : "No proposals yet"}
             description={
               filtered

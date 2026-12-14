@@ -39,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/modals/modal";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import {
   addStudentCollege,
   updateStudentCollege,
@@ -1366,6 +1367,7 @@ export function StudentCollegeListClient({
       {totalCount === 0 ? (
         <Card>
           <EmptyState
+            icon={<Icon name="colleges" className="h-6 w-6" />}
             title="No colleges yet"
             description="Start building this student's college list by adding schools to research and track."
             actionLabel="Add College"

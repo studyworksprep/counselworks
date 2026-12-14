@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 
 interface FamilyRow {
   id: string;
@@ -122,6 +123,7 @@ export function FamiliesClient({
 
         {families.length === 0 ? (
           <EmptyState
+            icon={<Icon name="families" className="h-6 w-6" />}
             title={showingArchived ? "No archived families" : "No families yet"}
             description={
               showingArchived

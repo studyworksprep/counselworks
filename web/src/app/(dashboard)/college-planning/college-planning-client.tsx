@@ -30,6 +30,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/modals/modal";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { Alert } from "@/components/ui/alert";
 import { addStudentCollege, reorderStudentColleges } from "@/lib/actions/colleges";
 import {
@@ -761,6 +762,7 @@ export function CollegePlanningClient({
         {localList.length === 0 ? (
           searchParams.get("search") ? (
             <EmptyState
+              icon={<Icon name="search" className="h-6 w-6" />}
               title="No matches in your students' lists"
               description="This page filters colleges already on a student's list. To search the global catalog, use Discover."
               actionLabel="Open Discover"
@@ -768,6 +770,7 @@ export function CollegePlanningClient({
             />
           ) : (
             <EmptyState
+              icon={<Icon name="colleges" className="h-6 w-6" />}
               title="No college lists yet"
               description="Start adding colleges to student lists to track applications and deadlines."
               actionLabel="Add to College List"

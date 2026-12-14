@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { bulkCreateTasks } from "@/lib/actions/bulk";
 import {
   STUDENT_STATUSES,
@@ -337,6 +338,7 @@ export function StudentsClient({
 
         {students.length === 0 ? (
           <EmptyState
+            icon={<Icon name="students" className="h-6 w-6" />}
             title="No students yet"
             description={
               canCreate
