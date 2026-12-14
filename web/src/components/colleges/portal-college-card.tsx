@@ -26,9 +26,12 @@ export function usd(v: number | null | undefined): string {
 export function CollegeBalance({
   counts,
   className,
+  children,
 }: {
   counts: Record<string, number>;
   className?: string;
+  /** A note under the legend, e.g. the counselor's top-heavy warning. */
+  children?: React.ReactNode;
 }) {
   const used = COLLEGE_LIST_CATEGORIES.filter((c) => counts[c.value] > 0);
   const total = used.reduce((sum, c) => sum + counts[c.value], 0);
@@ -66,6 +69,7 @@ export function CollegeBalance({
           </li>
         ))}
       </ul>
+      {children}
     </div>
   );
 }

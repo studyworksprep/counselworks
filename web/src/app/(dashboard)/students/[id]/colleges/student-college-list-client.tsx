@@ -31,6 +31,7 @@ import { EmbeddedShell } from "@/components/layout/embedded-shell";
 import { useToast } from "@/components/ui/toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -47,7 +48,9 @@ import {
 import { ApplyPlan } from "@/components/workflows/apply-plan";
 import { createApplicationFromList } from "@/lib/actions/applications";
 import { EngagementModal } from "@/components/colleges/engagement-modal";
-import { ExclamationTriangleIcon } from "@/components/icons";
+import { CollegeBalance } from "@/components/colleges/portal-college-card";
+import { categoryTone } from "@/components/colleges/category-tones";
+import { TONE_BAR } from "@/components/ui/area-tones";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   COLLEGE_LIST_CATEGORIES,
@@ -152,49 +155,24 @@ function ListBalanceSummary({ list }: { list: StudentCollegeRow[] }) {
     (reaches > 0 && safeties === 0) || (list.length >= 8 && safeties < 2);
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      {CATEGORIES.map((c) => (
-        <span
-          key={c.key}
-          className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700"
-        >
-          <span
-            className="h-2 w-2 rounded-full"
-            style={{ backgroundColor: c.color }}
-          />
-          {c.label}: {counts[c.key] ?? 0}
-        </span>
-      ))}
+    <CollegeBalance counts={counts} className="mb-4">
       {unbalanced && (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-100 px-2.5 py-1 text-xs font-medium text-warning-800">
-          <ExclamationTriangleIcon className="h-3.5 w-3.5 shrink-0" />
-          Top-heavy list — add likely/safety schools to balance the reaches
-        </span>
+        <Alert variant="warning" className="mt-3">
+          Top-heavy list. Add likely or safety schools to balance the reaches.
+        </Alert>
       )}
-    </div>
+    </CollegeBalance>
   );
 }
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-/** Chart/legend swatch per category (a categorical palette, not a status). */
-const CATEGORY_SWATCH: Record<string, string> = {
-  safety: "#16a34a",
-  likely: "#10b981",
-  target: "#3b82f6",
-  reach: "#f59e0b",
-  far_reach: "#dc2626",
-};
 const CATEGORIES = COLLEGE_LIST_CATEGORIES.map((c) => ({
   key: c.value as string,
   label: c.label as string,
-  color: CATEGORY_SWATCH[c.value],
 }));
 
-const CATEGORY_COLOR: Record<string, string> = Object.fromEntries(
-  CATEGORIES.map((c) => [c.key, c.color]),
-);
 const CATEGORY_LABEL = COLLEGE_LIST_CATEGORY_LABELS;
 
 const ROUND_OPTIONS = [
@@ -265,8 +243,7 @@ const ALL_COLUMNS: ColumnDef[] = [
       <span className="inline-flex items-center gap-1.5 text-xs text-gray-700">
         <span
           aria-hidden
-          className="inline-block h-2 w-2 rounded-full"
-          style={{ background: CATEGORY_COLOR[r.category] ?? "#9ca3af" }}
+          className={cn("inline-block h-2.5 w-2.5 rounded-full", TONE_BAR[categoryTone(r.category)])}
         />
         {CATEGORY_LABEL[r.category] ?? r.category}
       </span>
