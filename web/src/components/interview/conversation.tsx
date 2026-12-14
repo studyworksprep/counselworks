@@ -919,7 +919,7 @@ function CollegePicker({
         </ul>
       )}
       <div>
-        <label htmlFor={`${id}-college-search`} className="mb-1.5 block text-sm font-medium text-gray-700">
+        <label htmlFor={`${id}-college-search`} className="field-label">
           {full ? `You've chosen ${MAX_COLLEGE_CHOICES} colleges` : "Search for a college"}
         </label>
         <input
@@ -930,7 +930,7 @@ function CollegePicker({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Type at least two letters"
-          className="block min-h-11 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          className="field min-h-11"
         />
       </div>
       {matches.length > 0 && (

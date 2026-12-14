@@ -60,7 +60,7 @@ function BankEditor({data,entry,kind,source,onClose}:{data:InterviewWorkspace;en
 function Followups({data,source,onCloseSource}:{data:InterviewWorkspace;source?:InterviewAnswer;onCloseSource:()=>void}) {
  const id=useId();
  return <section aria-labelledby="interview-followups" className="space-y-4">
-  <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="interview-followups" className="text-lg font-semibold">Counselor follow-up <span className="text-sm font-normal text-gray-500">({data.followups.filter(f=>f.status!=="closed").length} open)</span></h2></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="interview-followups" className="section-title">Counselor follow-up <span className="text-sm font-normal text-gray-500">({data.followups.filter(f=>f.status!=="closed").length} open)</span></h2></div>
   {data.canCounsel&&<details open={!!source} className="rounded-xl border border-gray-200 bg-white p-4"><summary className="cursor-pointer text-sm font-medium">Ask a follow-up</summary>
    <ActionForm key={source?.id??"general"} action={createInterviewFollowup} label="Add follow-up" className="mt-4" onSaved={onCloseSource}>
     <Hidden name="student_id" value={data.student.id}/><Hidden name="source_answer_id" value={source?.id??""}/><Hidden name="discussion_request" value={source?.discussion_requested&&!data.followups.some(f=>f.discussion_request&&f.source_answer_id===source.id)?"yes":"no"}/>
@@ -109,7 +109,7 @@ function StoryBank({data,onEdit}:{data:InterviewWorkspace;onEdit:(kind:"story"|"
    <div className="space-y-3 border-t border-gray-100 pt-3">
     <p className="text-xs font-medium text-gray-500">Used in essays ({data.links.filter(l=>l.entry_id===entry.id).length})</p>
     {data.links.filter(l=>l.entry_id===entry.id).map(link=><div key={link.essay_id} className="flex flex-wrap items-center gap-3 text-sm">
-     <Link className="text-primary-700 underline" href={`${data.kind==="student"?"/student-essays":data.kind==="parent"?"/family-essays":"/essays"}/${link.essay_id}`}>{data.essays.find(e=>e.id===link.essay_id)?.title}</Link>
+     <Link className="link" href={`${data.kind==="student"?"/student-essays":data.kind==="parent"?"/family-essays":"/essays"}/${link.essay_id}`}>{data.essays.find(e=>e.id===link.essay_id)?.title}</Link>
      {editable&&<ActionForm action={linkStoryToEssay} label="Unlink"><Hidden name="student_id" value={data.student.id}/><Hidden name="entry_id" value={entry.id}/><Hidden name="essay_id" value={link.essay_id}/><Hidden name="remove" value="yes"/></ActionForm>}
     </div>)}
     {editable&&(data.essays.some(e=>!data.links.some(l=>l.entry_id===entry.id&&l.essay_id===e.id))?<ActionForm action={linkStoryToEssay} label="Link to essay">
@@ -174,7 +174,7 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
   {(view!=="interview"||data.kind==="staff")&&view!=="strategy"&&view!=="assistance"&&<div className="rounded-xl border border-primary-100 bg-primary-50 p-5">
    <p className="text-sm font-medium text-primary-900">{data.kind==="parent"?"Your perspective matters. Your student's voice stays their own.":"You do not need an impressive story or a settled plan."}</p>
    <p className="mt-2 max-w-4xl text-sm leading-6 text-gray-700">Take one question at a time. Notes, choices and uncertainty are welcome. New student responses start shared with parents or guardians; uncheck parent access for any answer. Earlier sharing choices and parent interview defaults stay as you set them.</p>
-   <p className="mt-2 text-xs text-gray-600">Known information: {data.student.name} · {data.student.school??"School not set"} · Class of {data.student.graduationYear}. {data.kind==="student"&&<Link href="/student-profile" className="underline">Update scores, activities and profile details</Link>}</p>
+   <p className="mt-2 text-xs text-gray-600">Known information: {data.student.name} · {data.student.school??"School not set"} · Class of {data.student.graduationYear}. {data.kind==="student"&&<Link href="/student-profile" className="link">Update scores, activities and profile details</Link>}</p>
   </div>}
   {!quietNavigation && viewNavigation}
   {view==="strategy"&&dirty&&<p role="status" className="text-sm text-warning-800">Save your review before switching views or opening sources.</p>}
