@@ -38,6 +38,7 @@ const AREA_TONES: Partial<Record<IconName, AreaTone>> = {
   finalReview: "violet",
   followThrough: "violet",
   decisions: "violet",
+  search: "violet", // college search (student Explore colleges)
   // Writing and the student's story
   essays: "rose",
   essayPlanning: "rose",
