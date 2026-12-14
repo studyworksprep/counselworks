@@ -48,3 +48,26 @@ export const DISCREPANCY_FLAG_STATUS_LABELS: Record<string, string> =
 
 export const DISCREPANCY_FLAG_STATUS_TONES: Record<string, StatusTone> =
   Object.fromEntries(DISCREPANCY_FLAG_STATUSES.map((s) => [s.value, s.tone]));
+
+/**
+ * Student college suggestions (student_college_suggestions.status, migration
+ * 00075). A student suggests ("pending") or withdraws; a counselor adds the
+ * college to the list ("added") or declines it.
+ */
+export const COLLEGE_SUGGESTION_STATUSES = [
+  { value: "pending", label: "Waiting for your counselor", staffLabel: "Waiting for review", tone: "attention" },
+  { value: "added", label: "Added to your list", staffLabel: "Added to the list", tone: "done" },
+  { value: "declined", label: "Not added", staffLabel: "Declined", tone: "muted" },
+  { value: "withdrawn", label: "Withdrawn", staffLabel: "Withdrawn by the student", tone: "muted" },
+] as const satisfies readonly { value: string; label: string; staffLabel: string; tone: StatusTone }[];
+
+export type CollegeSuggestionStatus = (typeof COLLEGE_SUGGESTION_STATUSES)[number]["value"];
+
+export const COLLEGE_SUGGESTION_STATUS_LABELS: Record<string, string> =
+  Object.fromEntries(COLLEGE_SUGGESTION_STATUSES.map((s) => [s.value, s.label]));
+
+export const COLLEGE_SUGGESTION_STAFF_LABELS: Record<string, string> =
+  Object.fromEntries(COLLEGE_SUGGESTION_STATUSES.map((s) => [s.value, s.staffLabel]));
+
+export const COLLEGE_SUGGESTION_STATUS_TONES: Record<string, StatusTone> =
+  Object.fromEntries(COLLEGE_SUGGESTION_STATUSES.map((s) => [s.value, s.tone]));

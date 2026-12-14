@@ -72,6 +72,47 @@ Only current-wording, answered choices are compared; nothing is inferred from an
 
 `interview/boundaries.ts` reads J5 and R14. The essay planning board shows an "Off limits for essays" panel: staff see the student's list and each parent's; a student or parent sees only their own. Essay planning AI assistance receives the **student's** list as `offLimitTopics` and is instructed not to propose angles, sections or questions that rely on those topics; the request form tells the user these topics are sent. Parent answers are never sent to AI. "Nothing is off limits", undecided, deferred and declined answers produce no boundary.
 
+## Finishing stage 1 and student college suggestions (migration 00075)
+
+Finishing stage 1 is a milestone. When a student saves the last stage 1
+question with "Save and continue" and has not finished the stage before, the
+conversation shows "Your college list profile is ready" instead of moving on.
+Either finish button calls `reviewInterviewStage` for stage 1, which records the
+student's stage-1 checkpoint. For a student's stage 1 that action now:
+
+- requires at least one current stage 1 answer that is answered or still
+  exploring (every question stays optional);
+- on the first finish only, sends a bell notice to the student's assigned
+  counselors (firm owners when none is assigned) linking to Recommend.
+
+"Mark this stage reviewed" on stage 1 goes through the same action, so it is the
+same milestone. Stage 2 is not required.
+
+The checkpoint unlocks **Explore colleges** (`/student-explore`, in the student
+nav under Colleges, and a dashboard banner). It scores the catalog against the
+student's own current stage 1 answers with the same rules as Recommend
+(`scoreCollegeWithListProfile`). It never uses parent answers, counselor notes
+or admission odds. It shows "Suggested for you" (top matches, deal-breaker
+misses and listed colleges left out), a catalog search that shows deal-breaker
+misses, and "My suggestions".
+
+From a college card the student can suggest the college to their counselor with
+an optional note. Suggestions live in `student_college_suggestions`:
+
+- **Student:** inserts (only after the stage-1 checkpoint, only a college not on
+  the list), withdraws a pending one, or suggests again after a decline.
+- **Owner, admin or assigned counselor:** adds it from "Suggested by the
+  student" on the student's college list page (choosing a category, which
+  creates the normal `student_colleges` row through `insertStudentCollege`) or
+  declines with a note. Adding the same college through the normal add form also
+  marks a pending suggestion added. The student gets a bell notice either way.
+- **Parents:** no access. A suggestion reaches the family only once it is added,
+  through the college list. This is a deliberate visibility decision.
+
+The database guard `guard_college_suggestion` enforces these transitions.
+`supabase/tests/college-suggestions.sql` covers the unlock, the transitions,
+parent denial and two-firm isolation.
+
 ## Versioned structured answers and provenance
 
 `web/src/lib/interview/definitions-v2.json` is the released v2 student definition manifest. Stable question keys, stable option IDs, format, stage/topic, source reference, optional criterion and optional branch condition live together. `template.ts` retains v1 student prompts and parent definitions. `interview_question_definitions` stores the released definitions in the database; authenticated users can only read them. Meaning/wording changes require a new definition version rather than editing released definitions.

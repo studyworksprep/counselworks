@@ -51,7 +51,7 @@ describe("icon system", () => {
       "Your counselor",
       "Account",
     ]);
-    expect(NAV.student.flatMap((g) => g.items)).toHaveLength(12);
+    expect(NAV.student.flatMap((g) => g.items)).toHaveLength(13); // + Explore colleges
   });
 
   it("titles each page with the icon of the area it sits in", () => {

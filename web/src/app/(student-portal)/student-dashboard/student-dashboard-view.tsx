@@ -23,6 +23,8 @@ export interface StudentDashboardViewProps {
   data: NonNullable<Awaited<ReturnType<typeof getStudentPortalData>>>;
   notes: Awaited<ReturnType<typeof getPortalNotesForStudent>>;
   essays: Awaited<ReturnType<typeof getStudentEssays>>;
+  /** Interview stage 1 finished (unlocks Explore colleges); null when unknown. */
+  listStageFinished?: boolean | null;
 }
 
 const PRIORITY_DOT: Record<string, string> = {
@@ -35,7 +37,7 @@ const PRIORITY_DOT: Record<string, string> = {
  * it). Presentation only, so it can be rendered with sample data for design
  * review.
  */
-export function StudentDashboardView({ data, notes, essays }: StudentDashboardViewProps) {
+export function StudentDashboardView({ data, notes, essays, listStageFinished }: StudentDashboardViewProps) {
   const { student, tasks, overdueTasks, applications, upcomingMeetings } = data;
 
   return (
@@ -80,14 +82,35 @@ export function StudentDashboardView({ data, notes, essays }: StudentDashboardVi
         />
       </div>
 
-      <FeatureBanner
-        className="mt-6"
-        icon="interview"
-        title="Your interview and story bank"
-        description="Explore your priorities, keep meaningful experiences, and answer your counselor's follow-up questions."
-        href="/student-interview"
-        action="Open interview"
-      />
+      {listStageFinished === false ? (
+        <FeatureBanner
+          className="mt-6"
+          icon="interview"
+          title="Finish stage 1 to unlock college suggestions"
+          description="Stage 1 of your interview builds your college list. Finish it to see colleges matched to your answers and suggest schools to your counselor."
+          href="/student-interview"
+          action="Continue stage 1"
+        />
+      ) : (
+        <FeatureBanner
+          className="mt-6"
+          icon="interview"
+          title="Your interview and story bank"
+          description="Explore your priorities, keep meaningful experiences, and answer your counselor's follow-up questions."
+          href="/student-interview"
+          action="Open interview"
+        />
+      )}
+      {listStageFinished && (
+        <FeatureBanner
+          className="mt-4"
+          icon="search"
+          title="Colleges matched to your answers"
+          description="See colleges that fit your stage 1 answers, search the catalog, and suggest schools for your list."
+          href="/student-explore"
+          action="Explore colleges"
+        />
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">

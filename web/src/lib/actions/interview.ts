@@ -9,6 +9,7 @@ import { AuthorizationError } from "../auth/authorize";
 import { bankConsentIssue, requireInterviewAccess, requireInterviewRecipient } from "../auth/interview";
 import { structuredResponseSchema, validateStructuredResponse, readableResponse, NEW_ANSWER_STATES } from "../interview/conversation";
 import { answerSchema, bankSchema, orderedPriorities, questionFor, INTERVIEW_AUDIENCES } from "../interview/template";
+import { hasListStageAnswer, LIST_STAGE, LIST_STAGE_KEYS, listStageNotice, listStageRecipients } from "../notifications/interview-milestones";
 
 type Mode="read"|"bank"|"response"|"counsel";
 function value(form:FormData,key:string) { const v=form.get(key);return typeof v==="string"?v:""; }
@@ -89,9 +90,34 @@ export async function reviewInterviewStage(form:FormData) {
  if(!input.success)return {error:"Unknown interview stage"};
  try {
   const {ctx,db}=await actor(input.data.studentId,"response");
+  // Stage 1 builds the college list. A student's first stage-1 finish is a
+  // milestone: it needs at least one current answer, unlocks Explore colleges
+  // and tells the counseling team once.
+  const listMilestone=ctx.role==="student"&&input.data.stage===LIST_STAGE;
+  let firstFinish=false;
+  if(listMilestone){
+   const [prior,answers]=await Promise.all([
+    db.from("student_interview_checkpoints").select("stage").eq("firm_id",ctx.firmId).eq("student_id",input.data.studentId).eq("respondent_user_id",ctx.dbUserId).eq("stage",LIST_STAGE).maybeSingle(),
+    db.from("student_interview_answers").select("question_key,template_version,state").eq("firm_id",ctx.firmId).eq("student_id",input.data.studentId).eq("respondent_user_id",ctx.dbUserId).in("question_key",[...LIST_STAGE_KEYS]),
+   ]);
+   if(prior.error||answers.error)return {error:"Unable to check your stage 1 answers. Try again."};
+   if(!hasListStageAnswer(answers.data??[]))return {error:"Answer at least one stage 1 question first. Every question is optional, but your college suggestions come from your answers."};
+   firstFinish=!prior.data;
+  }
   const result=await db.from("student_interview_checkpoints").upsert({firm_id:ctx.firmId,student_id:input.data.studentId,respondent_user_id:ctx.dbUserId,stage:input.data.stage,reviewed_at:new Date().toISOString()},{onConflict:"firm_id,student_id,respondent_user_id,stage"});
   const err=databaseError(result.error);if(err)return err;
-  refreshInterview(input.data.studentId);return {success:true};
+  if(firstFinish){
+   const student=await db.from("students").select("first_name,last_name").eq("firm_id",ctx.firmId).eq("id",input.data.studentId).maybeSingle();
+   const recipients=await listStageRecipients(db,ctx.firmId,input.data.studentId);
+   const notice=listStageNotice(input.data.studentId,[student.data?.first_name,student.data?.last_name].filter(Boolean).join(" ")||"Your student");
+   if(recipients.length){
+    const sent=await db.from("notifications").insert(recipients.map(user_id=>({firm_id:ctx.firmId,user_id,...notice})));
+    // The milestone itself is saved; a missed bell notice must not undo it.
+    if(sent.error)console.error("Stage 1 notice failed",sent.error.message);
+   }
+   revalidatePath("/student-explore");revalidatePath("/student-dashboard");revalidatePath("/college-planning/recommend");
+  }
+  refreshInterview(input.data.studentId);return {success:true,listStageFinished:listMilestone};
  }catch(error){return failure(error);}
 }
 

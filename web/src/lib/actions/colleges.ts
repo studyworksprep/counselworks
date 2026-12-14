@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidateCollegeWorkspaces } from "../colleges/revalidate";
+import { insertStudentCollege } from "../colleges/add-to-list";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -45,43 +46,7 @@ export async function addStudentCollege(formData: FormData) {
     if (error instanceof AuthorizationError) return { error: "Student not found" };
     throw error;
   }
-  // The database creates verified, entry-year-matched supplements atomically
-  // with this list entry (including callers that create a list via applications).
-  const { data, error } = await db
-    .from("student_colleges")
-    .insert({
-      firm_id: ctx.firmId,
-      student_id: studentId,
-      college_id: collegeId,
-      category,
-      round_type: roundType,
-      intended_major: intendedMajor,
-      status: "researching",
-      created_by_user_id: ctx.dbUserId,
-      updated_by_user_id: ctx.dbUserId,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    if (error.code === "23505") {
-      return { error: "This college is already on the student's list" };
-    }
-    console.error("Failed to add student college:", error);
-    return { error: "Failed to add college to list" };
-  }
-
-  revalidateCollegeWorkspaces();
-  revalidatePath("/college-planning");
-  // Portal college-list views (rule 2).
-  revalidatePath("/student-colleges");
-  revalidatePath("/family-colleges");
-  revalidatePath("/applications");
-  revalidatePath(`/students/${studentId}/colleges`);
-  revalidatePath("/essays");
-  revalidatePath("/student-essays");
-  revalidatePath(`/students/${studentId}/essays`);
-  return { id: data.id };
+  return insertStudentCollege(db, ctx, { studentId, collegeId, category, roundType, intendedMajor });
 }
 
 export async function updateStudentCollege(
