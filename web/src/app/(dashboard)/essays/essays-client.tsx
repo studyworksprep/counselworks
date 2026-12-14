@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { StatCard } from "@/components/cards/stat-card";
-import type { IconName } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import type { AreaTone } from "@/components/ui/area-tones";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/tables/data-table";
@@ -400,6 +400,7 @@ export function EssaysClient({
 
         {essays.length === 0 ? (
           <EmptyState
+            icon={<Icon name="essays" className="h-6 w-6" />}
             title="No essays yet"
             description="Create an essay draft to help students craft their college application essays."
             actionLabel="New Essay"

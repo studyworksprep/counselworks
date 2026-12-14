@@ -12,12 +12,14 @@ import { format, isPast, parseISO } from "date-fns";
 import { PageShell } from "@/components/layout/page-shell";
 import { EmbeddedShell } from "@/components/layout/embedded-shell";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import { createTask, updateTaskStatus, deleteTask, resolvePendingTaskOwner } from "@/lib/actions/tasks";
@@ -252,7 +254,7 @@ export function TasksClient({
             handleStatusChange(row.id, e.target.value);
           }}
           onClick={(e) => e.stopPropagation()}
-          className="max-w-full rounded border border-gray-200 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+          className="control max-w-full px-2 py-1 text-xs"
         >
           {Object.entries(TASK_STATUS_LABELS).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -303,15 +305,18 @@ export function TasksClient({
       key: "actions",
       header: "",
       render: (row) => (
-        <button
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="delete"
+          className="px-2 py-1 text-xs"
           onClick={(e) => {
             e.stopPropagation();
             handleDelete(row.id);
           }}
-          className="text-gray-500 hover:text-danger-500 text-xs"
         >
           Delete
-        </button>
+        </Button>
       ),
     },
   ];
@@ -329,25 +334,35 @@ export function TasksClient({
         </>
       }
     >
-      {searchParams.get("work") === "workflow-week" && <p className="mb-4 text-sm">My actionable workflow tasks due today or in the next six days. <button className="underline" onClick={() => setParam("work", "")}>Clear workflow filter</button></p>}
+      {searchParams.get("work") === "workflow-week" && (
+        <div className="inset mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-700">
+          <span>My actionable workflow tasks due today or in the next six days.</span>
+          <Button size="sm" variant="outline" icon="close" onClick={() => setParam("work", "")}>Clear workflow filter</Button>
+        </div>
+      )}
       {writeError && <Alert>{writeError}</Alert>}
       {!embed && (
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        {(["my", "team", "student"] as const).map((tab) => (
-          <Button
-            key={tab}
-            variant={view === tab ? "primary" : "ghost"}
-            size="sm"
-            onClick={() => setParam("view", tab === "my" ? "" : tab)}
-          >
-            {tab === "my"
-              ? "My Tasks"
-              : tab === "team"
-                ? "Team Tasks"
-                : "Student Tasks"}
-          </Button>
-        ))}
-        <Link href="/tasks/review" className="rounded px-3 py-2 text-sm font-semibold underline">{reviewCount === null ? "Review queue unavailable — try again" : `Needs review (${reviewCount})`}</Link>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="pill-tabs">
+          {(["my", "team", "student"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className="pill-tab"
+              aria-pressed={view === tab}
+              onClick={() => setParam("view", tab === "my" ? "" : tab)}
+            >
+              {tab === "my"
+                ? "My Tasks"
+                : tab === "team"
+                  ? "Team Tasks"
+                  : "Student Tasks"}
+            </button>
+          ))}
+        </div>
+        <LinkButton href="/tasks/review" size="sm" variant={reviewCount ? "primary" : "outline"} icon="approve">
+          {reviewCount === null ? "Review queue unavailable — try again" : `Needs review (${reviewCount})`}
+        </LinkButton>
       </div>
       )}
 
@@ -376,6 +391,7 @@ export function TasksClient({
 
         {tasks.length === 0 ? (
           <EmptyState
+            icon={<Icon name="tasks" className="h-6 w-6" />}
             title="No tasks yet"
             description="Create your first task to start tracking work for students and staff."
             actionLabel="Create Task"

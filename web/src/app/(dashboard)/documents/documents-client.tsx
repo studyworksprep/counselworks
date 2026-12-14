@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import {
@@ -111,7 +112,7 @@ function UploadModal({
           </label>
           <div
             onClick={() => fileRef.current?.click()}
-            className="cursor-pointer rounded-lg border-2 border-dashed border-gray-300 p-6 text-center hover:border-primary-400 transition-colors"
+            className="cursor-pointer rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center transition-colors hover:border-primary-400 hover:bg-primary-50"
           >
             <input
               ref={fileRef}
@@ -126,7 +127,8 @@ function UploadModal({
             {fileName ? (
               <p className="text-sm text-gray-900 font-medium">{fileName}</p>
             ) : (
-              <p className="text-sm text-gray-500">
+              <p className="flex items-center justify-center gap-2 text-sm text-gray-600">
+                <Icon name="upload" className="h-5 w-5 text-primary-600" />
                 Click to select a file
               </p>
             )}
@@ -332,6 +334,7 @@ export function DocumentsClient({
 
         {documents.length === 0 ? (
           <EmptyState
+            icon={<Icon name="documents" className="h-6 w-6" />}
             title="No documents yet"
             description="Upload documents to organize transcripts, recommendations, essays, and more."
             actionLabel="Upload Document"

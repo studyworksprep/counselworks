@@ -286,26 +286,32 @@ export function RecurringTasksCard({
                     </Badge>
                   </td>
                   <td className="px-6 py-3">
-                    <div className="flex justify-end gap-3 text-xs">
+                    <div className="flex justify-end gap-1 text-xs">
                       <Button size="sm" variant="ghost" icon="edit" className="px-2 py-1 text-xs" type="button" onClick={() => setEditing(t)}>
                         Edit
                       </Button>
-                      <button
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={t.active ? "close" : "refresh"}
+                        className="px-2 py-1 text-xs"
                         type="button"
-                        className="text-gray-600 hover:underline"
                         onClick={() =>
                           run(() => setRecurringTaskActive(t.id, !t.active))
                         }
                       >
                         {t.active ? "Pause" : "Resume"}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon="archive"
+                        className="px-2 py-1 text-xs"
                         type="button"
-                        className="text-gray-500 hover:text-danger-500"
                         onClick={() => run(() => archiveRecurringTask(t.id))}
                       >
                         Archive
-                      </button>
+                      </Button>
                     </div>
                   </td>
                 </tr>

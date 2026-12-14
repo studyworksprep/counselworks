@@ -163,6 +163,7 @@ export function ApplicationsClient({
       {applications.length === 0 && !serverFiltered ? (
         <Card>
           <EmptyState
+            icon={<Icon name="applications" className="h-6 w-6" />}
             title="No applications yet"
             description="Applications will appear here once you add them for students."
             actionLabel="Add Application"

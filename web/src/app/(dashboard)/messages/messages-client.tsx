@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal } from "@/components/modals/modal";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { Alert } from "@/components/ui/alert";
 import { useRouter } from "next/navigation";
 import { humanizeToken } from "@/lib/utils";
@@ -455,6 +456,7 @@ export function MessagesClient({
               {filtered.length === 0 ? (
                 <CardContent>
                   <EmptyState
+                    icon={<Icon name="messages" className="h-6 w-6" />}
                     title="No conversations"
                     description="Start a new conversation to message students, parents, or staff."
                     actionLabel="New Conversation"
