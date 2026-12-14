@@ -43,6 +43,35 @@ Every question now has one job. **Stage 1 builds the college list**; stage 2 gat
 
 A college is **excluded** only when it is ruled out by the student or a deal-breaker contradicts known catalog data; unknown data never excludes or penalizes. Excluded colleges are summarized by reason on the recommendations page, with the best-scoring ones listed and addable. Colleges the student names always appear, badged. Students with only v2 answers keep the earlier v2 scoring until they answer the new stage 1.
 
+## Interview v4: essay material, boundaries and the parent interview (migration 00074)
+
+Stage 1 is unchanged (v3). This version finishes the rewrite for stages 2 and 3 and the parent interview. The approved proposal is the "Interview stages 2 and 3 and parent questions: proposed revision" doc (December 13, 2026).
+
+- `definitions-v4.json` holds 24 student definitions and `parent-definitions-v4.json` holds 12 parent definitions. `STUDENT_KEYS` and `PARENT_KEYS` in `template.ts` are the current interviews, in order; each key uses its newest released definition.
+- **Stage 2 (36 questions, all open text)** gathers essay material. Every question has an entry in `ESSAY_TAGS`. New: B8 (what started the student's interest in their field; asked only when stage 1 names a field) and C7 (a conversation with someone who disagreed). I3 moved here from stage 3. **Retired**: B4, B6, E2, E6, G5, H3 (definitions and answers kept, shown read-only under "Earlier answers").
+- **Stage 3 (6 questions)** covers review and boundaries: A5, I4, J5 (off-limits essay topics, a checklist), J7 (how involved parents should be in essays), J8 (who makes the final decision) and J6. These questions have no importance scale; only stage 1 does.
+- **Parent interview (14 questions)**: stage 1 R1 (ranked priorities), R9, R11 (yearly budget), R10, R12 (support), R2, R3; stage 2 R4, R6, R5; stage 3 R7, R13, R14 (off-limits topics), R8. New parent answers stay private to that parent and the counseling team unless the parent widens sharing.
+
+### Parent and student comparison
+
+`PARENT_STUDENT_PAIRS` in `list-profile.ts` lists the parent questions that mirror a student question; the summary's "Where a parent and the student differ" panel shows each difference for anyone who can read both answers.
+
+| Parent | Student | Compared as |
+| --- | --- | --- |
+| R1 priorities | LIST_PRIORITIES | The three picks, in any order |
+| R9 cost | LIST_COST | The single pick |
+| R10 distance | LIST_DISTANCE | The single pick |
+| R12 support | LIST_SUPPORT | The picked options |
+| R7 essay involvement | J7 | The single pick |
+| R13 final decision | J8 | The single pick |
+| R14 off-limits topics | J5 | Only topics the parent adds beyond the student's |
+
+Only current-wording, answered choices are compared; nothing is inferred from an earlier free-text answer. Parent answers never change college scores or the student's own choices. R11 (budget) is a counselor reference and is not compared.
+
+### Off-limits essay topics
+
+`interview/boundaries.ts` reads J5 and R14. The essay planning board shows an "Off limits for essays" panel: staff see the student's list and each parent's; a student or parent sees only their own. Essay planning AI assistance receives the **student's** list as `offLimitTopics` and is instructed not to propose angles, sections or questions that rely on those topics; the request form tells the user these topics are sent. Parent answers are never sent to AI. "Nothing is off limits", undecided, deferred and declined answers produce no boundary.
+
 ## Versioned structured answers and provenance
 
 `web/src/lib/interview/definitions-v2.json` is the released v2 student definition manifest. Stable question keys, stable option IDs, format, stage/topic, source reference, optional criterion and optional branch condition live together. `template.ts` retains v1 student prompts and parent definitions. `interview_question_definitions` stores the released definitions in the database; authenticated users can only read them. Meaning/wording changes require a new definition version rather than editing released definitions.

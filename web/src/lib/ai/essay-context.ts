@@ -110,6 +110,9 @@ export type EssayAiWorkspace = {
   familySourceKeys: string[];
   taskStamp: string;
   requests: EssayAiRequest[];
+  /** Topics the student marked off limits for essays in the interview (J5).
+   * Guidance must steer away from them. Parent answers are never included. */
+  offLimitTopics: string[];
 };
 export const essaySourceSchema = contextReferenceSchema.extend({
   label: z.string(),
@@ -249,4 +252,5 @@ Preserve the supplied roles and chronology, including uncertainty about who noti
 For story_matches: suggest up to four distinct possible angles responsive to the assigned prompt using only supplied confirmed bank entryIds. Prefer a small number of genuinely different, well-supported options. Cite each bank entry and any supporting interview or reviewed strategy context with exact sourceKeys. Explain the fit and its limits; angle is a short planning note or question, never a hook or thesis. Ask questions the student must answer in their own words. If no story fits, return no matches and explain the evidence gaps. Never force a personal story onto a research-based prompt.
 For outline: build on the saved response angle, not a new angle or an imposed lesson. Return a purpose question and ordered sections as headings plus questions or instructions for the student to consider, never drafted sentences. Keep unanswered questions conditional throughout the outline, not only in gaps. Connect each section to selected sourceKeys, with entryIds only from connectedEntryIds. Do not add a scene, resolve an unanswered question, or demand an additional attempt or event after the documented resolution. Missing details or verification belong in gaps.
 Word and character limits are ceilings, not targets. Use the fewest useful sections for the available evidence and prompt; do not require padding or expansion merely because space remains. Fictional or placeholder people and institutions stay fictional. When an institution is explicitly fictional or unidentified, ask for the actual institution or authoritative material before college-specific research; do not instruct the student to verify real programs at a fictional college. A student-story citation supports the student's context, never an unverified college claim.
+offLimitTopics lists subjects the student has marked off limits for essays. Never propose an angle, section or question that relies on or probes one of them, even when a selected source mentions it; when the prompt cannot be answered without one, say so in gaps without describing the topic further.
 Citations are evidence references, not publication permission. Every proposed angle and every outline section must cite selected sources. The user reviews an editable private draft; no acceptance, confirmation or sharing happens automatically.`;

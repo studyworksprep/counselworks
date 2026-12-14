@@ -1,10 +1,12 @@
 import { z } from "zod";
 import definitionsV2 from "./definitions-v2.json";
 import definitionsV3 from "./definitions-v3.json";
+import definitionsV4 from "./definitions-v4.json";
 import parentDefinitionsV3 from "./parent-definitions-v3.json";
+import parentDefinitionsV4 from "./parent-definitions-v4.json";
 import type { StrategySection } from "./strategy";
 
-export const INTERVIEW_TEMPLATE_VERSION = 3;
+export const INTERVIEW_TEMPLATE_VERSION = 4;
 export const QUESTIONNAIRE_SOURCE = "https://docs.google.com/document/d/1XTxv8rKvCuUtlJCbT1TJHX7H8JqzlT-YndZZ3MWGSRY";
 export const STAGES = [
  {id:1,title:"Your college list",description:"Tell us what you want in a college. These answers decide which colleges we suggest and what we check at each one."},
@@ -389,31 +391,34 @@ export const LEGACY_STUDENT_QUESTIONS: InterviewQuestion[] = [
 ];
 const V2_STUDENT = definitionsV2 as InterviewQuestion[];
 const V3_STUDENT = definitionsV3 as InterviewQuestion[];
+const V4_STUDENT = definitionsV4 as InterviewQuestion[];
 /** The current student interview, in order. A key uses its newest released
- * definition: reworded or new questions are v3; unchanged ones stay v2 so their
- * saved answers remain current. Retired keys (the v2 stage 1 questions and
- * B1, B2, B3, C6, G6) keep their definitions for reading saved answers. */
+ * definition, so an unchanged question keeps its earlier version and its saved
+ * answers stay current. Stage 1 builds the college list (v3), stage 2 gathers
+ * essay material, stage 3 covers review and boundaries. Retired keys (the v2
+ * stage 1 questions and B1-B4, B6, C6, E2, E6, G5, G6, H3) keep their
+ * definitions for reading saved answers. */
 export const STUDENT_KEYS = [
  ...V3_STUDENT.filter(q=>q.stage===1).map(q=>q.key),
- "B4","B5","B6","B7","I2","C1","C2","C3","C4","C5","D1","D2","D3","D4","D5","E1","E2","E3","E4","E5","E6",
- "F1","F2","F3","F4","F5","G1","G2","G3","G4","G5","H1","H2","H3","H4","H5","H6","H7","H8",
- "A5","I3","I4","J5","J6",
+ "B8","B5","I2","B7","C1","C2","C3","C4","C5","C7","D1","D2","D3","D4","D5","I3","E1","E3","E4","E5",
+ "F1","F2","F3","F4","F5","G1","G2","G3","G4","H1","H2","H4","H5","H6","H7","H8",
+ "A5","I4","J5","J7","J8","J6",
 ];
-export const ESSAY_TYPES = ["Personal statement","Why this major","Community and identity","Activity","Challenge","Additional information"] as const;
+export const ESSAY_TYPES = ["Personal statement","Why this major","Community and identity","Activity","Challenge","Additional information","Short answers","Recommendations"] as const;
 type EssayType = typeof ESSAY_TYPES[number];
-/** Which application essays each stage 2 question gathers material for. Metadata
- * only: tags never change a question's wording, so they are not versioned. */
+/** What each stage 2 question gathers material for. Metadata only: tags never
+ * change a question's wording, so they are not versioned. */
 export const ESSAY_TAGS: Record<string, EssayType[]> = {
- B4:["Why this major"],B5:["Why this major","Personal statement"],B6:["Why this major","Personal statement"],B7:["Additional information"],I2:["Why this major"],
- C1:["Personal statement","Why this major"],C2:["Personal statement"],C3:["Personal statement"],C4:["Personal statement"],C5:["Personal statement","Community and identity"],
- D1:["Activity"],D2:["Activity"],D3:["Activity","Additional information"],D4:["Community and identity","Additional information"],D5:["Activity","Personal statement"],
- E1:["Community and identity"],E2:["Community and identity"],E3:["Community and identity"],E4:["Community and identity"],E5:["Community and identity"],E6:["Additional information"],
+ B8:["Why this major"],B5:["Why this major","Personal statement"],I2:["Why this major"],B7:["Additional information"],
+ C1:["Personal statement","Why this major"],C2:["Personal statement"],C3:["Personal statement"],C4:["Personal statement"],C5:["Personal statement","Community and identity"],C7:["Community and identity"],
+ D1:["Activity"],D2:["Activity"],D3:["Activity","Additional information"],D4:["Community and identity","Additional information"],D5:["Activity","Personal statement"],I3:["Community and identity","Activity"],
+ E1:["Community and identity"],E3:["Community and identity"],E4:["Community and identity","Additional information"],E5:["Community and identity"],
  F1:["Challenge"],F2:["Challenge"],F3:["Personal statement","Challenge"],F4:["Challenge","Community and identity"],F5:["Challenge","Personal statement"],
- G1:["Personal statement"],G2:["Personal statement"],G3:["Personal statement"],G4:["Personal statement"],G5:["Personal statement"],
- H1:["Personal statement"],H2:["Personal statement"],H3:["Personal statement"],H4:["Personal statement"],H5:["Personal statement"],H6:["Personal statement"],H7:["Personal statement"],H8:["Personal statement"],
+ G1:["Personal statement"],G2:["Personal statement","Recommendations"],G3:["Personal statement"],G4:["Personal statement"],
+ H1:["Personal statement"],H2:["Personal statement"],H4:["Personal statement"],H5:["Personal statement"],H6:["Personal statement"],H7:["Personal statement","Short answers"],H8:["Personal statement","Short answers"],
 };
 export const STUDENT_QUESTIONS: InterviewQuestion[] = STUDENT_KEYS.map(key=>{
- const q=V3_STUDENT.find(d=>d.key===key)??V2_STUDENT.find(d=>d.key===key);
+ const q=[V4_STUDENT,V3_STUDENT,V2_STUDENT].map(set=>set.find(d=>d.key===key)).find(Boolean);
  if(!q)throw new Error(`Missing interview definition ${key}`);
  return q;
 });
@@ -429,7 +434,15 @@ const PARENT_PROMPTS: InterviewQuestion[] = [
 ];
 const PARENT_V2: InterviewQuestion[] = PARENT_PROMPTS.map(q=>({...q,version:2,format:"text"}));
 const PARENT_V3 = parentDefinitionsV3 as InterviewQuestion[];
-export const PARENT_QUESTIONS: InterviewQuestion[] = [...PARENT_V2.filter(q=>q.stage===1),...PARENT_V3,...PARENT_V2.filter(q=>q.stage>1)];
+const PARENT_V4 = parentDefinitionsV4 as InterviewQuestion[];
+/** The current parent interview, in order: the college list (stage 1), essay
+ * material and context (stage 2), review and boundaries (stage 3). */
+export const PARENT_KEYS = ["R1","R9","R11","R10","R12","R2","R3","R4","R6","R5","R7","R13","R14","R8"];
+export const PARENT_QUESTIONS: InterviewQuestion[] = PARENT_KEYS.map(key=>{
+ const q=[PARENT_V4,PARENT_V3,PARENT_V2].map(set=>set.find(d=>d.key===key)).find(Boolean);
+ if(!q)throw new Error(`Missing interview definition ${key}`);
+ return q;
+});
 export const PRIORITIES = ["Academic programs","Freedom to explore","Cost and financial aid","Distance from home","Campus size","Location and setting","Community and belonging","Learning and support","Career opportunities"] as const;
 export const ANSWER_STATES = ["answered","unsure","skip","discuss","deferred","declined"] as const;
 export const ANSWER_LABELS: Record<typeof ANSWER_STATES[number],string> = {answered:"My response",unsure:"Still exploring",skip:"Prefer to skip",discuss:"Legacy: discuss with my counselor",deferred:"Come back to this",declined:"Chose not to answer"};
@@ -442,7 +455,7 @@ export function questionsFor(kind:"student"|"parent") { return kind==="student"?
  * at that version (to show the prompt an older answer responded to). */
 export function questionFor(key:string,kind:"student"|"parent",version?:number) {
  if(version===undefined) return questionsFor(kind).find(q=>q.key===key);
- const released=kind==="parent"?[...PARENT_V2,...PARENT_V3]:version===1?LEGACY_STUDENT_QUESTIONS:version===2?V2_STUDENT:V3_STUDENT;
+ const released=kind==="parent"?[...PARENT_V2,...PARENT_V3,...PARENT_V4]:version===1?LEGACY_STUDENT_QUESTIONS:version===2?V2_STUDENT:version===3?V3_STUDENT:V4_STUDENT;
  return released.find(q=>q.key===key&&(version===1||q.version===version));
 }
 /** True when an answer responded to an older wording of a current question. */

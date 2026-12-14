@@ -93,16 +93,42 @@ export const LIST_USES: Record<string, string> = {
   LIST_PRIORITIES: "Weights the matching questions",
   LIST_DEALBREAKERS: "For the counselor to turn into checks or exclusions",
 };
-/** Where a parent's college-list answer and the student's differ. */
-export function parentListConflicts(answers: Pick<InterviewAnswer, "respondent_kind" | "respondent_user_id" | "question_key" | "state" | "structured_response" | "answer" | "template_version">[]) {
-  const pairs = [["R9", "LIST_COST", "Cost"], ["R10", "LIST_DISTANCE", "Distance from home"]] as const;
-  const student = answers.find((a) => a.respondent_kind === "student");
-  if (!student) return [];
-  return pairs.flatMap(([parentKey, studentKey, topic]) => {
-    const own = answers.find((a) => a.respondent_kind === "student" && a.question_key === studentKey && a.state === "answered");
+type ComparedAnswer = Pick<InterviewAnswer, "respondent_kind" | "respondent_user_id" | "question_key" | "state" | "structured_response" | "answer" | "template_version">;
+/** Parent questions that mirror a student question, and how the two are compared:
+ * "choice" compares the single pick, "set" the picked options in any order, and
+ * "extra" flags only what the parent picked beyond the student's own picks. */
+export const PARENT_STUDENT_PAIRS = [
+  ["R1", "LIST_PRIORITIES", "Top priorities", "set"],
+  ["R9", "LIST_COST", "Cost", "choice"],
+  ["R10", "LIST_DISTANCE", "Distance from home", "choice"],
+  ["R12", "LIST_SUPPORT", "Support at college", "set"],
+  ["R7", "J7", "Parents reading essays", "choice"],
+  ["R13", "J8", "Who makes the final decision", "choice"],
+  ["R14", "J5", "Off-limits essay topics", "extra"],
+] as const;
+function picked(a: ComparedAnswer, kind: "student" | "parent") {
+  const q = questionFor(a.question_key, kind);
+  // Only a current-wording choice counts; nothing is inferred from older text.
+  if (!q || a.state !== "answered" || !a.structured_response || (a.template_version ?? 1) !== (q.version ?? 1)) return null;
+  const ids = a.structured_response.optionIds;
+  return { ids, labels: ids.map((id) => q.options?.find((o) => o.id === id)?.label ?? id).join("; ") };
+}
+/** Where a parent's answer and the student's answer to the same question differ. */
+export function parentListConflicts(answers: ComparedAnswer[]) {
+  return PARENT_STUDENT_PAIRS.flatMap(([parentKey, studentKey, topic, mode]) => {
+    const ownRow = answers.find((a) => a.respondent_kind === "student" && a.question_key === studentKey);
+    const own = ownRow && picked(ownRow, "student");
+    if (!own) return [];
     return answers
-      .filter((a) => a.respondent_kind === "parent" && a.question_key === parentKey && a.state === "answered")
-      .filter((p) => own && p.structured_response?.optionIds[0] !== own.structured_response?.optionIds[0])
-      .map((p) => ({ topic, parentUserId: p.respondent_user_id, parentAnswer: p.answer, studentAnswer: own!.answer }));
+      .filter((a) => a.respondent_kind === "parent" && a.question_key === parentKey)
+      .flatMap((row) => {
+        const parent = picked(row, "parent");
+        if (!parent) return [];
+        const differs =
+          mode === "choice" ? parent.ids[0] !== own.ids[0]
+          : mode === "set" ? [...parent.ids].sort().join() !== [...own.ids].sort().join()
+          : parent.ids.some((id) => id !== "flexible" && !own.ids.includes(id));
+        return differs ? [{ topic, parentUserId: row.respondent_user_id, parentAnswer: parent.labels, studentAnswer: own.labels }] : [];
+      });
   });
 }

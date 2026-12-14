@@ -128,15 +128,16 @@ describe("conversational responses", () => {
     const released = [
       "supabase/migrations/00065_conversational_interview.sql",
       "supabase/migrations/00073_interview_v3_college_list.sql",
+      "supabase/migrations/00074_interview_v4_essays_boundaries_parents.sql",
     ].flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/\(\'([^\']+)\',([123]),\'((?:[^\']|\'\')+)\'::jsonb\)/g)].map((m) => ({
+      [...readFileSync(file, "utf8").matchAll(/\(\'([^\']+)\',([1234]),\'((?:[^\']|\'\')+)\'::jsonb\)/g)].map((m) => ({
         key: m[1],
         version: Number(m[2]),
         definition: JSON.parse(m[3].replaceAll("''", "'")),
       })),
     );
     for (const row of released) expect(row.definition.version ?? row.version).toBe(row.version);
-    for (const q of [...STUDENT_QUESTIONS, ...PARENT_QUESTIONS.filter((p) => p.version === 3)])
+    for (const q of [...STUDENT_QUESTIONS, ...PARENT_QUESTIONS])
       expect(released.find((row) => row.key === q.key && row.version === q.version)?.definition).toEqual(q);
   });
 });

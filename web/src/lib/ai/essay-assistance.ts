@@ -41,6 +41,7 @@ export async function generateEssayAssistance(
                 ? { approach: row.plan.approach, angle: row.plan.angle }
                 : null,
             connectedEntryIds: mode === "outline" ? row.entryIds : [],
+            offLimitTopics: workspace.offLimitTopics,
             sources: sources.map((s) => ({
               key: contextKey(s),
               entryId: s.kind === "bank" ? s.id : null,

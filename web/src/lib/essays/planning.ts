@@ -3,6 +3,7 @@ import type { EssayProvenance } from "../ai/essay-context";
 import { z } from "zod";
 import type { BankEntry } from "../interview/template";
 import { familyVisibleEntries } from "../interview/template";
+import type { EssayBoundary } from "../interview/boundaries";
 import { promptSlot } from "../colleges/prompt-review";
 import type { CollegePromptSetRow } from "../db/queries";
 import type { TaskSurface } from "../constants/task-links";
@@ -34,7 +35,9 @@ export type PlanningRow = { id: string; schoolId: string | null; title: string; 
   requirementsChanged: boolean; currentPrompt: { text: string; wordLimit: number | null; characterLimit: number | null } | null;
   essay: PlanningEssay | null; plan: EssayPlan | null; entryIds: string[] };
 export type EssayPlanningBoardData = { student: { id: string; name: string; graduationYear: number }; surface: TaskSurface; canEdit: boolean; canAssign: boolean;
-  schools: PlanningSchool[]; rows: PlanningRow[]; entries: PlanningEntry[] };
+  schools: PlanningSchool[]; rows: PlanningRow[]; entries: PlanningEntry[];
+  /** Essay topics the student or a parent marked off limits, as far as this viewer may see them. */
+  boundaries: EssayBoundary[] };
 
 const ESSAY_FINISHED = new Set(["approved", "final"]);
 /** The story and narrative bank for each surface (the interview page's bank view). */

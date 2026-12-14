@@ -223,6 +223,7 @@ function planning(
     sources: allSources,
     familySourceKeys: [],
     taskStamp: stamp,
+    offLimitTopics: [],
     requests: [],
   };
   return {
