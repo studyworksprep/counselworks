@@ -192,7 +192,7 @@ export function TemplateDetailClient({ template, students }: Props) {
         {!template.is_active && <Badge variant="default">Archived</Badge>}
         {template.is_system_template && <Badge variant="primary">System</Badge>}
         {template.active_workflow_count > 0 && (
-          <Link href={`/workflows/${template.id}/students`} className="text-gray-500 underline">
+          <Link href={`/workflows/${template.id}/students`} className="link">
             {template.active_workflow_count} active workflow
             {template.active_workflow_count === 1 ? "" : "s"}
           </Link>

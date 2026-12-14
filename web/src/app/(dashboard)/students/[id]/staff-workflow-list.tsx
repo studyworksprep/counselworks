@@ -103,7 +103,7 @@ export function StaffWorkflowList({
               </div>
             </CardHeader>
             <CardContent>
-              {canRecover && wf.visible_steps.some(step => step.missing_task && ["pending", "in_progress"].includes(step.status)) && ["not_started", "in_progress"].includes(wf.status) && <button className="mb-3 text-xs underline" disabled={isPending} onClick={() => startTransition(async () => {
+              {canRecover && wf.visible_steps.some(step => step.missing_task && ["pending", "in_progress"].includes(step.status)) && ["not_started", "in_progress"].includes(wf.status) && <button className="link mb-3 text-xs" disabled={isPending} onClick={() => startTransition(async () => {
                 const result = await retryWorkflowTasks(wf.id);
                 setError(result.error ?? null);
                 router.refresh();
@@ -140,7 +140,7 @@ export function StaffWorkflowList({
                             {formatDate(step.due_date)}{step.estimated ? " (estimated / unverified)" : ""}
                           </span>
                         )}
-                        {!step.assignee_name && actionable && <Link className="text-xs underline" href="/tasks?view=student">Awaiting owner — resolve in Tasks</Link>}
+                        {!step.assignee_name && actionable && <Link className="link text-xs" href="/tasks?view=student">Awaiting owner — resolve in Tasks</Link>}
                         {step.assignee_name && (
                           <span className="text-xs text-gray-500">
                             · {step.assignee_name}

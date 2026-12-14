@@ -54,6 +54,7 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `compose-bar` | The reply row under a thread |
 | `pane-empty` | A centered placeholder in an empty pane |
 | `stat-strip` | A row of small label-over-value figures inside a card (a `dl` of `div > dt + dd`) |
+| `detail-grid` | Facts about one record, label over value on soft insets (a `dl` of `div > dt + dd`); used by the task page |
 | `panel` | An outlined group nested inside a card (no fill, no shadow) |
 | `row-link` + `row-arrow` | A list row that is itself a link (add `group`) |
 | `list-row`, `row-list` | A list row holding its own controls; `data-done="true"` mutes it |
