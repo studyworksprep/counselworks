@@ -35,7 +35,7 @@ export default async function StudentProfilePage({ params }: Props) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="space-y-6 lg:col-span-4">
         <Card>
-          <CardHeader>
+          <CardHeader icon="reports">
             <h3>Academic Snapshot</h3>
           </CardHeader>
           <CardContent>

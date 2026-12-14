@@ -68,7 +68,7 @@ export function TestingPlanCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="readiness">
         <div className="flex items-center justify-between">
           <div>
             <h3>Testing Plan</h3>

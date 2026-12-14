@@ -36,7 +36,7 @@ export function NotificationPrefsCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="settings">
         <h3>Notifications</h3>
         <p className="mt-1 text-sm text-gray-500">
           How CounselWorks reaches you by email. The in-app feed (bell) always

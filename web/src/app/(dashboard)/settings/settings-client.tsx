@@ -105,7 +105,7 @@ function ProfileSection({ firm }: { firm: FirmData["firm"] }) {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="firm">
         <h3>Firm Profile</h3>
       </CardHeader>
       <CardContent>
@@ -259,7 +259,7 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="assign">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3>Staff Management</h3>
           <div className="flex items-center gap-3">
@@ -356,7 +356,7 @@ function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="adjust">
         <h3>Branding</h3>
       </CardHeader>
       <CardContent>
@@ -540,7 +540,7 @@ function StripePaymentsSection({ status }: { status: StripeSectionStatus }) {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="billing">
         <h3>Payments</h3>
         <p className="mt-1 text-sm text-gray-500">
           Families pay their engagement invoices to your firm&apos;s own
@@ -647,7 +647,7 @@ function AgreementsSection({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="sign">
         <h3>Service Agreements</h3>
         <p className="mt-1 text-sm text-gray-500">
           The engagement letter families sign electronically during
@@ -799,7 +799,7 @@ function DefaultWorkflowSection({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="workflows">
         <h3>Intake Automation</h3>
         <p className="mt-1 text-sm text-gray-500">
           Automatically start this workflow for every newly added student.
@@ -904,7 +904,7 @@ export function SettingsClient({
         </section>}
         {!isAdmin && (
           <Card>
-            <CardHeader>
+            <CardHeader icon="profile">
               <h3>Your Account</h3>
             </CardHeader>
             <CardContent>

@@ -69,7 +69,7 @@ export function NotesCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="edit">
         <div className="flex items-center justify-between">
           <h3>Notes</h3>
           <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>

@@ -186,6 +186,14 @@
   .tile-box {
     @apply rounded-xl border border-gray-200 bg-white;
   }
+  /* A card header led by its area icon (CardHeader with `icon`); its plain
+     h3 takes the section-title look so it matches SectionCard. */
+  .card-head {
+    @apply flex items-center gap-3 px-6 pb-1 pt-5 text-ink-900;
+  }
+  .card-head h3:not([class]) {
+    @apply font-display text-lg font-bold leading-snug;
+  }
   /* An outlined group nested inside a card: no fill, no shadow. */
   .panel {
     @apply rounded-xl border border-gray-200;

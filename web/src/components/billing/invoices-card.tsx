@@ -58,7 +58,7 @@ export async function InvoicesCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="billing">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3>Invoices</h3>
           <p className="text-sm text-gray-600">

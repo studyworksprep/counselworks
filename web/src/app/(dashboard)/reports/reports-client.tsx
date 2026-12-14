@@ -275,7 +275,7 @@ export function ReportsClient({
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {/* Caseload */}
         <Card>
-          <CardHeader>
+          <CardHeader icon="caseload">
             <h3>Caseload Summary</h3>
           </CardHeader>
           <CardContent>
@@ -319,7 +319,7 @@ export function ReportsClient({
 
         {/* Decision Outcomes */}
         <Card>
-          <CardHeader>
+          <CardHeader icon="decisions">
             <h3>Decision Outcomes</h3>
           </CardHeader>
           <CardContent>
@@ -339,7 +339,7 @@ export function ReportsClient({
 
         {/* Students by Status */}
         <Card>
-          <CardHeader>
+          <CardHeader icon="students">
             <h3>Students by Status</h3>
           </CardHeader>
           <CardContent>
@@ -353,7 +353,7 @@ export function ReportsClient({
 
         {/* Task Completion */}
         <Card>
-          <CardHeader>
+          <CardHeader icon="tasks">
             <h3>Task Completion</h3>
           </CardHeader>
           <CardContent>
@@ -386,7 +386,7 @@ export function ReportsClient({
       </div>
       {/* Decision roster (fix plan 10.2): where everyone stands */}
       <Card className="mt-6">
-        <CardHeader>
+        <CardHeader icon="decisions">
           <div className="flex items-center justify-between">
             <h3>Decision Roster</h3>
             {roster.length > 0 && (
@@ -473,7 +473,7 @@ export function ReportsClient({
 
       {/* List balance (fix plan 10.8): reach/target/likely across students */}
       <Card className="mt-6">
-        <CardHeader>
+        <CardHeader icon="colleges">
           <h3>College List Balance</h3>
           <p className="mt-0.5 text-sm text-gray-500">
             Reach / target / likely mix per active student, classified from

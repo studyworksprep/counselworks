@@ -86,7 +86,7 @@ export function AidAwardsCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="billing">
         <div className="flex items-center justify-between">
           <h3>Financial Aid</h3>
           <Button icon={showAdd ? undefined : "add"} size="sm" variant="outline" onClick={() => setShowAdd(!showAdd)}>

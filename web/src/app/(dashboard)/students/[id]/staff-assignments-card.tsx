@@ -56,7 +56,7 @@ export function StaffAssignmentsCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="assign">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3>Staff Assignments</h3>
           {canManage && (

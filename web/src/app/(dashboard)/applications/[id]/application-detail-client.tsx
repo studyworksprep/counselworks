@@ -296,7 +296,7 @@ export function ApplicationDetailClient({
 
           {/* Linked essays */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="essays">
               <h3>Essays</h3>
             </CardHeader>
             <CardContent>
@@ -370,7 +370,7 @@ export function ApplicationDetailClient({
         <div className="space-y-6">
           {/* Status */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="stageInProgress">
               <h3>Status</h3>
             </CardHeader>
             <CardContent>
@@ -456,7 +456,7 @@ export function ApplicationDetailClient({
 
           {/* College */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="colleges">
               <h3>College</h3>
             </CardHeader>
             <CardContent>
