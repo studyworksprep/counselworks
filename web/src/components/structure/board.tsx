@@ -115,7 +115,7 @@ export function BoardLane({
           </>
         )}
       </header>
-      <div className="flex min-h-[7.5rem] flex-col gap-2 rounded-2xl bg-gray-100 p-2">
+      <div className="flex min-h-[7.5rem] flex-col gap-2 rounded-xl bg-gray-100 p-2">
         {count === 0 ? (
           <p className="rounded-xl border border-dashed border-gray-300 px-3 py-5 text-center text-xs text-gray-500">
             {emptyLabel}

@@ -57,7 +57,7 @@ export function PortalUploadButton({
             <Alert>{error}</Alert>
           )}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="field-label">
               File *
             </label>
             <input
@@ -80,7 +80,7 @@ export function PortalUploadButton({
               options={students.map((s) => ({ value: s.id, label: s.name }))}
             />
           )}
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="upload" type="submit" loading={isPending}>
               Upload
             </Button>

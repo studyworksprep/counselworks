@@ -40,7 +40,7 @@ export function PlanPreviewFields({preview,edits,onChange}:{preview:PlanPreview;
         <fieldset className="mt-3 space-y-3">
         <legend className="sr-only">Edit {s.title}</legend>
         <Input id={`${prefix}-${step.template_step_id}-title`} label="Title" value={e.title ?? s.title} onChange={ev=>change({title:ev.target.value})} required />
-        <label className="block text-sm">Instructions<textarea className="mt-1 w-full rounded border p-2" value={e.description === undefined ? s.description ?? '' : e.description ?? ''} onChange={ev=>change({description:ev.target.value})}/></label>
+        <label className="block text-sm">Instructions<textarea className="field mt-1" value={e.description === undefined ? s.description ?? '' : e.description ?? ''} onChange={ev=>change({description:ev.target.value})}/></label>
         <Select id={`${prefix}-${step.template_step_id}-owner`} label="Owner" value={selected ?? ''} options={[{value:'',label:`Unassigned — ${taskOwnerRoleLabel(s.ownerRole)}`},...preview.owners.filter(o=>o.id!=='student').map(o=>({value:o.id,label:`${o.name} (${taskOwnerRoleLabel(o.role)})${o.ready?'':' — invitation needed'}`}))]} onChange={ev=>change({owner:ev.target.value || null})}/>
         <Select id={`${prefix}-${step.template_step_id}-priority`} label="Priority" value={e.priority ?? s.priority} options={TASK_PRIORITY_OPTIONS.map(p=>({...p}))} onChange={ev=>change({priority:ev.target.value as PlanEdit['priority']})}/>
         <Input id={`${prefix}-${step.template_step_id}-due`} label="Due date" type="date" value={due ?? ''} onChange={ev=>change({due:ev.target.value || null})}/>
@@ -102,7 +102,7 @@ export function ApplyPlan({students,templates,studentId,studentIds,studentColleg
     </form> : <div ref={stageRef} tabIndex={-1} aria-label="Plan preview" className="flex max-h-[calc(100dvh-13rem)] min-h-0 flex-col gap-3">
       <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1">
       {previews.map(row=><section key={row.studentId} className="space-y-3">
-        <h3 className="font-semibold">{row.preview.studentName} — {row.preview.name}</h3>
+        <h3>{row.preview.studentName} — {row.preview.name}</h3>
         <PlanPreviewFields preview={row.preview} edits={edits[row.studentId] ?? {}} onChange={value=>setEdits({...edits,[row.studentId]:value})}/>
         {row.preview.existingId && <label className="block text-sm"><input type="checkbox" checked={!!repeat[row.studentId]} onChange={e=>setRepeat({...repeat,[row.studentId]:e.target.checked ? crypto.randomUUID() : ''})}/> Intentionally create another copy of this plan</label>}
       </section>)}

@@ -91,7 +91,7 @@ export function StudentIntakeForm({
           <TestingRowsEditor initial={profile.testing_summary_json} />
           <ActivitiesRowsEditor initial={profile.activities_json} />
           <AwardsRowsEditor initial={profile.awards_json} />
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save
             </Button>

@@ -283,8 +283,7 @@ export function EssaySavedCoaching({
                     <p className="text-sm">
                       Save an interview response or confirm story-bank material
                       before selecting coaching context.{" "}
-                      <Link
-                        className="font-medium text-primary-700 underline underline-offset-2"
+                      <Link className="link"
                         href={storyBankPath(workspace.studentId, workspace.surface)}
                       >
                         Open the story and narrative bank
@@ -343,8 +342,7 @@ export function EssaySavedCoaching({
                               <li key={k}>
                                 <Link
                                   target="_blank"
-                                  rel="noreferrer"
-                                  className="text-primary-700 underline"
+                                  rel="noreferrer" className="link"
                                   href={c.href}
                                 >
                                   {c.label}

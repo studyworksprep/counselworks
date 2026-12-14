@@ -490,8 +490,7 @@ export function EssayWritingContext({
             <p className="mt-2 text-xs leading-5 text-gray-500">
               AI help asks questions and points out connections. It never
               writes your essay. It works from your interview answers and{" "}
-              <Link
-                className="font-medium text-primary-700 underline underline-offset-2"
+              <Link className="link"
                 href={bankPath(data)}
               >
                 story bank

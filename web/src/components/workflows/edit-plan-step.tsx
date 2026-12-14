@@ -22,7 +22,7 @@ export function EditPlanStep({id}:{id:string}) {
       }}>
         <p className="text-sm">Changes affect only this student&apos;s plan and linked task. Changing a date makes it a manual override.</p>
         <Input id={`${id}-title`} name="title" label="Title" defaultValue={loaded.step.snapshot.title} required/>
-        <label className="block text-sm">Instructions<textarea name="description" className="w-full rounded border p-2" defaultValue={loaded.step.snapshot.description ?? ''}/></label>
+        <label className="block text-sm">Instructions<textarea name="description" className="field" defaultValue={loaded.step.snapshot.description ?? ''}/></label>
         <Select id={`${id}-owner`} name="owner" label="Owner" defaultValue={loaded.step.snapshot.owner ?? ''} options={[{value:'',label:'Unresolved'},...(loaded.step.snapshot.owner && !loaded.owners?.some(o=>o.id===loaded.step?.snapshot.owner) ? [{value:loaded.step.snapshot.owner,label:'Previous owner — choose a replacement'}] : []),...(loaded.owners ?? []).filter(o=>o.id!=='student').map(o=>({value:o.id,label:`${o.name}${o.ready?'':' — invitation needed'}`}))]}/>
         <Select id={`${id}-priority`} name="priority" label="Priority" defaultValue={loaded.step.snapshot.priority} options={TASK_PRIORITY_OPTIONS.map(p=>({...p}))}/>
         <Input id={`${id}-due`} type="date" name="due" label={`Due date (${loaded.step.snapshot.timezone})`} defaultValue={loaded.step.due_date ?? ''}/>

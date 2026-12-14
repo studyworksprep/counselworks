@@ -40,7 +40,7 @@ export function NewFamilyForm() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="field-label">
                 Household Name *
               </label>
               <Input
@@ -51,7 +51,7 @@ export function NewFamilyForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="field-label">
                 Address
               </label>
               <Input name="address_line1" placeholder="Street address" />
@@ -59,26 +59,26 @@ export function NewFamilyForm() {
 
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label">
                   City
                 </label>
                 <Input name="city" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label">
                   State
                 </label>
                 <Input name="state_region" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label">
                   ZIP Code
                 </label>
                 <Input name="postal_code" />
               </div>
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="add" type="submit" loading={loading}>
                 Create Family
               </Button>

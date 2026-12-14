@@ -1,7 +1,7 @@
 /** The same approval/signing distinction appears in the staff preview and client document. */
 export function ProposalNextSteps() {
   return (
-    <section aria-label="How proposal approval works" className="rounded-2xl border border-[#e8dfc8] bg-[#fbf8f0] p-6 sm:p-8">
+    <section aria-label="How proposal approval works" className="rounded-xl border border-[#e8dfc8] bg-[#fbf8f0] p-6 sm:p-8">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#755300]">A proposal for your consideration</p>
       <h2 className="mt-2 text-xl font-semibold leading-snug text-primary-900 sm:text-2xl">Approving this proposal is not signing a contract.</h2>
       <p className="mt-3 text-sm leading-7 text-gray-700">Your approval lets us know you&apos;d like to move forward. We&apos;ll then prepare a separate service agreement for you to review and decide whether to sign.</p>

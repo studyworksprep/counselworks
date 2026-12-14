@@ -113,7 +113,7 @@ function BulkTaskModal({
             }))}
           />
         </div>
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Create Tasks
           </Button>
@@ -187,7 +187,6 @@ export function StudentsClient({
             checked={selected.has(row.id)}
             onChange={() => toggle(row.id)}
             aria-label={`Select ${row.first_name} ${row.last_name}`}
-            className="h-4 w-4 rounded border-gray-300"
           />
         </span>
       ),
@@ -268,7 +267,7 @@ export function StudentsClient({
         </Alert>
       )}
       <Card>
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm text-gray-500">
               <input
@@ -276,7 +275,6 @@ export function StudentsClient({
                 checked={allSelected}
                 onChange={toggleAll}
                 aria-label="Select all students"
-                className="h-4 w-4 rounded border-gray-300"
               />
               All
             </label>

@@ -72,7 +72,7 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
         placeholder="Select relationship"
         required
       />
-      <label className="flex items-center gap-2 text-sm text-gray-700">
+      <label className="check-row">
         <input type="checkbox" name="is_primary_contact" className="rounded border-gray-300" />
         Primary contact
       </label>

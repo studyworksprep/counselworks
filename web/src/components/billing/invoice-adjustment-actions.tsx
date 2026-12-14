@@ -123,7 +123,7 @@ export function InvoiceAdjustmentActions({
               The household receives a receipt email; the invoice is marked
               paid once its balance reaches zero.
             </p>
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="billing" type="submit" loading={isPending}>
                 Record payment
               </Button>
@@ -160,7 +160,7 @@ export function InvoiceAdjustmentActions({
               required
               placeholder="e.g. Sibling discount"
             />
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="billing" type="submit" loading={isPending}>
                 Apply credit
               </Button>
@@ -190,7 +190,7 @@ export function InvoiceAdjustmentActions({
               required
               placeholder="e.g. Issued in error"
             />
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="reject" type="submit" variant="danger" loading={isPending}>
                 Void invoice
               </Button>

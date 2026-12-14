@@ -173,8 +173,7 @@ export function PortalMessages({
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
           rows={4}
-          placeholder="Type your message..."
-          className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          placeholder="Type your message..." className="field"
         />
         {newError && <p className="text-sm text-danger-500">{newError}</p>}
       </div>
@@ -294,7 +293,7 @@ export function PortalMessages({
                   onKeyDown={handleKeyDown}
                   placeholder="Type a message... (Enter to send)"
                   rows={1}
-                  className="flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  className="flex-1 resize-none control"
                 />
                 <AttachFileButton
                   conversationId={selectedId}

@@ -69,7 +69,7 @@ export default async function StudentProfilePage() {
         {/* Academic Info */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               Academic Info
             </h2>
           </CardHeader>
@@ -125,7 +125,7 @@ export default async function StudentProfilePage() {
         {/* Test Scores */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               Test Scores
             </h2>
           </CardHeader>
@@ -168,7 +168,7 @@ export default async function StudentProfilePage() {
         {/* Activities */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Activities</h2>
+            <h2 className="section-title">Activities</h2>
           </CardHeader>
           <CardContent>
             {activities.length === 0 ? (
@@ -213,7 +213,7 @@ export default async function StudentProfilePage() {
         {/* Awards */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">Awards</h2>
+            <h2 className="section-title">Awards</h2>
           </CardHeader>
           <CardContent>
             {awards.length === 0 ? (
@@ -254,7 +254,7 @@ export default async function StudentProfilePage() {
         {/* College Preferences */}
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               College Preferences
             </h2>
           </CardHeader>

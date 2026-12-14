@@ -114,7 +114,7 @@ export function DashboardView(props: DashboardViewProps) {
     >
       {reviewCount === null && (
         <p role="status" className="mb-4 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-sm font-medium text-warning-800">
-          <Link className="underline" href="/tasks/review">
+          <Link className="link" href="/tasks/review">
             Review queue unavailable — try again
           </Link>
         </p>
@@ -150,8 +150,7 @@ export function DashboardView(props: DashboardViewProps) {
                   return (
                     <li key={`${item.kind}-${item.id}`}>
                       <Link
-                        href={item.href}
-                        className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-3 py-2.5 transition-colors hover:border-primary-200 hover:bg-primary-50/50"
+                        href={item.href} className="group row-link"
                       >
                         <IconTile icon={look.icon} tone={look.tone} />
                         <span className="min-w-0 flex-1 basis-40">
@@ -170,7 +169,7 @@ export function DashboardView(props: DashboardViewProps) {
                         )}
                         <Icon
                           name="next"
-                          className="h-4 w-4 text-gray-500 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-600"
+                          className="row-arrow"
                         />
                       </Link>
                     </li>

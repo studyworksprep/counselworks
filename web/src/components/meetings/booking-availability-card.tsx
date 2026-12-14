@@ -87,7 +87,7 @@ export function BookingAvailabilityCard({
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Booking Availability</h3>
+        <h3>Booking Availability</h3>
         <p className="mt-1 text-sm text-gray-500">
           Let the families of your assigned students book time with you from
           their portal. Slots come from the weekly hours below minus your
@@ -105,7 +105,6 @@ export function BookingAvailabilityCard({
               name="enabled"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300"
             />
             Families can book meetings with me
           </label>
@@ -118,8 +117,7 @@ export function BookingAvailabilityCard({
               <select
                 id="booking-timezone"
                 name="timezone"
-                defaultValue={settings?.timezone ?? browserZone}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                defaultValue={settings?.timezone ?? browserZone} className="field"
               >
                 {zones.map((z) => (
                   <option key={z} value={z}>
@@ -135,8 +133,7 @@ export function BookingAvailabilityCard({
               <select
                 id="booking-slot"
                 name="slot_minutes"
-                defaultValue={settings?.slot_minutes ?? 30}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                defaultValue={settings?.slot_minutes ?? 30} className="field"
               >
                 {BOOKING_SLOT_MINUTES.map((m) => (
                   <option key={m} value={m}>
@@ -155,8 +152,7 @@ export function BookingAvailabilityCard({
                 name="min_notice_hours"
                 min={0}
                 max={336}
-                defaultValue={settings?.min_notice_hours ?? 24}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                defaultValue={settings?.min_notice_hours ?? 24} className="field"
               />
             </div>
             <div>
@@ -169,8 +165,7 @@ export function BookingAvailabilityCard({
                 name="max_days_ahead"
                 min={1}
                 max={120}
-                defaultValue={settings?.max_days_ahead ?? 30}
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                defaultValue={settings?.max_days_ahead ?? 30} className="field"
               />
             </div>
             <div className="sm:col-span-2">
@@ -182,8 +177,7 @@ export function BookingAvailabilityCard({
                 type="text"
                 name="location_text"
                 defaultValue={settings?.location_text ?? ""}
-                placeholder="e.g. Zoom link or office address"
-                className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="e.g. Zoom link or office address" className="field"
               />
             </div>
           </div>
@@ -227,7 +221,6 @@ function WeekdayRow({
           name={`weekday_${weekday}_enabled`}
           checked={on}
           onChange={(e) => setOn(e.target.checked)}
-          className="h-4 w-4 rounded border-gray-300"
         />
         {label}
       </label>

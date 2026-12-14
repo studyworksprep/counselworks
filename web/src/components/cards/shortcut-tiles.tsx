@@ -37,7 +37,7 @@ export function ShortcutTiles({
               <Link
                 href={s.href}
                 className={cn(
-                  "group flex h-full items-center gap-3 rounded-2xl border border-t-[3px] px-4 py-3 shadow-card transition-shadow hover:shadow-lift",
+                  "group flex h-full items-center gap-3 rounded-xl border border-t-[3px] px-4 py-3 shadow-card transition-shadow hover:shadow-lift",
                   TONE_PANEL[tone]
                 )}
               >

@@ -46,7 +46,7 @@ export function OpenDocumentRequests({
     <>
       <Card className="border-warning-200 bg-warning-50">
         <CardContent>
-          <h3 className="font-semibold text-gray-900">
+          <h3>
             Your counselor is waiting on{" "}
             {requests.length === 1 ? "a document" : `${requests.length} documents`}
           </h3>
@@ -101,7 +101,7 @@ export function OpenDocumentRequests({
             </>
           )}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="field-label">
               File *
             </label>
             <input
@@ -111,7 +111,7 @@ export function OpenDocumentRequests({
               className="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-primary-700 hover:file:bg-primary-100"
             />
           </div>
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="upload" type="submit" loading={isPending}>
               Upload
             </Button>

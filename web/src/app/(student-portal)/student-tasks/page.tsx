@@ -30,20 +30,20 @@ export default async function StudentTasksPage() {
               No open tasks. You&apos;re all caught up!
             </p>
           ) : (
-            <div className="divide-y divide-gray-100">
+            <div className="space-y-5">
               {[true, false].map(mine => <section key={String(mine)}>
-                <h2 className="mt-4 mb-2 font-semibold">{mine ? "My work" : "Waiting on others"}</h2>
-                <ul>{pending.filter(task => task.isMine === mine).map((task) => {
+                <h2 className="eyebrow mb-2 font-sans">{mine ? "My work" : "Waiting on others"}</h2>
+                <ul className="row-list">{pending.filter(task => task.isMine === mine).map((task) => {
                 const overdue = task.due_at && isOverdue(task.due_at);
                 return (
                   <li
                     key={task.id}
-                    className="flex items-center justify-between py-3"
+                    className="list-row"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {task.canComplete ? <StudentTaskActions taskId={task.id} status={task.status} /> : <span className="text-xs text-gray-500">{task.isMine ? "Open task for next action" : `Waiting on ${taskOwnerRoleLabel(task.owner_role)}`}</span>}
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">
+                        <p className="text-sm font-semibold text-gray-900 truncate">
                           {<Link className="hover:underline" href={taskPath(task.id, "student")}>{task.title}</Link>}
                         </p>
                         <p className="text-xs text-gray-500">{TASK_STATUS_LABELS[task.status]}{task.dependency_blocked ? " · Waiting on prerequisite" : ""}</p>
@@ -86,14 +86,14 @@ export default async function StudentTasksPage() {
       {completed.length > 0 && (
         <Card className="mt-6">
           <CardContent>
-            <h3 className="mb-3 text-sm font-semibold text-gray-500 uppercase tracking-wide">
+            <h3 className="eyebrow mb-3">
               Completed
             </h3>
-            <ul className="divide-y divide-gray-100">
+            <ul className="row-list">
               {completed.map((task) => (
                 <li
                   key={task.id}
-                  className="flex items-center justify-between py-3 opacity-60"
+                  className="list-row" data-done="true"
                 >
                   <div className="flex items-center gap-3">
                     <div className="h-5 w-5 rounded border-2 border-success-500 bg-success-50 flex items-center justify-center">

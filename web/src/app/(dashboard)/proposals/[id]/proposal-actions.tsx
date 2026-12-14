@@ -221,8 +221,7 @@ export function ProposalActions({
               </dt>
               <dd>
                 <Link
-                  href={`/families/${linkedFamily.id}`}
-                  className="text-primary-700 underline"
+                  href={`/families/${linkedFamily.id}`} className="link"
                 >
                   {linkedFamily.household_name}
                 </Link>

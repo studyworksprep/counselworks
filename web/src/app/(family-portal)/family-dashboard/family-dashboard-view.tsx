@@ -160,8 +160,7 @@ export function FamilyDashboardView({
                 return (
                   <li key={task.id}>
                     <Link
-                      href={taskPath(task.id, "family")}
-                      className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-3 py-2.5 transition-colors hover:border-primary-200 hover:bg-primary-50/50"
+                      href={taskPath(task.id, "family")} className="group row-link"
                     >
                       <span
                         aria-hidden="true"
@@ -183,7 +182,7 @@ export function FamilyDashboardView({
                       )}
                       <Icon
                         name="next"
-                        className="h-4 w-4 text-gray-500 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-600"
+                        className="row-arrow"
                       />
                     </Link>
                   </li>
@@ -278,7 +277,7 @@ export function FamilyDashboardView({
               {notes.map((note) => (
                 <li
                   key={note.id}
-                  className="rounded-xl bg-canvas px-4 py-3"
+                  className="inset"
                 >
                   {note.title && (
                     <p className="text-sm font-medium text-gray-900">

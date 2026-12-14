@@ -25,11 +25,11 @@ export function CollegePromptLibrary({ sets }: { sets: CollegePromptSetRow[] }) 
         <Input aria-label="Search library colleges" placeholder="Search colleges…" value={search} onChange={e => setSearch(e.target.value)} />
         <Select aria-label="College entry year" value={year} onChange={e => setYear(e.target.value)} options={years.map(y => ({ value: String(y), label: `Fall ${y} entry` }))} />
       </div>
-      <p className="text-sm text-gray-500">{filtered.length} college records · <Link href="/essays" className="underline">Back to essays and your firm’s prompt bank</Link></p>
+      <p className="text-sm text-gray-500">{filtered.length} college records · <Link href="/essays" className="link">Back to essays and your firm’s prompt bank</Link></p>
       {filtered.length === 0 && <Card><CardContent>No verified library coverage found for this search. Use your firm’s prompt bank to add college-specific assignments.</CardContent></Card>}
       {filtered.map(set => <Card key={set.id}><CardContent>
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold">{set.college_name} · Fall {set.entry_year}</h2>
+          <h2 className="section-title">{set.college_name} · Fall {set.entry_year}</h2>
           <p className="text-sm font-medium">{PROMPT_COVERAGE_LABELS[set.coverage]}</p>
           {set.firm_id && <p className="text-xs text-gray-500">Published by your firm · Revision {set.revision}</p>}
           {set.notes && <p className="text-sm text-gray-600">{set.notes}</p>}

@@ -122,3 +122,12 @@ export const TONE_BAR: Record<AreaTone, string> = {
   emerald: "bg-emerald-600",
   slate: "bg-slate-500",
 };
+
+const AVATAR_TONES: AreaTone[] = ["indigo", "teal", "violet", "rose", "amber", "sky", "emerald"];
+
+/** A stable color for a person, picked from their name, so avatars vary. */
+export function personTone(name: string): AreaTone {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}

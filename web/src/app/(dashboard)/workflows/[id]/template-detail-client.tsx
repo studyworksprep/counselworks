@@ -512,7 +512,7 @@ function EditTemplateModal({
             defaultValue={template.category ?? ""}
           />
         </div>
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button type="submit" loading={isPending}>
             Save
           </Button>
@@ -642,17 +642,16 @@ function StepFormModal({
             options={[...TASK_VISIBILITY_OPTIONS]}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-700">
+        <label className="check-row">
           <input
             type="checkbox"
             name="is_required"
             value="true"
             defaultChecked={editing?.is_required ?? true}
-            className="h-4 w-4 rounded border-gray-300"
           />
           Required step
         </label>
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon={editing ? undefined : "add"} type="submit" disabled={isPending}>
             {isPending ? "Saving..." : editing ? "Save" : "Add step"}
           </Button>

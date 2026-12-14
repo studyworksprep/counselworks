@@ -113,7 +113,7 @@ function AttendeePicker({
 
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700">
+      <label className="field-label">
         Attendees
       </label>
       <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-gray-200 p-3">
@@ -124,8 +124,7 @@ function AttendeePicker({
         )}
         {clients.map((c) => (
           <label
-            key={c.id}
-            className="flex items-center gap-2 text-sm text-gray-700"
+            key={c.id} className="check-row"
           >
             <input
               type="checkbox"
@@ -133,7 +132,6 @@ function AttendeePicker({
               value={c.id}
               checked={selected.has(c.id)}
               onChange={() => onToggle(c.id)}
-              className="h-4 w-4 rounded border-gray-300"
             />
             {c.name}
             <Badge variant="default">{c.role}</Badge>
@@ -144,8 +142,7 @@ function AttendeePicker({
         </p>
         {staff.map((s) => (
           <label
-            key={s.id}
-            className="flex items-center gap-2 text-sm text-gray-700"
+            key={s.id} className="check-row"
           >
             <input
               type="checkbox"
@@ -153,7 +150,6 @@ function AttendeePicker({
               value={s.id}
               checked={selected.has(s.id)}
               onChange={() => onToggle(s.id)}
-              className="h-4 w-4 rounded border-gray-300"
             />
             {s.name}
           </label>
@@ -296,18 +292,17 @@ export function CreateMeetingModal({
         />
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             Agenda
           </label>
           <textarea
             name="agenda"
             rows={2}
-            placeholder="Meeting agenda..."
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            placeholder="Meeting agenda..." className="field"
           />
         </div>
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="schedule" type="submit" loading={isPending}>
             Schedule Meeting
           </Button>
@@ -449,14 +444,13 @@ export function MeetingDetailModal({
           />
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="field-label">
               Agenda
             </label>
             <textarea
               name="agenda"
               rows={2}
-              defaultValue={meeting.agenda ?? ""}
-              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              defaultValue={meeting.agenda ?? ""} className="field"
             />
           </div>
 
@@ -467,7 +461,7 @@ export function MeetingDetailModal({
             canPolish={meeting.canPolishSummary}
           />
 
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save Changes
             </Button>
@@ -912,7 +906,7 @@ export function CalendarClient({
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold text-gray-900">
+                <h2 className="section-title">
                   {headerLabel}
                 </h2>
                 <div className="flex flex-wrap gap-1">

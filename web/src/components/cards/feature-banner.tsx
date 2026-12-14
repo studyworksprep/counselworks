@@ -30,7 +30,7 @@ export function FeatureBanner({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-t-[3px] px-5 py-4 shadow-card",
+        "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-t-[3px] px-5 py-4 shadow-card",
         TONE_PANEL[tone ?? areaTone(icon)],
         className
       )}

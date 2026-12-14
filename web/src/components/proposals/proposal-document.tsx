@@ -23,7 +23,7 @@ export function ProposalDocument({ view }: { view: ProposalView }) {
   return (
     <div className="space-y-6">
       <ProposalNextSteps />
-      <article aria-label="Proposal document" className="min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_8px_40px_-20px_rgba(16,42,67,0.2)]">
+      <article aria-label="Proposal document" className="min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_8px_40px_-20px_rgba(16,42,67,0.2)]">
         <div className="h-1 bg-[#bf8700]" />
         <div className="border-b border-gray-100 bg-[#fcfbf8] px-6 py-7 sm:px-10 sm:py-8">
           <dl className="grid gap-5 text-sm sm:grid-cols-2">

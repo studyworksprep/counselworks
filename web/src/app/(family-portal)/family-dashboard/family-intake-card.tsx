@@ -114,7 +114,7 @@ export function FamilyIntakeCard({
               <Alert>{error}</Alert>
             )}
             <FinancialFields values={active.financial} />
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button type="submit" loading={isPending}>
                 Save
               </Button>

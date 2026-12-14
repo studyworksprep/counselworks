@@ -71,7 +71,7 @@ export function TestingPlanCard({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-gray-900">Testing Plan</h3>
+            <h3>Testing Plan</h3>
             <p className="mt-0.5 text-sm text-gray-500">
               Planned sittings and registration deadlines
             </p>

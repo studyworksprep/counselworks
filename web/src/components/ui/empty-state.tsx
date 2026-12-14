@@ -27,11 +27,11 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center justify-center py-12 text-center">
       {icon && (
-        <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary-100 text-primary-700 ring-1 ring-inset ring-primary-200">
           {icon}
         </div>
       )}
-      <h3 className="text-base font-semibold text-gray-900">{title}</h3>
+      <h3 className="section-title">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-gray-600">{description}</p>
       {actionLabel && actionHref && (
         <LinkButton href={actionHref} variant="outline" className="mt-4">

@@ -92,7 +92,7 @@ function TemplateGrid({
           <div key={t.id} className="block">
             <Card className="h-full p-5 transition-shadow hover:shadow-md">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold text-gray-900"><Link href={`/workflows/${t.id}`}>{t.name}</Link></h3>
+                <h3><Link href={`/workflows/${t.id}`}>{t.name}</Link></h3>
                 <div className="flex flex-shrink-0 flex-wrap items-center gap-1">
                   {!t.is_active && <Badge variant="default">Archived</Badge>}
                   {t.is_system_template && <Badge variant="primary">System</Badge>}
@@ -112,7 +112,7 @@ function TemplateGrid({
                 )}
                 <span>{t.step_count} step{t.step_count === 1 ? "" : "s"}</span>
                 {t.active_workflow_count > 0 && (
-                  <Link className="underline" href={`/workflows/${t.id}/students`}>· {t.active_workflow_count} active</Link>
+                  <Link className="link" href={`/workflows/${t.id}/students`}>· {t.active_workflow_count} active</Link>
                 )}
               </div>
             </Card>

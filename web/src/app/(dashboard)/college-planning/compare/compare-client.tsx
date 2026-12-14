@@ -107,7 +107,7 @@ export function CompareClient({ colleges }: { colleges: CollegeData[] }) {
       {/* College names header */}
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="data-table">
             <thead>
               <tr className="border-b border-gray-200">
                 <th className="px-4 py-4 text-left font-medium text-gray-500 w-48 min-w-[12rem]">

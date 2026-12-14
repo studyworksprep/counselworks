@@ -55,7 +55,7 @@ export function ProfileCard({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-gray-900">Profile & Preferences</h3>
+          <h3>Profile & Preferences</h3>
           <Button icon="edit" size="sm" variant="outline" onClick={() => setOpen(true)}>
             Edit
           </Button>
@@ -131,7 +131,7 @@ export function ProfileCard({
           <TestingRowsEditor initial={profile.testing_summary_json} />
           <ActivitiesRowsEditor initial={profile.activities_json} />
           <AwardsRowsEditor initial={profile.awards_json} />
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save Profile
             </Button>

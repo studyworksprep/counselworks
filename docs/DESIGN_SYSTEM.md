@@ -1,0 +1,91 @@
+# Design system
+
+Living document. Last verified December 14, 2026 (theme refresh, phases 1–2).
+
+The look of CounselWorks is defined in three shared places. A page should
+name what a thing is and let these decide how it looks. Do not restate a
+pattern's classes in a page; if a pattern recurs and has no entry, add one
+here rather than copying the classes a second time.
+
+| Layer | Where | Holds |
+| --- | --- | --- |
+| Tokens | `web/src/app/globals.css` `@theme` | Colors (primary, status scales, ink, canvas), fonts, shadows |
+| Element defaults | `globals.css` `@layer base` | Bare `h1`–`h3`, classless form controls, `th`, `summary`, focus rings |
+| Shared styles | `globals.css` `@layer components` | The named entries below |
+| Components | `web/src/components/ui`, `cards`, `layout`, `tables`, `modals` | Anything with behavior or structure |
+
+Shared styles sit in Tailwind's components layer, so a utility on the same
+element still overrides one (for example `field mt-1 max-w-xs`).
+
+## Color
+
+- **Primary** is the brand color and a firm's white-label color
+  (`components/brand/firm-theme.tsx`).
+- **Status** uses the tone maps in `components/ui/tones.ts` (`TONE_CHIP`,
+  `TONE_SURFACE`, `TONE_FILL`, `TONE_ICON`). Never a raw palette class.
+- **Area colors** live in `components/ui/area-tones.ts`. Each part of the
+  product has one color, chosen by its area icon, and it is the same in all
+  three portals: home indigo, people teal, colleges and applications violet,
+  writing rose, planning amber, messages/documents/calendar sky, billing
+  emerald, setup slate. Use `IconTile`, `StatCard`, `FeatureBanner` or
+  `ShortcutTiles`, or read `TONE_TILE` / `TONE_TEXT` / `TONE_PANEL` /
+  `TONE_ACTIVE` / `TONE_BAR`. Raw palette classes are allowed only in that
+  file; `tests/unit/design-guards.test.ts` rejects them in `.tsx`.
+
+## Type
+
+Inter for text, Playfair Display (`font-display`) for page titles, card
+titles and the wordmark. `h1` and `h2` take the serif by default.
+
+## Shared style entries
+
+| Entry | Use for |
+| --- | --- |
+| `section-title` | A card or dialog title (bare `h2` already matches) |
+| `subsection-title` | A heading inside a card |
+| `eyebrow` | Small uppercase label above a value or group |
+| `meta` | Secondary line under a title |
+| `surface` | A white card when `Card` cannot be used |
+| `inset` | A tinted panel inside a card: notes, facts, empty messages |
+| `tile-box` | A plain bordered box |
+| `row-link` + `row-arrow` | A list row that is itself a link (add `group`) |
+| `list-row`, `row-list` | A list row holding its own controls; `data-done="true"` mutes it |
+| `link` | A link inside a sentence. Stand-alone links are `ArrowLink` or `LinkButton` |
+| `field` | A full-width input, select or textarea |
+| `control` | The field look without the full width (inline filters) |
+| `field-label`, `field-hint` | Label above and hint below a field |
+| `check-row` | A checkbox or radio with its label |
+| `form-actions` | The Save / Cancel row of a form |
+| `data-table` | A table; rows with `data-clickable="true"` highlight on hover |
+| `toolbar` | The filter strip at the top of a list card |
+| `pager-button` | Previous / Next under a table |
+| `tab-bar`, `tab` | Section tabs; the current tab carries `aria-current="page"` |
+| `pill-tabs`, `pill-tab` | Segmented filters; current one by `aria-selected`, `aria-pressed`, `aria-current` or `data-active` |
+| `choice` | One option in a set of pickable buttons; current one by `data-active` or `aria-pressed` |
+| `dialog`, `dialog-header`, `dialog-footer` | Modal chrome (`components/modals/modal.tsx`) |
+
+A form control written with no `class` at all gets the field look from the
+element defaults. A control with classes opts in with `field` or `control`.
+Field errors are styled from `aria-invalid="true"`, which `Input`, `Select`
+and `Textarea` set from their `error` prop.
+
+## Components to reach for first
+
+- Page frame: `PageShell` (header with section eyebrow, area icon tile and
+  serif title). Navigation and area icons: `components/layout/nav-config.ts`.
+- Cards: `Card`, `SectionCard` (icon tile, title, one action), `StatCard`,
+  `FeatureBanner`, `ShortcutTiles`.
+- Actions: `Button`, `LinkButton`, `ArrowLink`, `QuickLinks`.
+- Status: `StatusChip`, `Badge`.
+- Lists: `DataTable`, `EmptyState`.
+
+## Rules
+
+1. Navigation that goes somewhere is a button, pill or whole-row link, not
+   bare underlined text. Links inside a sentence use `link`.
+2. Icons support labels; they do not replace them, except in the collapsed
+   sidebar and phone tab bar, where the label is still read to assistive
+   technology.
+3. Small text stays at 4.5:1 or better: gray-500 or darker on white.
+4. A dashboard page is a data-loading `page.tsx` plus a presentational
+   `*-view.tsx`, so the view can be rendered with sample data.

@@ -31,7 +31,7 @@ export function SectionCard({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("rounded-2xl border border-gray-200 bg-white p-5 shadow-card sm:p-6", className)}
+      className={cn("rounded-xl border border-gray-200 bg-white p-5 shadow-card sm:p-6", className)}
     >
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <IconTile icon={icon} tone={tone} />
@@ -53,6 +53,6 @@ export function SectionCard({
 /** The one-line "nothing here" message inside a SectionCard. */
 export function SectionEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-xl bg-canvas px-4 py-3 text-sm text-gray-600">{children}</p>
+    <p className="inset text-sm text-gray-600">{children}</p>
   );
 }

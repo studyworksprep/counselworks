@@ -45,7 +45,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
   }
 
   return (
-    <section aria-label="Your response" className="overflow-hidden rounded-2xl border border-primary-200 bg-white shadow-sm">
+    <section aria-label="Your response" className="overflow-hidden rounded-xl border border-primary-200 bg-white shadow-sm">
       <div className="h-1 bg-primary-900" />
       <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-2 md:gap-10">
         <div>
@@ -76,7 +76,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
                   <Input id="approved_by_name" name="approved_by_name" label="Your name" required maxLength={120} autoComplete="name" placeholder="e.g. Alex Rivera" aria-describedby="approval-name-note" />
                   <p id="approval-name-note" className="text-xs text-gray-600">For our records — this is not a signature.</p>
                   <label className="flex items-start gap-3 text-sm leading-relaxed text-gray-700">
-                    <input type="checkbox" name="confirm" required className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300" />
+                    <input type="checkbox" name="confirm" required className="mt-1" />
                     I&apos;d like to move forward and receive a separate service agreement to review. I understand I am not signing a contract here.
                   </label>
                   <Button icon="send" type="submit" loading={isPending} className="w-full py-3">Request service agreement</Button>

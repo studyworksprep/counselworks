@@ -365,7 +365,6 @@ export function ProposalForm({
                 name="include_test_prep"
                 checked={values.includeTestPrep}
                 onChange={(e) => patch({ includeTestPrep: e.target.checked })}
-                className="h-4 w-4 rounded border-gray-300"
               />
               Include test preparation lessons
             </label>

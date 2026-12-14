@@ -147,7 +147,7 @@ function CreateTaskModal({
           a related student. Visibility does not grant permission to complete the task.
         </p>
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Create Task
           </Button>
@@ -352,7 +352,7 @@ export function TasksClient({
       )}
 
       <Card>
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
             <Input
               placeholder="Search tasks..."

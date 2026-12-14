@@ -129,7 +129,7 @@ export function Conversation({
   return (
     <div className="space-y-5">
       {!started ? (
-        <section className="mx-auto max-w-2xl rounded-2xl border border-primary-100 bg-white p-6 sm:p-8">
+        <section className="mx-auto max-w-2xl rounded-xl border border-primary-100 bg-white p-6 sm:p-8">
           <p className="text-xs font-medium uppercase tracking-wide text-primary-700">
             A conversation, at your pace
           </p>
@@ -499,7 +499,7 @@ function QuestionEditor({
           : `interview-question-${question.key}`
       }
       tabIndex={-1}
-      className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-7"
+      className="rounded-xl border border-gray-200 bg-white p-5 sm:p-7"
       onSubmit={(e) => {
         e.preventDefault();
         save("next");

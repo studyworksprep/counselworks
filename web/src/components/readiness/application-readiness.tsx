@@ -118,8 +118,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
                   <h2
-                    id={`readiness-${school.id}`}
-                    className="text-lg font-semibold"
+                    id={`readiness-${school.id}`} className="section-title"
                   >
                     {school.name}
                   </h2>
@@ -339,7 +338,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
               key={app.id}
               className="space-y-3 rounded-xl border border-gray-200 bg-white p-5"
             >
-              <h3 className="font-semibold">{app.collegeName}</h3>
+              <h3>{app.collegeName}</h3>
               <p className="text-sm text-gray-600">
                 {STAGE_LABELS[app.stage] ?? app.stage} ·{" "}
                 {app.deadline

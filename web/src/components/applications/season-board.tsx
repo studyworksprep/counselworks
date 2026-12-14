@@ -228,7 +228,7 @@ export function WithdrawnStrip({ apps, today, pending, onMove }: ViewProps) {
   return (
     <section
       aria-labelledby={`${listId}-heading`}
-      className="rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-3"
+      className="rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2.5">

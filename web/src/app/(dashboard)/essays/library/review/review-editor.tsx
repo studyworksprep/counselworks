@@ -53,7 +53,7 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
         {checked?.source_text && <>
           <div className="grid gap-4 md:grid-cols-2">
             <div><h3 className="font-medium">Current review</h3>{content.prompts.map(p=><p className="mt-2 whitespace-pre-wrap text-sm" key={p.prompt_key}>{p.title} · {p.word_limit && `${p.word_limit} words`} {p.character_limit && `${p.character_limit} characters`} · {p.requirement}{"\n"}{p.prompt_text}</p>)}</div>
-            <div><h3 className="font-medium">Retrieved wording</h3><textarea aria-label="Retrieved official text" readOnly rows={18} value={checked.source_text} className="mt-2 w-full rounded border p-2 text-sm" onSelect={event=>{
+            <div><h3 className="font-medium">Retrieved wording</h3><textarea aria-label="Retrieved official text" readOnly rows={18} value={checked.source_text} className="field mt-2" onSelect={event=>{
               const field = event.currentTarget;
               setPassage(field.value.slice(field.selectionStart,field.selectionEnd).trim());
             }}/></div>
@@ -103,7 +103,7 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
             <div className="sm:col-span-2"><Textarea id="public-notes" label="Application guidance (visible to students and families)" rows={3} maxLength={4000} value={content.notes} onChange={e=>change({notes:e.target.value})} /></div>
             <div className="sm:col-span-2"><Textarea id="review-notes" label="Review evidence and changes (staff only)" rows={3} maxLength={4000} placeholder="What did you check? Record the entry year, application section, conditions and changes." value={content.review_notes} onChange={e=>change({review_notes:e.target.value})} /></div>
           </div></CardContent></Card>
-          <section aria-labelledby="review-responses" className="space-y-4"><h2 id="review-responses" className="text-lg font-semibold">Responses ({content.prompts.length})</h2>
+          <section aria-labelledby="review-responses" className="space-y-4"><h2 id="review-responses" className="section-title">Responses ({content.prompts.length})</h2>
             {content.prompts.map((p,i)=><Card key={p.prompt_key}><CardContent><div className="space-y-4">
               <h3 className="font-medium">Response {i+1}</h3>
               <Input id={`title-${i}`} label="Assignment title" required maxLength={200} value={p.title} onChange={e=>updatePrompt(i,{title:e.target.value})} />

@@ -5,11 +5,16 @@ interface CardProps {
   className?: string;
 }
 
+/**
+ * The white card. Its corner class is also how
+ * tests/e2e/student-interview.spec.ts finds a card (`div.rounded-xl`), so
+ * change the radius and that selector together.
+ */
 export function Card({ children, className }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-gray-200 bg-white shadow-card",
+        "rounded-xl border border-gray-200 bg-white shadow-card",
         className
       )}
     >

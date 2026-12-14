@@ -96,7 +96,7 @@ export function ChildSummary({ child, applications, nextMeeting, plan, wide = fa
             {applications.total === 0 ? (
               <span className="text-gray-600">
                 None yet.{" "}
-                <Link className="text-primary-700 underline" href="/family-colleges">
+                <Link className="link" href="/family-colleges">
                   See the college list
                 </Link>
               </span>
@@ -153,7 +153,7 @@ export function ChildSummary({ child, applications, nextMeeting, plan, wide = fa
             ) : (
               <span className="text-gray-600">
                 None scheduled.{" "}
-                <Link className="text-primary-700 underline" href="/family-booking">
+                <Link className="link" href="/family-booking">
                   Book a meeting
                 </Link>
               </span>

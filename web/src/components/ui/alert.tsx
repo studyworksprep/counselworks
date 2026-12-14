@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 const VARIANTS = {
-  error: "bg-danger-50 text-danger-700",
-  success: "bg-success-50 text-success-700",
-  warning: "bg-warning-50 text-warning-800",
-  info: "bg-primary-50 text-primary-700",
+  error: "border-danger-200 bg-danger-50 text-danger-700",
+  success: "border-success-200 bg-success-50 text-success-700",
+  warning: "border-warning-200 bg-warning-50 text-warning-800",
+  info: "border-primary-200 bg-primary-50 text-primary-700",
 } as const;
 
 /**
@@ -23,7 +23,7 @@ export function Alert({
   return (
     <div
       role={variant === "error" ? "alert" : "status"}
-      className={cn("rounded-md p-3 text-sm", VARIANTS[variant], className)}
+      className={cn("rounded-xl border px-4 py-3 text-sm font-medium", VARIANTS[variant], className)}
     >
       {children}
     </div>

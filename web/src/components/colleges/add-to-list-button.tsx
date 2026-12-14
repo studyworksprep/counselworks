@@ -116,7 +116,7 @@ export function AddToListButton({
             options={CATEGORY_OPTIONS}
           />
           <Select name="round_type" label="Application round" options={ROUND_OPTIONS} />
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="add" type="submit" loading={isPending}>
               Add to list
             </Button>

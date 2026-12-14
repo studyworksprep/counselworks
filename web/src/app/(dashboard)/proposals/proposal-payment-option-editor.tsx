@@ -135,14 +135,13 @@ export function ProposalPaymentOptionEditor({ values, graduationYear, todayIso, 
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   {index === 0 ? (
-                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <label className="check-row">
                       <input
                         type="checkbox"
                         checked={line.atSigning}
                         onChange={(e) =>
                           patchLine(line.key, { atSigning: e.target.checked })
                         }
-                        className="h-4 w-4 rounded border-gray-300"
                       />
                       Due when the agreement is signed
                     </label>

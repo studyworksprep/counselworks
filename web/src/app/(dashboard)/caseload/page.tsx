@@ -8,7 +8,7 @@ import { CASELOAD_FILTERS, type CaseloadFilters } from "@/lib/applications/casel
 import { formatCalendarDate } from "@/lib/utils";
 import { STAGE_LABELS } from "@/lib/constants/applications";
 
-const input="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm";
+const input="field mt-1";
 export default async function CaseloadPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const raw=await searchParams;
   const filters:CaseloadFilters=Object.fromEntries(["search","counselor","year","college","attention","page"].map(k=>[k,typeof raw[k]==="string"?raw[k]:undefined]));
@@ -32,7 +32,7 @@ export default async function CaseloadPage({searchParams}:{searchParams:Promise<
       {!data.rows.length&&<p className="rounded-xl border border-dashed border-gray-300 p-6">No work matches these filters. Try a broader filter or choose All work.</p>}
       <div className="space-y-4">{data.rows.map(row=><section key={row.id} aria-labelledby={`case-${row.id}`} className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2 id={`case-${row.id}`} className="text-lg font-semibold">{row.student} · {row.college}</h2><p className="text-sm text-gray-600">Class of {row.year} · {row.counselors.length?`Counselor: ${row.counselors.map(c=>c.name).join(", ")}`:"No counselor assigned"}</p></div>
+          <div><h2 id={`case-${row.id}`} className="section-title">{row.student} · {row.college}</h2><p className="text-sm text-gray-600">Class of {row.year} · {row.counselors.length?`Counselor: ${row.counselors.map(c=>c.name).join(", ")}`:"No counselor assigned"}</p></div>
           <LinkButton size="sm" variant="outline" icon="readiness" href={row.readinessHref}>Open student readiness</LinkButton>
         </div>
         <p className="text-sm">{row.stage?STAGE_LABELS[row.stage]??row.stage:row.collegeId?"Application not started":"General essays and linked tasks"}{row.collegeId&&<> · Deadline: {row.deadline?formatCalendarDate(row.deadline):"Not recorded"}{row.estimated?" (estimated — verify)":""}</>}</p>

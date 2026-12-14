@@ -73,12 +73,54 @@
     @apply bg-canvas font-sans text-gray-900 antialiased;
   }
 
-  /* Page and card titles are set in the display serif, in ink. A heading
-     that sets its own text color keeps it. */
+  /* Element defaults (theme refresh). A page that writes a bare <h2>,
+     <h3>, <input>, <select>, <textarea>, <th> or <summary> gets the
+     house style with no classes; utilities on the element still win.
+     Page and card titles are set in the display serif, in ink. */
   h1,
   h2 {
     font-family: var(--font-display);
     letter-spacing: -0.01em;
+    color: var(--color-ink-900);
+  }
+  h2 {
+    @apply text-lg font-bold leading-snug;
+  }
+  h3 {
+    @apply font-semibold;
+    color: var(--color-ink-900);
+  }
+
+  /* The field look for controls written with no class at all; a control
+     with classes opts in with `control` or `field` (components layer). */
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"], [type="hidden"], [type="submit"], [type="button"]), select, textarea):not([class]) {
+    @apply rounded-[10px] border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900;
+  }
+  :where(input, select, textarea):not([class]):focus {
+    outline: none;
+    border-color: var(--color-primary-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-500) 18%, transparent);
+  }
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    @apply cursor-not-allowed;
+  }
+  ::placeholder {
+    color: var(--color-gray-500);
+  }
+  input[type="checkbox"] {
+    @apply h-4 w-4 shrink-0 rounded;
+  }
+  input[type="file"]::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-[10px] border-0 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700;
+  }
+
+  th {
+    @apply text-left text-xs font-semibold uppercase tracking-wide text-gray-500;
+  }
+  summary {
+    @apply cursor-pointer;
   }
 
   a {
@@ -109,6 +151,210 @@
   [role="button"]:focus-visible {
     outline: 2px solid var(--color-primary-500);
     outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Shared styles (theme refresh). One named entry per recurring pattern,
+   so pages say what a thing is instead of restating how it looks. They
+   sit in the components layer: a utility on the same element still
+   overrides. The list, with when to use each, is docs/DESIGN_SYSTEM.md;
+   tests/unit/design-guards.test.ts keeps the retired literals out.
+   ------------------------------------------------------------------ */
+@layer components {
+  /* Titles */
+  .section-title {
+    @apply font-display text-lg font-bold leading-snug text-ink-900;
+  }
+  .subsection-title {
+    @apply text-base font-semibold text-ink-900;
+  }
+  .eyebrow {
+    @apply text-[11px] font-bold uppercase tracking-wider text-gray-500;
+  }
+  .meta {
+    @apply text-xs text-gray-600;
+  }
+
+  /* Surfaces */
+  .surface {
+    @apply rounded-xl border border-gray-200 bg-white shadow-card;
+  }
+  .inset {
+    @apply rounded-xl bg-canvas px-4 py-3;
+  }
+  .tile-box {
+    @apply rounded-xl border border-gray-200 bg-white;
+  }
+
+  /* A whole-row button in a list: the row is the link. */
+  .row-link {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 bg-white px-3 py-2.5 transition-colors;
+  }
+  .row-link:hover {
+    @apply border-primary-200 bg-primary-50/50;
+  }
+  .row-arrow {
+    @apply h-4 w-4 shrink-0 text-gray-500 transition-transform;
+  }
+  .group:hover .row-arrow {
+    @apply translate-x-0.5 text-primary-600;
+  }
+
+  /* A list row that holds its own controls (a checkbox, a button). */
+  .list-row {
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5;
+  }
+  .list-row[data-done="true"] {
+    @apply border-transparent bg-canvas text-gray-600;
+  }
+  .row-list {
+    @apply space-y-2;
+  }
+
+  /* A link inside a sentence. Stand-alone links are ArrowLink or LinkButton. */
+  .link {
+    @apply font-medium text-primary-700 underline underline-offset-2;
+  }
+  .link:hover {
+    @apply text-primary-800;
+  }
+
+  /* Forms */
+  /* `control` is the field look; `field` is a control that fills its row. */
+  .control,
+  .field {
+    @apply rounded-[10px] border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900;
+  }
+  .field {
+    @apply block w-full;
+  }
+  .control:focus,
+  .field:focus {
+    outline: none;
+    border-color: var(--color-primary-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-500) 18%, transparent);
+  }
+  .control:disabled,
+  .field:disabled {
+    @apply bg-gray-50 text-gray-500;
+  }
+  .control[aria-invalid="true"],
+  .field[aria-invalid="true"] {
+    @apply border-danger-500;
+  }
+  .field-label {
+    @apply mb-1.5 block text-sm font-semibold text-gray-700;
+  }
+  .field-hint {
+    @apply mt-1 text-xs text-gray-600;
+  }
+  .check-row {
+    @apply flex items-center gap-2 text-sm text-gray-700;
+  }
+  .form-actions {
+    @apply flex flex-wrap gap-3 pt-2;
+  }
+
+  /* Tables */
+  .data-table {
+    @apply w-full text-left text-sm;
+  }
+  .data-table thead th {
+    @apply border-b border-gray-200 pb-2;
+  }
+  .data-table th button {
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+  .data-table tbody tr {
+    @apply border-b border-gray-100;
+  }
+  .data-table tbody tr:last-child {
+    @apply border-b-0;
+  }
+
+  .data-table tbody tr[data-clickable="true"] {
+    @apply cursor-pointer transition-colors;
+  }
+  .data-table tbody tr[data-clickable="true"]:hover {
+    @apply bg-primary-50/60;
+  }
+
+  /* The filter and bulk-action strip across the top of a list card. */
+  .toolbar {
+    @apply border-b border-gray-200 px-5 py-3.5 sm:px-6;
+  }
+  .pager-button {
+    @apply rounded-[10px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-ink-800 shadow-sm transition-colors;
+  }
+  .pager-button:hover:not(:disabled) {
+    @apply border-primary-300 bg-primary-50;
+  }
+  .pager-button:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  /* Section tabs under a page header (student, family and workspace
+     sections). The current tab is the link with aria-current="page". */
+  .tab-bar {
+    @apply border-b border-gray-200;
+  }
+  .tab {
+    @apply -mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-gray-600 transition-colors;
+  }
+  .tab svg {
+    @apply h-4 w-4 shrink-0 text-gray-500;
+  }
+  .tab:hover {
+    @apply border-gray-300 text-gray-900;
+  }
+  .tab[aria-current="page"] {
+    @apply border-primary-600 font-semibold text-ink-900;
+  }
+  .tab[aria-current="page"] svg {
+    @apply text-primary-600;
+  }
+
+  /* Dialogs */
+  .dialog {
+    @apply w-full rounded-xl bg-white shadow-lift;
+  }
+  .dialog-header {
+    @apply border-b border-gray-200 px-6 py-4;
+  }
+  .dialog-footer {
+    @apply flex justify-end gap-3 border-t border-gray-200 px-6 py-4;
+  }
+
+  /* One option in a set of pickable buttons (time slots, presets). */
+  .choice {
+    @apply rounded-[10px] border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-ink-800 transition-colors;
+  }
+  .choice:hover {
+    @apply border-primary-500;
+  }
+  .choice[data-active="true"],
+  .choice[aria-pressed="true"] {
+    @apply border-primary-600 bg-primary-600 text-white;
+  }
+
+  /* Pill tabs and filters */
+  .pill-tabs {
+    @apply inline-flex flex-wrap gap-1 rounded-full bg-gray-100 p-1;
+  }
+  .pill-tab {
+    @apply rounded-full px-3.5 py-1.5 text-sm font-semibold text-gray-600 transition-colors;
+  }
+  .pill-tab:hover {
+    @apply text-gray-900;
+  }
+  .pill-tab[aria-selected="true"],
+  .pill-tab[aria-current="page"],
+  .pill-tab[aria-pressed="true"],
+  .pill-tab[data-active="true"] {
+    @apply bg-primary-600 text-white shadow-sm;
   }
 }
 

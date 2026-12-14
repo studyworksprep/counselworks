@@ -308,7 +308,7 @@ export function Scattergram({
 
       {showTable && (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm" data-testid="scattergram-table">
+          <table className="data-table" data-testid="scattergram-table">
             <thead>
               <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                 {showNames && <th className="py-2 pr-3">Student</th>}

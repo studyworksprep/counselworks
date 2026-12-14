@@ -28,7 +28,7 @@ import type { getApplicationFinalReview } from "@/lib/db/queries";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getApplicationFinalReview>>>;
 const panel = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4";
-const field = "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
+const field = "field mt-1";
 
 function Responses({
   essays,
@@ -286,7 +286,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         )}
         {family ? (
           <div className={panel}>
-            <h2 className="text-lg font-semibold">Family handoff view</h2>
+            <h2 className="section-title">Family handoff view</h2>
             <p className="text-sm text-gray-600">
               Final review belongs to the student and counseling team. You can
               read a packet only after the student approves parent access and
@@ -308,7 +308,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
           </div>
         ) : (
           <section className={panel} aria-labelledby="review-materials">
-            <h2 id="review-materials" className="text-lg font-semibold">
+            <h2 id="review-materials" className="section-title">
               1. Review the application materials
             </h2>
             <p className="text-sm text-gray-600">
@@ -427,7 +427,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         {packet && (
           <section className={panel} aria-labelledby="packet-approval">
             <div className="flex flex-wrap justify-between gap-3">
-              <h2 id="packet-approval" className="text-lg font-semibold">
+              <h2 id="packet-approval" className="section-title">
                 {family ? "Shared packet" : "2. Approve the saved packet"} ·
                 Packet {packet.number}
               </h2>
@@ -546,7 +546,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
 
         {packet && (
           <section className={panel} aria-labelledby="submission-handoff">
-            <h2 id="submission-handoff" className="text-lg font-semibold">
+            <h2 id="submission-handoff" className="section-title">
               {family
                 ? "Submission record"
                 : "3. Submit in the application portal"}

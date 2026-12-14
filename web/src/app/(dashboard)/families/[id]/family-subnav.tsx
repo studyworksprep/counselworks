@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 
 /**
@@ -29,9 +28,9 @@ export function FamilySubnav({ familyId }: { familyId: string }) {
   return (
     <nav
       aria-label="Family sections"
-      className="border-b border-gray-200 bg-white px-4 sm:px-8"
+      className="tab-bar px-4 sm:px-8"
     >
-      <ul className="-mb-px flex gap-1 overflow-x-auto">
+      <ul className="flex gap-1 overflow-x-auto">
         {FAMILY_SECTIONS.map((s) => {
           const active = s.key === current;
           return (
@@ -39,17 +38,10 @@ export function FamilySubnav({ familyId }: { familyId: string }) {
               <Link
                 href={`${base}${s.path}`}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors",
-                  active
-                    ? "border-primary-600 text-primary-700"
-                    : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700"
-                )}
+                className="tab"
               >
                 <Icon
-                  name={s.icon}
-                  className={cn("h-4 w-4", active ? "text-primary-600" : "text-gray-500")}
-                />
+                  name={s.icon} className="h-4 w-4" />
                 {s.label}
               </Link>
             </li>

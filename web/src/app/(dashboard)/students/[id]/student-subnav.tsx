@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useId } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 
@@ -60,13 +59,13 @@ export function StudentSubnav({ studentId }: { studentId: string }) {
   return (
     <nav
       aria-label="Student sections"
-      className="border-b border-gray-200 bg-white px-4 sm:px-8"
+      className="tab-bar px-4 sm:px-8"
     >
       <div className="flex items-center gap-1">
         <button type="button" aria-label="Earlier student sections" aria-controls={listId}
           disabled={!overflow.left} onClick={() => scrollSections(-1)}
           className="shrink-0 rounded px-2 py-2 text-primary-700 disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-primary-500"><ChevronLeftIcon className="h-4 w-4" /></button>
-      <ul ref={listRef} id={listId} className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto">
+      <ul ref={listRef} id={listId} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
         {STUDENT_SECTIONS.map((s) => {
           const active = s.key === current;
           return (
@@ -74,17 +73,10 @@ export function StudentSubnav({ studentId }: { studentId: string }) {
               <Link
                 href={`${base}${s.path}`}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-500",
-                  active
-                    ? "border-primary-600 text-primary-700"
-                    : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700"
-                )}
+                className="tab focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-500"
               >
                 <Icon
-                  name={s.icon}
-                  className={cn("h-4 w-4", active ? "text-primary-600" : "text-gray-500")}
-                />
+                  name={s.icon} className="h-4 w-4" />
                 {s.label}
               </Link>
             </li>

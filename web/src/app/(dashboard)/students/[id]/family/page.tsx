@@ -77,7 +77,7 @@ export default async function StudentFamilyPage({ params }: Props) {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">{family.household_name}</h3>
+              <h3>{family.household_name}</h3>
               <ArrowLink icon="families" href={`/families/${family.id}`}>
                 Open family page
               </ArrowLink>
@@ -133,7 +133,7 @@ export default async function StudentFamilyPage({ params }: Props) {
 
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Service Agreement</h3>
+            <h3>Service Agreement</h3>
           </CardHeader>
           <CardContent>
             {agreements.length === 0 ? (
@@ -176,7 +176,7 @@ export default async function StudentFamilyPage({ params }: Props) {
         ) : (
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">Invoices</h3>
+              <h3>Invoices</h3>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-gray-500">

@@ -98,7 +98,7 @@ export function StudentDashboardView({ data, notes, essays }: StudentDashboardVi
           >
             {tasks.length === 0 ? (
               <SectionEmpty>
-                No open work assigned to you. <Link className="underline" href="/student-messages">Ask your counselor about next steps</Link>.
+                No open work assigned to you. <Link className="link" href="/student-messages">Ask your counselor about next steps</Link>.
               </SectionEmpty>
             ) : (
               <ul className="space-y-2">
@@ -107,8 +107,7 @@ export function StudentDashboardView({ data, notes, essays }: StudentDashboardVi
                   return (
                     <li key={task.id}>
                       <Link
-                        href={taskPath(task.id, "student")}
-                        className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 px-3 py-2.5 transition-colors hover:border-primary-200 hover:bg-primary-50/50"
+                        href={taskPath(task.id, "student")} className="group row-link"
                       >
                         <span
                           aria-hidden="true"
@@ -125,7 +124,7 @@ export function StudentDashboardView({ data, notes, essays }: StudentDashboardVi
                         )}
                         <Icon
                           name="next"
-                          className="h-4 w-4 text-gray-500 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-600"
+                          className="row-arrow"
                         />
                       </Link>
                     </li>
@@ -148,7 +147,7 @@ export function StudentDashboardView({ data, notes, essays }: StudentDashboardVi
               </SectionEmpty>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="data-table">
                   <thead>
                     <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
                       <th className="pb-2 font-semibold">School</th>
@@ -258,7 +257,7 @@ export function StudentDashboardView({ data, notes, essays }: StudentDashboardVi
             <SectionCard title="Notes from your counselor" icon="messages">
               <ul className="space-y-3">
                 {notes.map((note) => (
-                  <li key={note.id} className="rounded-xl bg-canvas px-4 py-3">
+                  <li key={note.id} className="inset">
                     {note.title && (
                       <p className="text-sm font-semibold text-gray-900">
                         {note.title}

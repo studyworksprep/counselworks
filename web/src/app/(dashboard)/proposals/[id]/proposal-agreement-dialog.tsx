@@ -118,11 +118,11 @@ export function ProposalAgreementDialog({ proposalId, conversion, family, onClos
             <AgreementBody source={preview.body} />
           </article>
           <section aria-label="Signature requests" className="grid gap-3 rounded-xl bg-gray-50 p-4 text-sm sm:grid-cols-2">
-            <div><h3 className="font-semibold text-gray-900">Client signature</h3><p className="break-all text-gray-600">{preview.recipientEmail}</p><p className="mt-1 text-xs text-gray-500">Requested after sending</p></div>
-            <div><h3 className="font-semibold text-gray-900">Firm signature</h3><p className="text-gray-600">An authorized member of your firm</p><p className="mt-1 text-xs text-gray-500">Completed in the agreement signing flow</p></div>
+            <div><h3>Client signature</h3><p className="break-all text-gray-600">{preview.recipientEmail}</p><p className="mt-1 text-xs text-gray-500">Requested after sending</p></div>
+            <div><h3>Firm signature</h3><p className="text-gray-600">An authorized member of your firm</p><p className="mt-1 text-xs text-gray-500">Completed in the agreement signing flow</p></div>
           </section>
           <label className="flex items-start gap-3 text-sm leading-relaxed text-gray-800">
-            <input type="checkbox" name="reviewed" required disabled={isPending} className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300" />
+            <input type="checkbox" name="reviewed" required disabled={isPending} className="mt-1" />
             I have reviewed the complete agreement and the signing recipient.
           </label>
           <div className="flex flex-wrap gap-3">
@@ -152,7 +152,7 @@ export function ProposalAgreementDialog({ proposalId, conversion, family, onClos
                   {conversion.standardTemplate.needsServiceEndDate && <Input id="service_end_date" name="service_end_date" type="date" label="Service end date" required min={conversion.todayIso} value={serviceEndDate} onChange={(e) => setServiceEndDate(e.target.value)} />}
                   {conversion.standardTemplate.needsRefundDeadline && <Input id="refund_deadline" name="refund_deadline" type="date" label="Refund cutoff date" required value={refundDeadline} onChange={(e) => setRefundDeadline(e.target.value)} />}
                 </div>
-              </> : <p className="mt-2 text-sm text-gray-600">An owner or admin needs to <Link href="/settings#firm-settings" className="text-primary-700 underline">choose the standard agreement in Settings</Link> before continuing.</p>}
+              </> : <p className="mt-2 text-sm text-gray-600">An owner or admin needs to <Link href="/settings#firm-settings" className="link">choose the standard agreement in Settings</Link> before continuing.</p>}
             </section>
             <fieldset className="space-y-3">
               <legend className="text-sm font-medium text-gray-700">Family</legend>

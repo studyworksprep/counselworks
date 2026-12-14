@@ -49,8 +49,7 @@ export function PublicSignForm({
             <input
               type="checkbox"
               name="consent"
-              required
-              className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              required className="mt-0.5"
             />
             I consent to conducting this transaction electronically and agree
             that typing my name below constitutes my legal signature on this

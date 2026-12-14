@@ -40,7 +40,7 @@ export function StatCard({
   const card = (
     <div
       className={cn(
-        "flex h-full min-w-0 flex-col rounded-2xl border border-t-[3px] px-3.5 pb-3.5 pt-3.5 shadow-card sm:px-5 sm:pb-4 sm:pt-4 [overflow-wrap:anywhere]",
+        "flex h-full min-w-0 flex-col rounded-xl border border-t-[3px] px-3.5 pb-3.5 pt-3.5 shadow-card sm:px-5 sm:pb-4 sm:pt-4 [overflow-wrap:anywhere]",
         resolved ? TONE_PANEL[resolved] : "border-gray-200 border-t-gray-300 bg-white",
         href && "transition-shadow group-hover:shadow-lift",
         className
@@ -86,7 +86,7 @@ export function StatCard({
     return (
       <Link
         href={href}
-        className="group block h-full min-w-0 rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
+        className="group block h-full min-w-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
       >
         {card}
       </Link>

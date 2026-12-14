@@ -106,7 +106,7 @@ export function PayInvoiceButton({
               onChange={(e) => setPartialAmount(e.target.value)}
               required
             />
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button type="submit" loading={isPending}>
                 Continue to payment
               </Button>

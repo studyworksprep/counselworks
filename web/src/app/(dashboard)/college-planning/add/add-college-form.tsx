@@ -44,7 +44,7 @@ export function AddCollegeForm({ students, colleges }: Props) {
       <Card className="max-w-2xl">
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
-            <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="underline">Check library coverage</a>.</p>
+            <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="link">Check library coverage</a>.</p>
             {error && (
               <Alert>{error}</Alert>
             )}
@@ -100,13 +100,13 @@ export function AddCollegeForm({ students, colleges }: Props) {
             />
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="field-label">
                 Intended Major
               </label>
               <Input name="intended_major" placeholder="e.g. Computer Science" />
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="add" type="submit" loading={loading}>
                 Add to List
               </Button>

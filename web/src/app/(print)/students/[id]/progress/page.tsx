@@ -74,7 +74,7 @@ export default async function ProgressReportPage({ params }: Props) {
       </header>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Roadmap progress</h2>
+        <h2 className="subsection-title">Roadmap progress</h2>
         {data.workflows.length === 0 ? (
           <p className="mt-1 text-sm text-gray-500">No active roadmaps.</p>
         ) : (
@@ -104,7 +104,7 @@ export default async function ProgressReportPage({ params }: Props) {
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Applications</h2>
+        <h2 className="subsection-title">Applications</h2>
         {data.applications.length === 0 ? (
           <p className="mt-1 text-sm text-gray-500">No applications yet.</p>
         ) : (
@@ -155,7 +155,7 @@ export default async function ProgressReportPage({ params }: Props) {
 
       {decided.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-base font-semibold">Decisions received</h2>
+          <h2 className="subsection-title">Decisions received</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {decided.map((a) => (
               <li key={a.id}>
@@ -171,7 +171,7 @@ export default async function ProgressReportPage({ params }: Props) {
       )}
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Coming up</h2>
+        <h2 className="subsection-title">Coming up</h2>
         <div className="mt-2 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 print:grid-cols-2">
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">

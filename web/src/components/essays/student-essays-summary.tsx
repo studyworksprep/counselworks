@@ -84,7 +84,7 @@ export function StudentEssaysSummary({ essays }: { essays: SummaryEssay[] }) {
             {needing.length > 5 && (
               <li className="text-xs text-gray-500">
                 And {needing.length - 5} more in{" "}
-                <Link className="underline" href="/student-essays">
+                <Link className="link" href="/student-essays">
                   My Essays
                 </Link>
                 .

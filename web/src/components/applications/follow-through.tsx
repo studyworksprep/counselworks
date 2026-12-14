@@ -31,7 +31,7 @@ type Item = Data["items"][number];
 type Result = { error?: string; data?: Data | null };
 const panel = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4";
 const field =
-  "mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
+  "field mt-1";
 const labels = {
   receipt: "Application acknowledgment",
   portal: "Applicant portal",
@@ -546,8 +546,7 @@ export function ApplicationFollowThrough({
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h2
-                    id={`tracking-title-${item.id}`}
-                    className="text-base font-semibold text-gray-900"
+                    id={`tracking-title-${item.id}`} className="subsection-title"
                   >
                     {item.title}
                   </h2>
@@ -710,7 +709,7 @@ export function ApplicationFollowThrough({
         </div>
         {timeline.length > 0 && (
           <section className={panel} aria-labelledby="tracking-timeline">
-            <h2 id="tracking-timeline" className="text-lg font-semibold">
+            <h2 id="tracking-timeline" className="section-title">
               Recorded milestones
             </h2>
             <p className="text-sm text-gray-600">

@@ -149,14 +149,13 @@ function CreateEssayModal({
         />
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             Prompt
           </label>
           <textarea
             name="prompt_text"
             rows={2}
-            placeholder="Paste the essay prompt here..."
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            placeholder="Paste the essay prompt here..." className="field"
           />
         </div>
 
@@ -167,7 +166,7 @@ function CreateEssayModal({
           placeholder="e.g. 650"
         />
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Create Draft
           </Button>
@@ -292,7 +291,7 @@ export function EssaysClient({
       }
     >
       <Card>
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
             <Input
               placeholder="Search essays..."
