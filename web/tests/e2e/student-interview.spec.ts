@@ -81,7 +81,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
   if(!db)return;
   await done(await db.from("audit_events").delete().eq("firm_id",firm).eq("entity_id",decisionApp));
   await done(await db.from("tasks").delete().eq("firm_id",firm).eq("student_id",student));
-  for(const table of ["application_next_steps","application_follow_through_items","student_essay_outlines","student_essay_plans","student_strategy_sections","student_story_essay_links","student_interview_followups","student_story_bank","student_interview_checkpoints","student_interview_answers"])await done(await db.from(table).delete().eq("firm_id",firm).eq("student_id",student));
+  await done(await db.from("notifications").delete().eq("firm_id",firm).like("href",`%${student}%`));
+  for(const table of ["student_college_suggestions","application_next_steps","application_follow_through_items","student_essay_outlines","student_essay_plans","student_strategy_sections","student_story_essay_links","student_interview_followups","student_story_bank","student_interview_checkpoints","student_interview_answers"])await done(await db.from(table).delete().eq("firm_id",firm).eq("student_id",student));
   const owned=await db.from("essay_drafts").select("id").eq("firm_id",firm).eq("student_id",student);expect(owned.error).toBeNull();
   if(owned.data?.length){await done(await db.from("essay_feedback").delete().eq("firm_id",firm).in("essay_draft_id",owned.data.map(e=>e.id)));await done(await db.from("essay_drafts").update({submitted_version_id:null}).eq("firm_id",firm).eq("student_id",student));await done(await db.from("essay_draft_versions").delete().in("essay_draft_id",owned.data.map(e=>e.id)));}
   await done(await db.from("essay_drafts").delete().eq("firm_id",firm).eq("student_id",student));
@@ -291,6 +292,47 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await match.locator("li").filter({hasText:"3,200 undergraduates"}).getByRole("link",{name:"Source",exact:true}).click();await expect(page.locator('details[data-question="LIST_SIZE"]')).toHaveAttribute("open","");
   const sourceCard=page.locator('details[data-question="LIST_SIZE"]');await sourceCard.locator("summary").click();await expect(sourceCard).not.toHaveAttribute("open","");
   const currentSummary=page.locator("details").filter({has:page.getByRole("heading",{name:"Priorities and counseling summary",exact:true})});await currentSummary.getByRole("button",{name:/LIST_SIZE ·/}).click();await expect(sourceCard).toHaveAttribute("open","");
+ });
+ test("finishing stage 1 unlocks Explore colleges, and the counselor adds a suggested college",async({page,browser})=>{
+  // Marking stage 1 reviewed earlier was the first finish: the counselor was told once.
+  const notices=async()=> (await db.from("notifications").select("id").eq("firm_id",firm).eq("user_id",counselor).eq("kind","interview_list_stage_complete").eq("href",`/college-planning/recommend?student_id=${student}`)).data?.length;
+  await expect.poll(notices).toBe(1);
+  // Reset the milestone to walk through it from the last stage 1 question.
+  await done(await db.from("student_interview_checkpoints").delete().eq("firm_id",firm).eq("student_id",student).eq("respondent_user_id",studentUser).eq("stage",1));
+  await signInAs(page,emails.student,"/student-explore");
+  await expect(page.getByText("Finish stage 1 of your interview to unlock this page",{exact:true})).toBeVisible();
+  await page.goto("/student-interview");await stage(page,1);
+  const last=await openQuestion(page,"LIST_DEALBREAKERS",false);await last.getByLabel("Your response",{exact:true}).fill("Schools without a robotics club");
+  await last.getByRole("button",{name:"Save and continue",exact:true}).click();
+  const milestone=page.getByRole("region",{name:"Your college list profile is ready"});
+  await expect(milestone).toContainText("Your counselor is told.");
+  await milestone.getByRole("button",{name:"Finish stage 1 and explore colleges",exact:true}).click();
+  await expect(page).toHaveURL(/\/student-explore$/);
+  await expect.poll(notices).toBe(2);
+  // Search, see the fit from the student's own answers, and suggest.
+  const search=page.getByRole("region",{name:"Search all colleges"});
+  await search.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);await search.getByRole("button",{name:"Search",exact:true}).click();
+  const card=search.locator(`article[data-college="${matchCatalog}"]`);await expect(card).toContainText("3,200 undergraduates");
+  await card.getByRole("button",{name:"Suggest to my counselor",exact:true}).click();
+  await card.getByLabel(`Why Interview Match ${suffix}? (optional)`,{exact:true}).fill("Small and close to home");
+  await card.getByRole("button",{name:"Send suggestion",exact:true}).click();
+  await expect(card).toContainText("Suggested · Waiting for your counselor");
+  await expect(page.getByRole("region",{name:/^My suggestions/})).toContainText(`Interview Match ${suffix}`);
+  expect((await new AxeBuilder({page}).include("main").analyze()).violations).toEqual([]);
+  // Parents never see suggestions; the counselor adds it from the student's college list.
+  const ctx=await browser.newContext();const staff=await ctx.newPage();
+  await signInAs(staff,env!.counselorEmail,`/students/${student}/colleges`);
+  const pending=staff.getByRole("region",{name:/^Suggested by the student/});
+  await expect(pending).toContainText("Small and close to home");
+  await pending.getByLabel("List category",{exact:true}).selectOption("target");
+  await pending.getByLabel("Note to the student (optional)",{exact:true}).fill("Added as a target");
+  await pending.getByRole("button",{name:"Add to list",exact:true}).click();
+  await expect.poll(async()=> (await db.from("student_college_suggestions").select("status,decision_note,student_college_id").eq("firm_id",firm).eq("student_id",student).eq("college_id",matchCatalog).single()).data).toMatchObject({status:"added",decision_note:"Added as a target"});
+  await expect.poll(async()=> (await db.from("student_colleges").select("category").eq("firm_id",firm).eq("student_id",student).eq("college_id",matchCatalog)).data).toEqual([{category:"target"}]);
+  await ctx.close();
+  await page.reload();
+  await expect(page.getByRole("region",{name:/^My suggestions/})).toContainText("Added to your list");
+  await expect(page.getByRole("region",{name:/^My suggestions/})).toContainText("Your counselor: Added as a target");
  });
  test("both parents see new shared answers and lose access after withdrawal",async({browser})=>{
   const contexts=[];const parentPages=[];

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { saveInterviewAnswer } from "@/lib/actions/interview";
+import { reviewInterviewStage, saveInterviewAnswer } from "@/lib/actions/interview";
 import {
   activeQuestions,
   answerStatus,
@@ -63,6 +63,12 @@ export function Conversation({
       answers.some((a) => a.question_key === q.key),
   );
   if (archived) stageQuestions.push(archived);
+  // Finishing stage 1 (the college-list stage) is a milestone for students:
+  // it unlocks Explore colleges and tells the counselor (reviewInterviewStage).
+  const listStageFinished = data.checkpoints.some(
+    (c) => c.respondent_user_id === data.actorId && c.stage === 1,
+  );
+  const [milestone, setMilestone] = useState<InterviewQuestion | null | false>(false);
   const [review, setReview] = useState(false),
     [dirty, setDirty] = useState(false),
     [started, setStarted] = useState(false);
@@ -115,8 +121,9 @@ export function Conversation({
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: "start" });
     }
-  }, [question?.key, review, started]);
+  }, [question?.key, review, started, milestone]);
   function go(q: InterviewQuestion) {
+    setMilestone(false);
     setCurrent(q.key);
     onStage(q.stage);
     setReview(false);
@@ -154,7 +161,20 @@ export function Conversation({
         </section>
       ) : (
         <>
-          {review ? (
+          {milestone !== false ? (
+            <ListStageMilestone
+              studentId={data.student.id}
+              answers={answers.filter((a) => questionFor(a.question_key, kind)?.stage === 1)}
+              headingRef={heading}
+              onContinue={() => {
+                const next = milestone;
+                setMilestone(false);
+                if (next) go(next);
+                else setReview(true);
+              }}
+              onBack={() => setMilestone(false)}
+            />
+          ) : review ? (
             <section
               aria-labelledby="conversation-review"
               className="space-y-4"
@@ -282,6 +302,15 @@ export function Conversation({
                         (q) => q.key === question.key,
                       );
                       const next = path[index + 1];
+                      if (
+                        kind === "student" &&
+                        question.stage === 1 &&
+                        next?.stage !== 1 &&
+                        !listStageFinished
+                      ) {
+                        setMilestone(next ?? null);
+                        return;
+                      }
                       if (next) go(next);
                       else setReview(true);
                     }
@@ -958,5 +987,86 @@ function CollegePicker({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The end of stage 1 for a student: what their answers do next, and the
+ * button that records the milestone (unlocking Explore colleges and telling
+ * the counselor).
+ */
+function ListStageMilestone({
+  studentId,
+  answers,
+  headingRef,
+  onContinue,
+  onBack,
+}: {
+  studentId: string;
+  answers: InterviewAnswer[];
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onContinue: () => void;
+  onBack: () => void;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const answered = answers.filter((a) => a.state === "answered" || a.state === "unsure").length;
+  const later = answers.filter((a) => a.state === "deferred").length;
+  function finish(then: "explore" | "continue") {
+    const form = new FormData();
+    form.set("student_id", studentId);
+    form.set("stage", "1");
+    startTransition(async () => {
+      const result = await reviewInterviewStage(form);
+      if ("error" in result && result.error) {
+        setError(result.error);
+        return;
+      }
+      if (then === "explore") router.push("/student-explore");
+      else {
+        router.refresh();
+        onContinue();
+      }
+    });
+  }
+  return (
+    <section aria-labelledby="list-stage-milestone" className="surface mx-auto max-w-2xl space-y-4 p-6 sm:p-8">
+      <p className="eyebrow">Stage 1 complete</p>
+      <h2 id="list-stage-milestone" tabIndex={-1} ref={headingRef} className="scroll-mt-20 text-2xl font-semibold">
+        Your college list profile is ready
+      </h2>
+      <p className="text-sm text-gray-700">
+        {answered} {answered === 1 ? "answer" : "answers"} saved
+        {later ? ` · ${later} marked to come back to` : ""}. Here is what happens when you finish this stage:
+      </p>
+      <ul className="list-disc space-y-2 pl-5 text-sm text-gray-700">
+        <li>
+          <strong>Explore colleges opens.</strong> See colleges matched to your answers, search the whole catalog, and suggest schools for your list.
+        </li>
+        <li>
+          <strong>Your counselor is told.</strong> They see colleges scored against your answers and can add the schools you suggest.
+        </li>
+        <li>
+          <strong>Nothing is locked in.</strong> Change any answer later and your matches update. Stage 2 is about your stories, for essays.
+        </li>
+      </ul>
+      {error && (
+        <p role="alert" className="text-sm text-danger-700">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button icon="search" trailingIcon="next" loading={pending} onClick={() => finish("explore")}>
+          Finish stage 1 and explore colleges
+        </Button>
+        <Button variant="outline" disabled={pending} onClick={() => finish("continue")}>
+          Finish and go to stage 2
+        </Button>
+        <Button variant="ghost" icon="back" disabled={pending} onClick={onBack}>
+          Back to stage 1
+        </Button>
+      </div>
+    </section>
   );
 }

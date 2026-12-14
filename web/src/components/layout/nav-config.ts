@@ -90,6 +90,7 @@ export const NAV: Record<ShellVariant, NavGroup[]> = {
       label: "Colleges",
       items: [
         { name: "College List", href: "/student-colleges", icon: "colleges" },
+        { name: "Explore colleges", href: "/student-explore", icon: "search" },
         { name: "Applications", href: "/student-applications", icon: "applications" },
         { name: "Application readiness", href: "/student-readiness", icon: "readiness" },
       ],

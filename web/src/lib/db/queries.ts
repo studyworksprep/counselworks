@@ -10,6 +10,8 @@ import { fitPreferences } from "../interview/fit";
 import { listProfile } from "../interview/list-profile";
 import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoundary } from "../interview/boundaries";
 import { scoreCollegeWithListProfile } from "../colleges/list-fit";
+import { canDecideCollegeSuggestions, hasFinishedListStage, requireOwnStudent } from "../auth/college-suggestions";
+import { LIST_STAGE_KEYS } from "../notifications/interview-milestones";
 import { scoreCollegeWithInterview } from "../colleges/recommendation";
 import { canRecoverTaskWorkflow } from "../auth/task-recovery";
 import { requireEssayReadAccess } from "../auth/essays";
@@ -17,7 +19,7 @@ import { outlineContentSchema, outlineContextSchema, outlineContextCurrent, outl
 import { requireInterviewAccess, canCounselInterview } from "../auth/interview";
 import { requireStudentAiAccess } from "../auth/student-ai";
 import { selectStudentContext, readAssistanceResult, type StudentAiContext, type AssistanceRequest } from "../ai/student-context";
-import { familyVisibleEntries, questionsFor, type InterviewWorkspace, type InterviewAnswer, type BankEntry, type InterviewFollowup } from "../interview/template";
+import { answerIsOutdated, familyVisibleEntries, questionsFor, type InterviewWorkspace, type InterviewAnswer, type BankEntry, type InterviewFollowup } from "../interview/template";
 import { visibleStrategySections, type StrategySection } from "../interview/strategy";
 import { familyPlanVisible, planningRows, planningSignals, type EssayPlanningBoardData, type PlanningEntry, type PlanningEssay, type PlanningSchoolSource, type EssayPlan } from "../essays/planning";
 import { resolveWordLimit } from "../constants/essays";
@@ -1915,6 +1917,211 @@ export async function getCollegeRecommendations(studentId: string) {
     .slice(0, 20);
 
   return { student, recommendations: scored };
+}
+
+// ---------------------------------------------------------------------------
+// Student portal: Explore colleges (unlocked by finishing interview stage 1)
+// ---------------------------------------------------------------------------
+
+/** Catalog columns the student explore page scores and shows. No firm data. */
+const EXPLORE_COLLEGE_COLUMNS =
+  "id, name, city, state_region, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, graduation_rate, earnings_median_10yr, usnews_national_rank, usnews_liberal_arts_rank";
+
+export type ExploreCollege = {
+  id: string;
+  name: string;
+  city: string | null;
+  state_region: string | null;
+  undergraduate_size: number | null;
+  locale_type: string | null;
+  institution_type: string | null;
+  acceptance_rate: number | null;
+  net_price_avg: number | null;
+  graduation_rate: number | null;
+  score: number;
+  namedByStudent: boolean;
+  excludedReasons: string[];
+  fitComparisons: { questionKey: string; status: string; reason: string }[];
+};
+
+export type StudentCollegeSuggestion = {
+  id: string;
+  college_id: string;
+  status: string;
+  note: string;
+  decision_note: string;
+  decided_at: string | null;
+  created_at: string;
+  student_college_id: string | null;
+};
+
+export type StudentExplore =
+  | { unlocked: false; studentId: string; answeredCount: number; totalCount: number }
+  | {
+      unlocked: true;
+      studentId: string;
+      hasListAnswers: boolean;
+      suggested: ExploreCollege[];
+      search: string;
+      results: ExploreCollege[];
+      suggestions: StudentCollegeSuggestion[];
+      /** Names for the colleges in `suggestions`. */
+      collegeNames: Record<string, string>;
+      listedCollegeIds: string[];
+    };
+
+const SUGGESTION_COLUMNS = "id, college_id, status, note, decision_note, decided_at, created_at, student_college_id";
+
+/**
+ * The student's own Explore colleges page. Scores the catalog against the
+ * student's current stage-1 answers only (never a parent's answers, the
+ * counselor's notes or admission odds). Locked until the student finishes
+ * stage 1 (their stage-1 checkpoint).
+ */
+export async function getStudentExplore(search = ""): Promise<StudentExplore | null> {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || ctx.role !== "student") return null;
+  const db = getDb();
+  let studentId: string;
+  try {
+    studentId = await requireOwnStudent(db, ctx);
+  } catch {
+    return null;
+  }
+  const answersResult = await db
+    .from("student_interview_answers")
+    .select("id,student_id,respondent_user_id,respondent_kind,question_key,template_version,structured_response,discussion_requested,answer,state,audience,revision,updated_at")
+    .eq("firm_id", ctx.firmId)
+    .eq("student_id", studentId)
+    .eq("respondent_user_id", ctx.dbUserId)
+    .eq("respondent_kind", "student");
+  if (answersResult.error) throw new Error("Unable to load your interview answers");
+  const answers = (answersResult.data ?? []) as InterviewAnswer[];
+
+  if (!(await hasFinishedListStage(db, ctx.firmId, studentId, ctx.dbUserId))) {
+    return {
+      unlocked: false,
+      studentId,
+      answeredCount: answers.filter((a) => LIST_STAGE_KEYS.has(a.question_key) && !answerIsOutdated(a) && a.state !== "deferred").length,
+      totalCount: LIST_STAGE_KEYS.size,
+    };
+  }
+
+  const [studentRow, listed, suggestions, catalog] = await Promise.all([
+    db
+      .from("students")
+      .select("family_id, student_profiles(sat_score, act_score, geographic_preferences, financial_aid_needed, target_school_type)")
+      .eq("firm_id", ctx.firmId)
+      .eq("id", studentId)
+      .maybeSingle(),
+    db.from("student_colleges").select("college_id").eq("firm_id", ctx.firmId).eq("student_id", studentId),
+    db
+      .from("student_college_suggestions")
+      .select(SUGGESTION_COLUMNS)
+      .eq("firm_id", ctx.firmId)
+      .eq("student_id", studentId)
+      .order("created_at", { ascending: false }),
+    db.from("colleges").select(EXPLORE_COLLEGE_COLUMNS).not("scorecard_synced_at", "is", null).order("name", { ascending: true }),
+  ]);
+  if (studentRow.error || listed.error || suggestions.error || catalog.error) throw new Error("Unable to load college suggestions");
+  const profileRaw = studentRow.data?.student_profiles;
+  const profile = (Array.isArray(profileRaw) ? profileRaw[0] : profileRaw) ?? null;
+  let homeState: string | null = null;
+  if (studentRow.data?.family_id) {
+    const family = await db.from("families").select("state_region").eq("firm_id", ctx.firmId).eq("id", studentRow.data.family_id).maybeSingle();
+    if (family.error) throw new Error("Unable to load your home state");
+    homeState = family.data?.state_region?.trim().toUpperCase().slice(0, 2) || null;
+  }
+  const list = listProfile(answers);
+  const listedIds = new Set((listed.data ?? []).map((r) => r.college_id as string));
+  const scored: ExploreCollege[] = (catalog.data ?? []).map((college) => {
+    const fit = scoreCollegeWithListProfile(profile, college, list, homeState);
+    return {
+      id: college.id,
+      name: college.name,
+      city: college.city,
+      state_region: college.state_region,
+      undergraduate_size: college.undergraduate_size,
+      locale_type: college.locale_type,
+      institution_type: college.institution_type,
+      acceptance_rate: college.acceptance_rate,
+      net_price_avg: college.net_price_avg,
+      graduation_rate: college.graduation_rate,
+      score: fit.score,
+      namedByStudent: fit.namedByStudent,
+      excludedReasons: fit.excludedReasons,
+      fitComparisons: fit.fitComparisons.map((c) => ({ questionKey: c.questionKey, status: c.status, reason: c.reason })),
+    };
+  });
+  const open = scored.filter((c) => !listedIds.has(c.id) && c.excludedReasons.length === 0);
+  const named = open.filter((c) => c.namedByStudent);
+  const suggested = list.hasAny
+    ? [...named, ...open.filter((c) => !c.namedByStudent).sort((a, b) => b.score - a.score).slice(0, 12)]
+    : [];
+  const term = search.trim().toLowerCase();
+  const results = term.length >= 2 ? scored.filter((c) => c.name.toLowerCase().includes(term)).slice(0, 20) : [];
+  return {
+    unlocked: true,
+    studentId,
+    hasListAnswers: list.hasAny,
+    suggested,
+    search: search.trim(),
+    results,
+    suggestions: (suggestions.data ?? []) as StudentCollegeSuggestion[],
+    collegeNames: Object.fromEntries(
+      scored.filter((c) => (suggestions.data ?? []).some((row) => row.college_id === c.id)).map((c) => [c.id, c.name]),
+    ),
+    listedCollegeIds: [...listedIds],
+  };
+}
+
+/** Whether the signed-in student has finished interview stage 1 (dashboard banner). */
+export async function getStudentListStageFinished(): Promise<boolean | null> {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || ctx.role !== "student") return null;
+  const db = getDb();
+  try {
+    const studentId = await requireOwnStudent(db, ctx);
+    return await hasFinishedListStage(db, ctx.firmId, studentId, ctx.dbUserId);
+  } catch {
+    return null;
+  }
+}
+
+export type StaffCollegeSuggestion = StudentCollegeSuggestion & {
+  college: { id: string; name: string; city: string | null; state_region: string | null } | null;
+};
+
+/**
+ * A student's college suggestions for the staff college list page. Staff with
+ * access to the student read them; canDecide says whether this person may add
+ * or decline (owner, admin, assigned counselor).
+ */
+export async function getStudentCollegeSuggestions(studentId: string): Promise<{ suggestions: StaffCollegeSuggestion[]; canDecide: boolean }> {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !isStaffRole(ctx.role)) return { suggestions: [], canDecide: false };
+  const db = getDb();
+  try {
+    await requireStudentAccess(db, ctx, studentId);
+  } catch {
+    return { suggestions: [], canDecide: false };
+  }
+  const { data, error } = await db
+    .from("student_college_suggestions")
+    .select(`${SUGGESTION_COLUMNS}, colleges(id, name, city, state_region)`)
+    .eq("firm_id", ctx.firmId)
+    .eq("student_id", studentId)
+    .in("status", ["pending", "added", "declined"])
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("Unable to load college suggestions");
+  return {
+    suggestions: (data ?? []).map((row) => {
+      const { colleges, ...rest } = row as typeof row & { colleges: unknown };
+      const college = (Array.isArray(colleges) ? colleges[0] : colleges) ?? null;
+      return { ...(rest as StudentCollegeSuggestion), college: college as StaffCollegeSuggestion["college"] };
+    }),
+    canDecide: canDecideCollegeSuggestions(ctx.role),
+  };
 }
 
 /**

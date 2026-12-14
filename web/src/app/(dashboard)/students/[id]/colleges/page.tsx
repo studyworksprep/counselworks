@@ -5,9 +5,11 @@ import {
   getCollegesForSelect,
   getPerCollegeWorkflowTemplates,
   getAidComparison,
+  getStudentCollegeSuggestions,
 } from "@/lib/db/queries";
 import { StudentCollegeListClient } from "./student-college-list-client";
 import { NetCostComparison } from "@/components/aid/net-cost-comparison";
+import { StudentSuggestionsCard } from "@/components/colleges/student-suggestions-card";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -15,13 +17,14 @@ interface Props {
 
 export default async function StudentCollegesPage({ params }: Props) {
   const { id } = await params;
-  const [student, collegeList, allColleges, perCollegeTemplates, aidRows] =
+  const [student, collegeList, allColleges, perCollegeTemplates, aidRows, suggestions] =
     await Promise.all([
       getStudentByIdCached(id),
       getStudentColleges(id),
       getCollegesForSelect(),
       getPerCollegeWorkflowTemplates(),
       getAidComparison(id),
+      getStudentCollegeSuggestions(id),
     ]);
 
   if (!student) return notFound();
@@ -38,6 +41,11 @@ export default async function StudentCollegesPage({ params }: Props) {
 
   return (
     <>
+      {suggestions.suggestions.length > 0 && (
+        <div className="mb-6">
+          <StudentSuggestionsCard studentId={student.id} suggestions={suggestions.suggestions} canDecide={suggestions.canDecide} />
+        </div>
+      )}
       <StudentCollegeListClient
         studentId={student.id}
         studentName={`${student.first_name} ${student.last_name}`}
