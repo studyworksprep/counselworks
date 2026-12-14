@@ -863,7 +863,7 @@ export function SettingsClient({
   return (
     <PageShell title="Settings" description="Personal preferences and authorized firm administration">
       <div className="max-w-3xl space-y-6">
-        <nav aria-label="Settings sections" className="flex flex-wrap gap-4 text-primary-700 underline"><a href="#personal-settings">My settings</a>{isAdmin && <a href="#firm-settings">Firm &amp; team administration</a>}</nav>
+        <nav aria-label="Settings sections" className="pill-tabs"><a className="pill-tab" href="#personal-settings">My settings</a>{isAdmin && <a className="pill-tab" href="#firm-settings">Firm &amp; team administration</a>}</nav>
         <section id="personal-settings" className="scroll-mt-6 space-y-6"><h2 className="text-xl font-semibold">My settings</h2><p className="text-sm text-gray-600">Your calendar, booking availability, and notifications.</p>
         <CalendarFeedCard
           token={calendarFeedToken}

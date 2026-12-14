@@ -201,6 +201,20 @@
     @apply mt-0.5 text-sm font-bold text-ink-900;
   }
 
+  /* Facts about one record: label over value, each on a soft inset. */
+  .detail-grid {
+    @apply grid grid-cols-1 gap-3 text-sm sm:grid-cols-2;
+  }
+  .detail-grid > div {
+    @apply rounded-xl bg-canvas px-4 py-3;
+  }
+  .detail-grid dt {
+    @apply text-xs font-medium text-gray-600;
+  }
+  .detail-grid dd {
+    @apply mt-0.5 font-semibold text-gray-900;
+  }
+
   /* Messaging: a conversation in the list, and a message bubble. Staff and
      portal message pages share these. */
   .thread-item {

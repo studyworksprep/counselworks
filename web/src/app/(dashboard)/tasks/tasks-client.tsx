@@ -430,7 +430,7 @@ export function TasksClient({
           <TaskOwnerFields students={students.filter(s => s.id === pendingTask.student_id)} defaultStudentId={pendingTask.student_id ?? ""}
             defaultUserId={pendingTask.assigned_user_id ?? ""} defaultRole={pendingTask.owner_role ?? "student"} />
           <p className="text-sm">Audience: {TASK_VISIBILITY_OPTIONS.find(o => o.value === pendingTask.visibility_scope)?.label}. Only the owner can complete portal work.</p>
-          {searchParams.get("work") === "workflow-week" && <p className="mb-4 text-sm">My actionable workflow tasks due today or in the next six days. <button className="underline" onClick={() => setParam("work", "")}>Clear workflow filter</button></p>}
+          {searchParams.get("work") === "workflow-week" && <p className="mb-4 text-sm">My actionable workflow tasks due today or in the next six days. <button type="button" className="link" onClick={() => setParam("work", "")}>Clear workflow filter</button></p>}
       {writeError && <Alert>{writeError}</Alert>}
           <Button type="submit">Resolve and publish</Button>
         </form>
