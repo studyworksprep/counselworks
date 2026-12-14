@@ -154,10 +154,10 @@ export function EditStudentForm({
             />
             {isArchived ? (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label className="field-label">
                   Status
                 </label>
-                <p className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                <p className="panel bg-gray-50 px-3 py-2 text-sm text-gray-500">
                   Archived — restore the student below to change status.
                 </p>
               </div>
@@ -226,27 +226,25 @@ export function EditStudentForm({
             <h4 className="text-sm font-medium text-gray-900 mb-3">Additional Info</h4>
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label className="field-label">
                   Academic Interests
                 </label>
                 <textarea
                   name="academic_interests"
                   rows={2}
                   defaultValue={student.academic_interests ?? ""}
-                  placeholder="e.g. Computer Science, Biology, Creative Writing"
-                  className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  placeholder="e.g. Computer Science, Biology, Creative Writing" className="field"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label className="field-label">
                   Extracurricular Summary
                 </label>
                 <textarea
                   name="extracurricular_summary"
                   rows={2}
                   defaultValue={student.extracurricular_summary ?? ""}
-                  placeholder="Key activities, leadership roles, etc."
-                  className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  placeholder="Key activities, leadership roles, etc." className="field"
                 />
               </div>
             </div>
@@ -279,7 +277,7 @@ export function EditStudentForm({
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save Changes
             </Button>

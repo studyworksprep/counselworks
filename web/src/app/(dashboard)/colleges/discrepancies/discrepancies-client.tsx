@@ -124,13 +124,13 @@ export function DiscrepanciesClient({
       }
     >
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <div className="rounded-lg border border-gray-200 bg-white px-4 py-3">
+        <div className="tile-box px-4 py-3">
           <p className="text-xs uppercase tracking-wide text-gray-500">
             Pending
           </p>
           <p className="text-2xl font-semibold text-gray-900">{pendingCount}</p>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white px-4 py-3">
+        <div className="tile-box px-4 py-3">
           <p className="text-xs uppercase tracking-wide text-gray-500">
             Pending meaningful
           </p>

@@ -348,7 +348,7 @@ export function ApplicationActionsMenu({
               left: position?.left ?? 0,
               visibility: position ? "visible" : "hidden",
             }}
-            className="fixed z-50 w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-lg"
+            className="fixed z-50 w-56 surface p-1 shadow-lg"
           >
             <div role="group" aria-labelledby={groupId}>
               <p

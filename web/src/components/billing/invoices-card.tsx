@@ -60,7 +60,7 @@ export async function InvoicesCard({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="font-semibold text-gray-900">Invoices</h3>
+          <h3>Invoices</h3>
           <p className="text-sm text-gray-600">
             Balance due{" "}
             <span className="font-semibold text-gray-900" data-testid="invoices-balance">

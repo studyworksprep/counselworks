@@ -1,6 +1,8 @@
+import { TONE_BAR } from "@/components/ui/area-tones";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/link-button";
+import { Avatar } from "@/components/ui/avatar";
 import { StatusChip } from "@/components/ui/status-chip";
 import { BADGE_VARIANT_TONES } from "@/lib/constants/tones";
 import { STUDENT_STATUS_BADGES, STUDENT_STATUS_LABELS } from "@/lib/constants/students";
@@ -51,8 +53,8 @@ function Fact({
 }) {
   // One wrapper div per dt/dd pair: the only nesting a <dl> allows.
   return (
-    <div className={cn("min-w-0", className)}>
-      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</dt>
+    <div className={cn("min-w-0 rounded-xl bg-canvas px-3.5 py-3", className)}>
+      <dt className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{label}</dt>
       <dd className="mt-1 text-sm text-gray-900">{children}</dd>
     </div>
   );
@@ -70,14 +72,17 @@ export function ChildSummary({ child, applications, nextMeeting, plan, wide = fa
     <Card>
       <CardContent>
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="font-semibold break-words text-gray-900">
-              {child.first_name} {child.last_name}
-            </h3>
-            <p className="mt-0.5 text-sm text-gray-600">
-              {child.school_name ? `${child.school_name} · ` : ""}
-              Class of {child.graduation_year}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar firstName={child.first_name} lastName={child.last_name} size="md" />
+            <div className="min-w-0">
+              <h3 className="font-display text-lg font-bold break-words text-ink-900">
+                {child.first_name} {child.last_name}
+              </h3>
+              <p className="text-sm text-gray-600">
+                {child.school_name ? `${child.school_name} · ` : ""}
+                Class of {child.graduation_year}
+              </p>
+            </div>
           </div>
           <StatusChip
             tone={BADGE_VARIANT_TONES[STUDENT_STATUS_BADGES[child.status] ?? "default"] ?? "neutral"}
@@ -86,12 +91,12 @@ export function ChildSummary({ child, applications, nextMeeting, plan, wide = fa
           </StatusChip>
         </div>
 
-        <dl className={cn("mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2", wide && "xl:grid-cols-4")}>
+        <dl className={cn("mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2", wide && "xl:grid-cols-4")}>
           <Fact label={`Applications${applications.total ? ` (${applications.total})` : ""}`}>
             {applications.total === 0 ? (
               <span className="text-gray-600">
                 None yet.{" "}
-                <Link className="text-primary-700 underline" href="/family-colleges">
+                <Link className="link" href="/family-colleges">
                   See the college list
                 </Link>
               </span>
@@ -148,7 +153,7 @@ export function ChildSummary({ child, applications, nextMeeting, plan, wide = fa
             ) : (
               <span className="text-gray-600">
                 None scheduled.{" "}
-                <Link className="text-primary-700 underline" href="/family-booking">
+                <Link className="link" href="/family-booking">
                   Book a meeting
                 </Link>
               </span>
@@ -162,11 +167,11 @@ export function ChildSummary({ child, applications, nextMeeting, plan, wide = fa
                   {plan.completed} of {plan.total} steps complete
                 </span>
                 <span
-                  className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-gray-100"
+                  className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-gray-200"
                   aria-hidden="true"
                 >
                   <span
-                    className="block h-full rounded-full bg-primary-500"
+                    className={cn("block h-full rounded-full", TONE_BAR.amber)}
                     style={{ width: `${Math.round((plan.completed / plan.total) * 100)}%` }}
                   />
                 </span>

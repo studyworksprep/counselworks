@@ -180,7 +180,7 @@ function VersionHistoryModal({
                   </p>
                 </div>
               )}
-              <div className="rounded-lg border border-gray-200 p-4 max-h-[300px] overflow-y-auto">
+              <div className="panel p-4 max-h-[300px] overflow-y-auto">
                 <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
                   {selectedVersion.body || "(empty)"}
                 </p>
@@ -503,14 +503,14 @@ export function EssayEditorClient({
           {hasUnsaved && (
             <Card className="mt-4">
               <CardContent>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label className="field-label">
                   Version Note (optional)
                 </label>
                 <input
                   value={commentary}
                   onChange={(e) => setCommentary(e.target.value)}
                   placeholder="e.g. Revised intro paragraph, tightened conclusion..."
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  className="control w-full"
                 />
               </CardContent>
             </Card>
@@ -546,7 +546,7 @@ export function EssayEditorClient({
                 disabled={isPending}
                 value={essay.status}
                 onChange={(e) => handleStatusChange(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                className="control w-full"
               >
                 {ESSAY_STATUSES.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -555,7 +555,7 @@ export function EssayEditorClient({
                 ))}
               </select>
               <label className="mt-3 block text-sm">Review feedback (required for changes)
-                <textarea value={reviewFeedback} onChange={e => setReviewFeedback(e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500" />
+                <textarea value={reviewFeedback} onChange={e => setReviewFeedback(e.target.value)} className="mt-1 field" />
               </label>
               {reviewError && <p role="alert" className="mt-2 text-sm text-danger-600">{reviewError}</p>}
               {changedSinceSubmission && latestSubmitted && (
@@ -588,7 +588,7 @@ export function EssayEditorClient({
                   id="essay-visibility"
                   value={essay.visibility_scope}
                   onChange={(e) => handleVisibilityChange(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  className="control w-full"
                 >
                   <option value="student">Student (can write &amp; edit)</option>
                   <option value="family">Student + family</option>
@@ -607,7 +607,7 @@ export function EssayEditorClient({
                   disabled={essay.application_phase === "post_decision"}
                   value={essay.student_college_id ?? ""}
                   onChange={(e) => handleLinkChange(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  className="control w-full"
                 >
                   <option value="">Not linked</option>
                   {collegeOptions.map((c) => (

@@ -58,7 +58,7 @@ export function StaffAssignmentsCard({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-gray-900">Staff Assignments</h3>
+          <h3>Staff Assignments</h3>
           {canManage && (
             <Button icon="assign" size="sm" variant="outline" onClick={() => setShowAdd(true)}>
               Assign
@@ -211,16 +211,15 @@ function AddAssignmentModal({
           defaultValue="counselor"
           options={ASSIGNMENT_TYPE_OPTIONS}
         />
-        <label className="flex items-center gap-2 text-sm text-gray-700">
+        <label className="check-row">
           <input
             type="checkbox"
             name="is_primary"
             value="true"
-            className="h-4 w-4 rounded border-gray-300"
           />
           Primary for this role
         </label>
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="assign" type="submit" disabled={isPending || staff.length === 0}>
             {isPending ? "Assigning..." : "Assign"}
           </Button>

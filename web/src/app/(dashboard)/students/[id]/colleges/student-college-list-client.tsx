@@ -890,7 +890,6 @@ function ColumnSettingsModal({
                     checked={selected.has(col.key)}
                     onChange={() => toggle(col.key)}
                     disabled={col.key === "college_name"}
-                    className="h-4 w-4 rounded border-gray-300"
                   />
                   <span
                     className={
@@ -973,12 +972,12 @@ function AddCollegeModal({
       trapFocus
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="underline">Check library coverage</a>.</p>
+        <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="link">Check library coverage</a>.</p>
         {error && (
           <Alert>{error}</Alert>
         )}
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             College *
           </label>
           <Input
@@ -990,8 +989,7 @@ function AddCollegeModal({
           <select
             aria-label="Select college"
             name="college_id"
-            required
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            required className="field"
             size={6}
           >
             {filtered.map((c) => (
@@ -1022,7 +1020,7 @@ function AddCollegeModal({
           label="Intended Major"
           placeholder="e.g. Computer Science"
         />
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Add College
           </Button>
@@ -1134,7 +1132,7 @@ function EditCollegeModal({
           defaultValue={entry.notes ?? ""}
           placeholder="Internal counselor notes about this college for this student..."
         />
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button type="submit" loading={isPending}>
             Save Changes
           </Button>
@@ -1405,7 +1403,7 @@ export function StudentCollegeListClient({
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
-              <table className="w-full text-left text-sm">
+              <table className="data-table">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <th className="w-8 px-2 py-2" aria-label="Reorder" />

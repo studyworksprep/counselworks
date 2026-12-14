@@ -160,7 +160,7 @@ export function MemberRowActions({
             defaultValue={member.relationship_type}
             options={relationshipOptions}
           />
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save
             </Button>

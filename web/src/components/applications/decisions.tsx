@@ -34,9 +34,9 @@ import { Timeline } from "@/components/structure/timeline";
 type Data = NonNullable<Awaited<ReturnType<typeof getApplicationDecisions>>>;
 type Item = Data["items"][number];
 type Result = { error?: string; data?: Data | null };
-const panel = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4";
+const panel = "surface p-5 space-y-4";
 const field =
-  "mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
+  "field mt-1";
 const decisionLabel = (value: string | null) =>
   DECISION_RESULTS.find((d) => d.value === value)?.label ?? "Not recorded";
 const enrollmentLabel = (value: string | null) =>
@@ -671,7 +671,7 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
           )}
         </section>
         <section className={panel} aria-labelledby="decision-history">
-          <h2 id="decision-history" className="text-lg font-semibold">
+          <h2 id="decision-history" className="section-title">
             Decision history
           </h2>
           {data.history.length ? (
@@ -702,7 +702,7 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
           )}
         </section>
         <section className={panel} aria-labelledby="next-steps">
-          <h2 id="next-steps" className="text-lg font-semibold">
+          <h2 id="next-steps" className="section-title">
             {data.kind ? NEXT_STEP_LABELS[data.kind] : "Decision next steps"}
           </h2>
           <p className="text-sm">
@@ -777,8 +777,7 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h2
-                    id={`next-step-title-${item.id}`}
-                    className="text-base font-semibold text-gray-900"
+                    id={`next-step-title-${item.id}`} className="subsection-title"
                   >
                     {item.title}
                   </h2>
@@ -901,7 +900,7 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
                     {item.tasks.map((t) => (
                       <div
                         key={t.id}
-                        className="rounded-lg border border-gray-200 p-3 text-sm"
+                        className="panel p-3 text-sm"
                       >
                         <ArrowLink icon="tasks" href={t.href}>
                           Open follow-up

@@ -43,7 +43,7 @@ export function SeasonCard({
 }: { app: SeasonApplication } & Omit<ViewProps, "apps">) {
   const decided = app.stage === "decision_received";
   return (
-    <article className="min-w-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-shadow hover:border-gray-300 hover:shadow-md">
+    <article className="min-w-0 surface p-3 transition-shadow hover:border-gray-300 hover:shadow-md">
       <Link
         href={`/applications/${app.id}`}
         className="block text-sm font-semibold leading-5 text-gray-900 [text-wrap:pretty] underline-offset-2 hover:text-primary-700 hover:underline"
@@ -228,7 +228,7 @@ export function WithdrawnStrip({ apps, today, pending, onMove }: ViewProps) {
   return (
     <section
       aria-labelledby={`${listId}-heading`}
-      className="rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-3"
+      className="rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2.5">

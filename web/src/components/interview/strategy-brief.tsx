@@ -36,7 +36,7 @@ function SectionEditor({ data, sectionKey, entry, onClose, onDirty }: {
       <Hidden name="student_id" value={data.student.id} /><Hidden name="id" value={entry?.id ?? ""} />
       <Hidden name="section_key" value={sectionKey} /><Hidden name="revision" value={entry?.revision ?? 0} />
       <Textarea id={`${id}-body`} label="Counselor synthesis" name="body" required maxLength={12000} rows={7} defaultValue={entry?.body ?? ""} placeholder="Connect what you have learned, distinguish each person's perspective, and note what still needs discussion." />
-      <details className="rounded-lg border border-gray-200 p-3"><summary className="cursor-pointer text-sm font-medium">Link interview responses, stories or narratives</summary>
+      <details className="panel p-3"><summary className="cursor-pointer text-sm font-medium">Link interview responses, stories or narratives</summary>
         <p className="mt-3 text-xs text-gray-600">Links retain attribution and use the latest saved source. They do not copy original source text or change its sharing. Select up to 20.</p>
         <div className="mt-3 max-h-72 space-y-3 overflow-y-auto">
           {choices.map(source => <label key={strategySourceKey(source)} className="flex items-start gap-3 text-sm">
@@ -82,7 +82,7 @@ export function StrategyBrief({ data, onSource, onDirty, hasUnsaved }: { data: I
       const entry = data.strategySections.find(row => row.section_key === def.key);
       const current = entry ? strategySourcesCurrent(entry.evidence, data) : true;
       const studentVisible = entry ? strategySourcesVisible(entry.evidence, data, "student") : true;
-      return <article key={def.key} id={entry?`interview-strategy-${entry.id}`:undefined} tabIndex={-1} aria-labelledby={`strategy-title-${def.key}`} className="rounded-xl border border-gray-200 bg-white p-5">
+      return <article key={def.key} id={entry?`interview-strategy-${entry.id}`:undefined} tabIndex={-1} aria-labelledby={`strategy-title-${def.key}`} className="surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id={`strategy-title-${def.key}`} className="font-semibold">{def.title}</h3><p className="mt-1 text-xs leading-5 text-gray-500">{def.description}</p></div>
           {data.canCounsel && <Button icon="edit" size="sm" variant="outline" onClick={() => setEditor(def.key)}>{entry ? "Edit section" : "Start draft"}</Button>}</div>
         {entry && <>

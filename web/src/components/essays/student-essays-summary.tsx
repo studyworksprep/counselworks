@@ -3,6 +3,7 @@ import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Icon } from "@/components/ui/icon";
+import { IconTile } from "@/components/ui/icon-tile";
 import {
   ESSAY_STATUS_BADGES,
   ESSAY_STATUS_PORTAL_LABELS,
@@ -31,15 +32,16 @@ export function StudentEssaysSummary({ essays }: { essays: SummaryEssay[] }) {
   const needing = essaysNeedingStudent(essays);
   const groups = groupStudentEssays(essays);
   return (
-    <Card className="mt-8">
+    <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-gray-900">My essays</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <IconTile icon="essays" />
+          <h2 className="min-w-0 flex-1 text-xl font-bold text-ink-900">My essays</h2>
           <ArrowLink icon="essays" href="/student-essays">
             All essays
           </ArrowLink>
         </div>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-gray-600">
           {groups
             .map((group) => `${group.essays.length} ${group.title.toLowerCase()}`)
             .join(" · ")}
@@ -82,7 +84,7 @@ export function StudentEssaysSummary({ essays }: { essays: SummaryEssay[] }) {
             {needing.length > 5 && (
               <li className="text-xs text-gray-500">
                 And {needing.length - 5} more in{" "}
-                <Link className="underline" href="/student-essays">
+                <Link className="link" href="/student-essays">
                   My Essays
                 </Link>
                 .

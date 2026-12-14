@@ -251,7 +251,7 @@ export function ApplicationDetailClient({
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-gray-900">
+                <h3>
                   Requirements Checklist
                 </h3>
                 <span className="text-sm text-gray-500">
@@ -277,7 +277,6 @@ export function ApplicationDetailClient({
                         checked={item.done}
                         disabled={isPending}
                         onChange={(e) => handleToggle(item.key, e.target.checked)}
-                        className="h-4 w-4 rounded border-gray-300"
                       />
                       <span
                         className={`text-sm ${
@@ -298,7 +297,7 @@ export function ApplicationDetailClient({
           {/* Linked essays */}
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">Essays</h3>
+              <h3>Essays</h3>
             </CardHeader>
             <CardContent>
               {application.essays.length === 0 ? (
@@ -345,7 +344,7 @@ export function ApplicationDetailClient({
                     onChange={(e) => handleLinkEssay(e.target.value)}
                     disabled={isPending}
                     defaultValue=""
-                    className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                    className="control"
                   >
                     <option value="">Select an essay…</option>
                     {application.unlinkedEssays.map((essay) => (
@@ -372,7 +371,7 @@ export function ApplicationDetailClient({
           {/* Status */}
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">Status</h3>
+              <h3>Status</h3>
             </CardHeader>
             <CardContent>
               <dl className="space-y-3 text-sm">
@@ -458,7 +457,7 @@ export function ApplicationDetailClient({
           {/* College */}
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">College</h3>
+              <h3>College</h3>
             </CardHeader>
             <CardContent>
               <Link
@@ -497,7 +496,7 @@ export function ApplicationDetailClient({
           {/* Supplement workflows */}
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">
+              <h3>
                 Supplement Workflow
               </h3>
             </CardHeader>
@@ -557,12 +556,11 @@ export function ApplicationDetailClient({
                 : ""
             }
           />
-          <label className="flex items-center gap-2 text-sm text-gray-700">
+          <label className="check-row">
             <input
               type="checkbox"
               name="financial_aid_required"
               defaultChecked={application.financial_aid_required}
-              className="h-4 w-4 rounded border-gray-300"
             />
             Financial aid application required (adds FAFSA/CSS to new
             checklists)
@@ -573,7 +571,7 @@ export function ApplicationDetailClient({
             {schedulePreview.changes.length===0 && <p>No linked open dates need updating.</p>}
             {schedulePreview.changes.map(c=><p key={c.id}>{c.title}: {c.old_date ?? 'No date'} → {c.new_date ?? 'No date'}</p>)}
           </div>}
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon={schedulePreview ? "approve" : "preview"} type="submit" loading={isPending}>
               {schedulePreview ? 'Accept changes' : 'Preview changes'}
             </Button>
@@ -631,17 +629,16 @@ export function ApplicationDetailClient({
           )}
           {(decisionResult === "waitlisted" ||
             decisionResult === "deferred") && (
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="check-row">
               <input
                 type="checkbox"
                 name="create_follow_up"
                 defaultChecked
-                className="h-4 w-4 rounded border-gray-300"
               />
               Prepare a follow-up in the decision workspace
             </label>
           )}
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="stageDecision" type="submit" loading={isPending}>
               Record decision
             </Button>

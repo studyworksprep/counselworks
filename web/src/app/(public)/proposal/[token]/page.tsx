@@ -60,15 +60,15 @@ export default async function PublicProposalPage({ params }: Props) {
           </section>
 
           {link.status === "approved" && (
-            <section className="mb-6 rounded-2xl border border-success-200 bg-success-50 p-6 text-sm leading-relaxed text-success-900" aria-label="Proposal approval">
-              <h2 className="text-lg font-semibold">Approved{link.approvedOn ? ` on ${formatLongDate(link.approvedOn)}` : ""} — thank you!</h2>
+            <section className="mb-6 rounded-xl border border-success-200 bg-success-50 p-6 text-sm leading-relaxed text-success-900" aria-label="Proposal approval">
+              <h2 className="section-title">Approved{link.approvedOn ? ` on ${formatLongDate(link.approvedOn)}` : ""} — thank you!</h2>
               <p className="mt-2 font-semibold">Your proposal approval is recorded. No contract has been signed by approving this proposal.</p>
               <p className="mt-2">{link.agreementIssued ? `Your service agreement has been emailed to ${link.parentEmail}. Signing it is the final step.` : `${firm.name} will email the service agreement to ${link.parentEmail} for signature. Services begin once it is signed.`}</p>
             </section>
           )}
           {link.status === "rejected" && (
-            <section className="mb-6 rounded-2xl border border-warning-200 bg-warning-50 p-6" aria-label="Proposal rejection">
-              <h2 className="text-lg font-semibold text-gray-900">Proposal rejected</h2>
+            <section className="mb-6 rounded-xl border border-warning-200 bg-warning-50 p-6" aria-label="Proposal rejection">
+              <h2 className="section-title">Proposal rejected</h2>
               <p className="mt-2 text-sm leading-relaxed text-gray-700">Your feedback has been saved for {author?.name ?? firm.name} to review. They can send you a revised proposal.</p>
               <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-warning-900">Your feedback{link.rejectedOn ? ` · ${formatLongDate(link.rejectedOn)}` : ""}</p>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800">{link.rejectionComment}</p>

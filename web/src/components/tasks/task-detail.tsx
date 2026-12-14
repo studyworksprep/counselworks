@@ -30,7 +30,7 @@ export async function TaskDetail({ id, surface }: { id: string; surface: TaskSur
           <div><dt className="text-gray-500">Status</dt><dd>{TASK_STATUS_LABELS[task.status] || task.status}</dd></div>
           <div><dt className="text-gray-500">Due date</dt><dd>{task.due_at ? formatDate(task.due_on || task.due_at) : "No due date"}{task.due_on && ` · End of day (${formatTimeZone(task.due_timezone, task.due_at)})`}</dd></div>
           <div><dt className="text-gray-500">Priority</dt><dd>{taskPriorityLabel(task.priority)}</dd></div>
-          {detail.application && <div><dt className="text-gray-500">College / application</dt><dd><Link className="underline" href={detail.application.href}>{detail.application.title}</Link></dd></div>}
+          {detail.application && <div><dt className="text-gray-500">College / application</dt><dd><Link className="link" href={detail.application.href}>{detail.application.title}</Link></dd></div>}
           {detail.workflowName && <div><dt className="text-gray-500">Plan</dt><dd>{detail.workflowName}</dd></div>}
           {task.completion_mode === "review_required" && <div><dt className="text-gray-500">Reviewer</dt><dd>{detail.reviewerName}</dd></div>}
         </dl>
@@ -39,7 +39,7 @@ export async function TaskDetail({ id, surface }: { id: string; surface: TaskSur
       </CardContent></Card>
       <Card><CardContent>
         <h2 className="mb-3 font-semibold">Next action</h2>
-        {detail.nextActions.map((next,index)=><p className="mb-3 text-sm" key={index}>{next.href ? <Link className="underline" href={next.href}>{next.title}</Link> : next.title} — {next.owner}</p>)}
+        {detail.nextActions.map((next,index)=><p className="mb-3 text-sm" key={index}>{next.href ? <Link className="link" href={next.href}>{next.title}</Link> : next.title} — {next.owner}</p>)}
         {resource && <div className="mb-4"><p className="mb-2 text-sm">{resource.title}</p>{resource.kind === "document" ? <DownloadButton documentId={resource.id} /> : <LinkButton href={resource.href} trailingIcon="next">{resource.action}</LinkButton>}</div>}
         {!resource && detail.hasLinkedWork && <p className="mb-3 text-sm">Linked work is unavailable to your account. Ask your counselor for help.</p>}
         {request?.status === "requested" && !detail.isStaff && <div className="mb-4"><OpenDocumentRequests requests={[request]} taskId={id} /></div>}

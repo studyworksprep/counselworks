@@ -71,7 +71,7 @@ export function DocumentRequestsPanel({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <h3 className="font-semibold text-gray-900">Document requests</h3>
+            <h3>Document requests</h3>
             <p className="mt-0.5 text-sm text-gray-500">
               Clients see open requests on their portal and can upload directly
               against them.
@@ -166,7 +166,7 @@ export function DocumentRequestsPanel({
             placeholder="Optional context, e.g. which school year or format"
             rows={2}
           />
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="send" type="submit" loading={isPending}>
               Send Request
             </Button>

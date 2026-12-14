@@ -34,7 +34,7 @@ export function NetCostComparison({
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">{title}</h3>
+        <h3>{title}</h3>
         <p className="mt-0.5 text-sm text-gray-500">
           Annual figures across acceptances. Gift aid (scholarships and
           grants) reduces net cost; loans and work-study do not.
@@ -42,7 +42,7 @@ export function NetCostComparison({
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="data-table">
             <thead>
               <tr className="border-b border-gray-200 text-left text-gray-500">
                 <th className="pb-2 font-medium">College</th>

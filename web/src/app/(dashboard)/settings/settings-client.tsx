@@ -106,7 +106,7 @@ function ProfileSection({ firm }: { firm: FirmData["firm"] }) {
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Firm Profile</h3>
+        <h3>Firm Profile</h3>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -128,7 +128,7 @@ function ProfileSection({ firm }: { firm: FirmData["firm"] }) {
             required
           />
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="field-label">
               Slug
             </label>
             <p className="text-sm text-gray-500">{firm?.slug}</p>
@@ -219,7 +219,7 @@ function InviteStaffModal({
           }))}
         />
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" disabled={isPending || success}>
             {isPending ? "Adding..." : "Add Staff Member"}
           </Button>
@@ -261,7 +261,7 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-gray-900">Staff Management</h3>
+          <h3>Staff Management</h3>
           <div className="flex items-center gap-3">
             <span className="text-sm text-gray-500">
               {activeMembers.length} member{activeMembers.length !== 1 && "s"}
@@ -357,7 +357,7 @@ function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Branding</h3>
+        <h3>Branding</h3>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -379,7 +379,7 @@ function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
             defaultValue={settings?.branding_logo_url ?? ""}
           />
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="field-label">
               Primary Color
             </label>
             <input
@@ -433,7 +433,7 @@ function DeadlineDefaultsSection({
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">
+        <h3>
           Application Deadline Defaults
         </h3>
         <p className="mt-1 text-sm text-gray-500">
@@ -541,7 +541,7 @@ function StripePaymentsSection({ status }: { status: StripeSectionStatus }) {
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Payments</h3>
+        <h3>Payments</h3>
         <p className="mt-1 text-sm text-gray-500">
           Families pay their engagement invoices to your firm&apos;s own
           Stripe account — your firm is the merchant of record and your name
@@ -648,7 +648,7 @@ function AgreementsSection({
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Service Agreements</h3>
+        <h3>Service Agreements</h3>
         <p className="mt-1 text-sm text-gray-500">
           The engagement letter families sign electronically during
           onboarding. Light markdown is supported (# headings, **bold**,
@@ -677,7 +677,7 @@ function AgreementsSection({
             {templates.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"
+                className="flex items-center justify-between panel px-3 py-2"
               >
                 <span className="text-sm font-medium text-gray-900">
                   {t.name}
@@ -748,8 +748,7 @@ function AgreementsSection({
           <input
             type="checkbox"
             defaultChecked={requireSigned}
-            onChange={handleGating}
-            className="mt-0.5 h-4 w-4 rounded border-gray-300"
+            onChange={handleGating} className="mt-0.5"
           />
           <span>
             <span className="font-medium">
@@ -801,7 +800,7 @@ function DefaultWorkflowSection({
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Intake Automation</h3>
+        <h3>Intake Automation</h3>
         <p className="mt-1 text-sm text-gray-500">
           Automatically start this workflow for every newly added student.
           Leave empty to assign workflows manually.
@@ -906,7 +905,7 @@ export function SettingsClient({
         {!isAdmin && (
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">Your Account</h3>
+              <h3>Your Account</h3>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-gray-500">

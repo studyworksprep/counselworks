@@ -4,9 +4,10 @@ import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "./icon";
 
 /**
- * A "go somewhere" link with a direction arrow (design refresh, phase 1).
- * Replaces stand-alone underlined links: medium weight, brand color, and an
- * underline only on hover. Links inside a sentence stay plain underlined text.
+ * A "go somewhere" link with a direction arrow, drawn as a small tinted
+ * pill (theme refresh; it was brand-colored text before). Replaces
+ * stand-alone underlined links. Links inside a sentence stay plain
+ * underlined text.
  * `icon` adds the destination's area icon before the label, so a link to
  * the essays reads with the same glyph as the Essays sidebar item.
  */
@@ -55,7 +56,7 @@ export function ArrowLink({
       {...externalProps}
       {...props}
       className={cn(
-        "inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 underline-offset-2 hover:text-primary-800 hover:underline",
+        "inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-sm font-semibold text-primary-700 ring-1 ring-inset ring-primary-100 transition-colors hover:bg-primary-100 hover:text-primary-800",
         className
       )}
     >

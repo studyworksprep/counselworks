@@ -99,7 +99,7 @@ export function ProposalPaymentOptionEditor({ values, graduationYear, todayIso, 
             {values.customLines.map((line, index) => (
               <div
                 key={line.key}
-                className="rounded-lg border border-gray-200 p-3"
+                className="panel p-3"
                 data-testid="custom-line"
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem_11rem]">
@@ -135,14 +135,13 @@ export function ProposalPaymentOptionEditor({ values, graduationYear, todayIso, 
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   {index === 0 ? (
-                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <label className="check-row">
                       <input
                         type="checkbox"
                         checked={line.atSigning}
                         onChange={(e) =>
                           patchLine(line.key, { atSigning: e.target.checked })
                         }
-                        className="h-4 w-4 rounded border-gray-300"
                       />
                       Due when the agreement is signed
                     </label>

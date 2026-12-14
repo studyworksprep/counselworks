@@ -88,7 +88,7 @@ export function AidAwardsCard({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-gray-900">Financial Aid</h3>
+          <h3>Financial Aid</h3>
           <Button icon={showAdd ? undefined : "add"} size="sm" variant="outline" onClick={() => setShowAdd(!showAdd)}>
             {showAdd ? "Close" : "Add Award"}
           </Button>
@@ -141,7 +141,7 @@ export function AidAwardsCard({
         {showAdd && (
           <form
             onSubmit={handleAdd}
-            className="mb-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4"
+            className="mb-4 space-y-3 panel bg-gray-50 p-4"
           >
             <div className="grid grid-cols-2 gap-3">
               <Select
@@ -167,12 +167,11 @@ export function AidAwardsCard({
               placeholder="e.g. Presidential Scholarship"
               required
             />
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="check-row">
               <input
                 type="checkbox"
                 name="renewable"
                 defaultChecked
-                className="h-4 w-4 rounded border-gray-300"
               />
               Renewable all four years
             </label>

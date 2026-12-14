@@ -268,7 +268,7 @@ function PlanningSection({
             return (
               <details
                 key={row.id}
-                className="rounded-lg border border-gray-200 p-3"
+                className="panel p-3"
               >
                 <summary className="cursor-pointer text-sm font-medium">
                   {row.kind === "brainstorm"
@@ -314,7 +314,7 @@ function AngleCard({
   index: number;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 p-4">
+    <div className="panel p-4">
       <div className="flex items-baseline gap-2">
         <span className="text-xs font-medium text-gray-500">#{index + 1}</span>
         <h4 className="text-sm font-semibold text-gray-900">{angle.title}</h4>
@@ -352,7 +352,7 @@ function OutlineDisplay({ outline }: { outline: OutlineResult }) {
   ];
 
   return (
-    <div className="mt-4 space-y-4 rounded-lg border border-gray-200 p-4">
+    <div className="mt-4 space-y-4 panel p-4">
       <div>
         <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
           Original purpose or thesis

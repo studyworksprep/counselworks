@@ -476,7 +476,7 @@ function ColumnSettingsModal({
               {cols.map((col) => (
                 <label
                   key={col.key}
-                  className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 select-none"
+                  className="flex items-center gap-2 panel px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 select-none"
                 >
                   <input
                     type="checkbox"
@@ -549,7 +549,7 @@ function AddCollegeModal({
       description="Add a college to a student's research list"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="underline">Check library coverage</a>.</p>
+        <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="link">Check library coverage</a>.</p>
         {error && (
           <Alert>{error}</Alert>
         )}
@@ -566,7 +566,7 @@ function AddCollegeModal({
         />
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             College *
           </label>
           <Input
@@ -578,8 +578,7 @@ function AddCollegeModal({
           <select
             aria-label="Select college"
             name="college_id"
-            required
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            required className="field"
             size={5}
           >
             {filteredColleges.map((c) => (
@@ -617,7 +616,7 @@ function AddCollegeModal({
 
         <Input name="intended_major" label="Intended Major" placeholder="e.g. Computer Science" />
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Add to List
           </Button>
@@ -734,7 +733,7 @@ export function CollegePlanningClient({
       }
     >
       <Card>
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
             <Input
               placeholder="Filter list by college or student..."
@@ -789,7 +788,7 @@ export function CollegePlanningClient({
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
-              <table className="w-full text-left text-sm">
+              <table className="data-table">
                 <thead>
                   <tr className="border-b border-gray-200">
                     <th className="px-2 py-3 w-8" />

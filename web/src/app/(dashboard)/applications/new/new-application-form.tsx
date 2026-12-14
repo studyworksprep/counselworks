@@ -94,7 +94,7 @@ export function NewApplicationForm({
             />
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="field-label">
                 Deadline
               </label>
               <Input name="deadline_at" type="date" />
@@ -105,7 +105,7 @@ export function NewApplicationForm({
               </p>
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="add" type="submit" loading={loading}>
                 Create Application
               </Button>

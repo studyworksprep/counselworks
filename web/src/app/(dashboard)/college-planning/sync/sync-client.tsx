@@ -213,7 +213,7 @@ export function SyncClient({
       {/* Sync actions */}
       <Card className="mb-6">
         <CardHeader>
-          <h2 className="text-lg font-semibold text-gray-900">
+          <h2 className="section-title">
             Start Bulk Sync
           </h2>
           <p className="text-sm text-gray-500">
@@ -223,7 +223,7 @@ export function SyncClient({
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-lg border border-gray-200 p-4">
+            <div className="panel p-4">
               <h3 className="font-medium text-gray-900 mb-1">
                 Unsynced Only
               </h3>
@@ -241,7 +241,7 @@ export function SyncClient({
               </Button>
             </div>
 
-            <div className="rounded-lg border border-gray-200 p-4">
+            <div className="panel p-4">
               <h3 className="font-medium text-gray-900 mb-1">
                 Stale + Unsynced
               </h3>
@@ -260,7 +260,7 @@ export function SyncClient({
               </Button>
             </div>
 
-            <div className="rounded-lg border border-gray-200 p-4">
+            <div className="panel p-4">
               <h3 className="font-medium text-gray-900 mb-1">
                 Re-sync All
               </h3>
@@ -286,7 +286,7 @@ export function SyncClient({
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               Last Sync Status
             </h2>
             {isRunning && <Badge variant="warning">In Progress</Badge>}

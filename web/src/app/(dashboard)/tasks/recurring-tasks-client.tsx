@@ -178,7 +178,7 @@ export function RecurringTaskModal({
           student.
         </p>
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon={template ? undefined : "add"} type="submit" loading={isPending}>
             {template ? "Save Recurring Task" : "Create Recurring Task"}
           </Button>
@@ -229,8 +229,8 @@ export function RecurringTasksCard({
   return (
     <section id="recurring" className="mt-6">
     <Card>
-      <div className="border-b border-gray-200 px-6 py-4">
-        <h2 className="text-base font-semibold text-gray-900">Recurring tasks</h2>
+      <div className="toolbar">
+        <h2 className="subsection-title">Recurring tasks</h2>
         <p className="text-sm text-gray-500">
           Templates that create a task on every occurrence. Generated tasks
           carry a Recurring badge in the list above.

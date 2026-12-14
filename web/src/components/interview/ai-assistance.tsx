@@ -96,7 +96,7 @@ export function InterviewAiAssistance({ data, recipientId, onRecipient, stage, h
         <Select id={`${id}-mode`} label="Help with" value={mode} disabled={!canAct} onChange={e=>changeMode(e.target.value as AssistanceMode)} options={allowedModes.map(value=>({value,label:MODE_LABELS[value]}))}/>
         {mode === "questions" && <Select id={`${id}-stage`} label="Interview stage" value={String(interviewStage)} disabled={!canAct} onChange={e=>setInterviewStage(Number(e.target.value))} options={[{value:"1",label:"1 · Priorities"},{value:"2",label:"2 · Experiences"},{value:"3",label:"3 · Review together"}]}/>}
       </div>
-      <fieldset disabled={!canAct} className="min-w-0 rounded-xl border border-gray-200 p-4">
+      <fieldset disabled={!canAct} className="min-w-0 panel p-4">
         <legend className="px-1 text-sm font-semibold">Material to use ({selected.length} selected)</legend>
         <p className="mb-3 text-xs leading-5 text-gray-600">Select up to 20 sources. Only selected text is sent to our AI provider, Anthropic, when you ask for suggestions. Stories must be student-confirmed; brief sections must be shared with and reviewed by the student. Refresh after changing source material.</p>
         <div className="max-h-96 space-y-3 overflow-y-auto">
@@ -113,8 +113,8 @@ export function InterviewAiAssistance({ data, recipientId, onRecipient, stage, h
       })}>Ask for suggestions</Button>
       <p className="text-xs text-gray-500">Suggestions stay available for 30 days while their sources and permissions remain current. Source changes require a fresh request.</p>
       {!workspace.requests.length && <p className="text-sm text-gray-500">No current suggestions. Choose material above and ask when you are ready.</p>}
-      {workspace.requests.map(request=><div key={request.id} className="space-y-4 rounded-xl border border-gray-200 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">{MODE_LABELS[request.mode]}</h3><Button size="sm" variant="ghost" disabled={!canAct} onClick={()=>run(async()=>{const result=await dismissStudentAiAssistance(data.student.id,recipientId,request.id);if("error" in result)setError(result.error ?? "Unable to dismiss assistance.");else await reload();})}>Dismiss suggestions</Button></div>
+      {workspace.requests.map(request=><div key={request.id} className="space-y-4 panel p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3>{MODE_LABELS[request.mode]}</h3><Button size="sm" variant="ghost" disabled={!canAct} onClick={()=>run(async()=>{const result=await dismissStudentAiAssistance(data.student.id,recipientId,request.id);if("error" in result)setError(result.error ?? "Unable to dismiss assistance.");else await reload();})}>Dismiss suggestions</Button></div>
         {request.result.outcome === "needs_more_context" ? <ContextGap request={request} workspace={workspace} data={data} canAct={canAct} recipientId={recipientId} onDirty={onDirty} onQuestion={onQuestion} onView={onView} onSaved={()=>{router.refresh();run(reload);}}/> : request.result.items.map((item,index)=><article key={index} aria-label={item.title} className="rounded-lg bg-gray-50 p-4">
           <h4 className="text-sm font-semibold">{item.title}</h4><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{item.body}</p><p className="mt-2 text-xs leading-5 text-gray-600">Why explore this: {item.reason}</p>
           {item.sectionKey && <p className="mt-2 text-xs">Brief section: {STRATEGY_SECTIONS.find(s=>s.key===item.sectionKey)?.title}</p>}

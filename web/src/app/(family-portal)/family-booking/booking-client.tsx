@@ -136,7 +136,7 @@ export function BookingClient({
     return (
       <Card>
         <CardContent>
-          <h2 className="text-lg font-semibold text-gray-900">You&apos;re booked</h2>
+          <h2 className="section-title">You&apos;re booked</h2>
           <p className="mt-2 text-sm text-gray-700">
             {formatDay(booked.start, tz)} at {formatTime(booked.start, tz)}
             {" – "}
@@ -184,8 +184,7 @@ export function BookingClient({
                   disabled={isPending}
                   id="booking-student"
                   value={studentId ?? ""}
-                  onChange={(e) => navigate({ student: e.target.value || null, staff: null })}
-                  className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  onChange={(e) => navigate({ student: e.target.value || null, staff: null })} className="field"
                 >
                   {!studentId && <option value="">Choose a student</option>}
                   {students.map((s) => (
@@ -204,7 +203,7 @@ export function BookingClient({
                   value={staffUserId ?? ""}
                   onChange={(e) => navigate({ staff: e.target.value || null })}
                   disabled={!studentId || isPending}
-                  className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
+                  className="field"
                 >
                   {!staffUserId && <option value="">Choose a counselor</option>}
                   {counselors.map((c) => (
@@ -245,7 +244,7 @@ export function BookingClient({
                   <div className="flex max-h-72 flex-wrap gap-2 overflow-y-auto p-1" role="group" aria-label={`Open times for ${activeDay}`}>
                     {daySlots.map(slot=><button key={slot.start} type="button" disabled={isPending} aria-pressed={selected?.start===slot.start}
                       onClick={()=>{setSelection({slot,context});setError(null);}}
-                      className={selected?.start===slot.start ? "rounded-lg border border-primary-600 bg-primary-600 px-3 py-2 text-sm text-white" : "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm hover:border-primary-500"}>
+                      className="choice" data-active={selected?.start===slot.start ? "true" : undefined}>
                       {formatTime(slot.start,tz)}
                     </button>)}
                   </div>
@@ -280,14 +279,13 @@ export function BookingClient({
                   {student && ` · about ${student.first_name}`}
                 </p>}
                 {studentHasPortal && student && (
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <label className="check-row">
                     <input
                       type="checkbox"
                       name="include_student"
                       disabled={isPending}
                       checked={includeStudent}
                       onChange={event=>setIncludeStudent(event.target.checked)}
-                      className="h-4 w-4 rounded border-gray-300"
                     />
                     Invite {student.first_name} too
                   </label>
@@ -303,8 +301,7 @@ export function BookingClient({
                     value={note}
                     onChange={event=>setNote(event.target.value)}
                     rows={3}
-                    maxLength={1000}
-                    className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                    maxLength={1000} className="field"
                   />
                 </div>
                 <Button type="submit" disabled={!selected} loading={isPending} className="w-full">

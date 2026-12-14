@@ -26,7 +26,7 @@ function audienceOptions(parent=false) {return [
 function audienceLabel(audience:string) {return audience==="family"?"Shared with family":"Respondent and counseling team";}
 function AnswerCard({question,answer,data,onStory,onFollowup,hasUnsaved}:{question:InterviewQuestion;answer?:InterviewAnswer;data:InterviewWorkspace;onStory:(a:InterviewAnswer)=>void;onFollowup:(a:InterviewAnswer)=>void;hasUnsaved:boolean}) {
  const prompt=answer?questionFor(question.key,answer.respondent_kind,answer.template_version??1)?.text??question.text:question.text;
- return <details className="rounded-xl border border-gray-200 bg-white p-4" data-question={question.key} id={answer?`interview-answer-${answer.id}`:`interview-question-${question.key}`} tabIndex={-1}>
+ return <details className="surface p-4" data-question={question.key} id={answer?`interview-answer-${answer.id}`:`interview-question-${question.key}`} tabIndex={-1}>
   <summary className="cursor-pointer text-sm font-medium leading-6 text-gray-900"><span className="mr-2 text-xs text-primary-700">{question.key}</span>{prompt}<span className="ml-2 text-xs font-normal text-gray-500">{answer?ANSWER_LABELS[answer.state]:"Not answered yet"}</span></summary>
   <div className="mt-4 space-y-3 text-sm"><p className="whitespace-pre-wrap text-gray-700">{answer?.answer||"No written response."}</p>{answer&&<p className="text-xs text-gray-500">{audienceLabel(answer.audience)} · Definition v{answer.template_version??1} · Revision {answer.revision}{answer.discussion_requested?" · Counselor discussion requested":""}</p>}
    {answer&&<div className="flex flex-wrap gap-3">{answer.respondent_kind==="student"&&answer.answer.trim()&&["answered","unsure"].includes(answer.state)&&data.canCounsel&&<Button variant="outline" size="sm" disabled={hasUnsaved} onClick={()=>onStory(answer)}>Save as story</Button>}{data.canCounsel&&<Button icon="messages" variant="outline" size="sm" onClick={()=>onFollowup(answer)}>Ask about this response</Button>}</div>}
@@ -60,8 +60,8 @@ function BankEditor({data,entry,kind,source,onClose}:{data:InterviewWorkspace;en
 function Followups({data,source,onCloseSource}:{data:InterviewWorkspace;source?:InterviewAnswer;onCloseSource:()=>void}) {
  const id=useId();
  return <section aria-labelledby="interview-followups" className="space-y-4">
-  <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="interview-followups" className="text-lg font-semibold">Counselor follow-up <span className="text-sm font-normal text-gray-500">({data.followups.filter(f=>f.status!=="closed").length} open)</span></h2></div>
-  {data.canCounsel&&<details open={!!source} className="rounded-xl border border-gray-200 bg-white p-4"><summary className="cursor-pointer text-sm font-medium">Ask a follow-up</summary>
+  <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="interview-followups" className="section-title">Counselor follow-up <span className="text-sm font-normal text-gray-500">({data.followups.filter(f=>f.status!=="closed").length} open)</span></h2></div>
+  {data.canCounsel&&<details open={!!source} className="surface p-4"><summary className="cursor-pointer text-sm font-medium">Ask a follow-up</summary>
    <ActionForm key={source?.id??"general"} action={createInterviewFollowup} label="Add follow-up" className="mt-4" onSaved={onCloseSource}>
     <Hidden name="student_id" value={data.student.id}/><Hidden name="source_answer_id" value={source?.id??""}/><Hidden name="discussion_request" value={source?.discussion_requested&&!data.followups.some(f=>f.discussion_request&&f.source_answer_id===source.id)?"yes":"no"}/>
     {source?<><Hidden name="recipient_id" value={source.respondent_user_id}/><p className="text-sm">About {source.question_key} · {data.respondents.find(r=>r.id===source.respondent_user_id)?.name}</p></>:
@@ -71,7 +71,7 @@ function Followups({data,source,onCloseSource}:{data:InterviewWorkspace;source?:
    </ActionForm>
   </details>}
   {!data.followups.length&&<p className="text-sm text-gray-500">Questions from your counselor and replies will appear here.</p>}
-  {data.followups.map(f=><details id={`interview-followup-${f.id}`} key={`${f.id}:${f.revision}`} className="rounded-xl border border-gray-200 bg-white p-4"><summary className="cursor-pointer text-sm font-medium">{f.question}<span className="ml-2 text-xs font-normal text-gray-500">{f.status} · {data.respondents.find(r=>r.id===f.recipient_user_id)?.name??"Respondent"}</span></summary>
+  {data.followups.map(f=><details id={`interview-followup-${f.id}`} key={`${f.id}:${f.revision}`} className="surface p-4"><summary className="cursor-pointer text-sm font-medium">{f.question}<span className="ml-2 text-xs font-normal text-gray-500">{f.status} · {data.respondents.find(r=>r.id===f.recipient_user_id)?.name??"Respondent"}</span></summary>
    <div className="mt-4 space-y-3">
     <p className="text-xs text-gray-500">{audienceLabel(f.audience)}</p>
     {f.source_answer_id&&data.answers.find(a=>a.id===f.source_answer_id)&&<p className="text-xs text-primary-700">About interview response {data.answers.find(a=>a.id===f.source_answer_id)?.question_key}</p>}
@@ -97,7 +97,7 @@ function StoryBank({data,onEdit}:{data:InterviewWorkspace;onEdit:(kind:"story"|"
   </div>
   <div className="flex gap-2" role="group" aria-label="Filter story bank">{[["all","All"],["story","Stories"],["narrative","Narratives"]].map(([key,label])=><Button key={key} size="sm" variant={filter===key?"primary":"outline"} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</Button>)}</div>
   {!data.entries.length&&<Card><CardContent><p className="py-5 text-sm text-gray-600">{data.kind==="parent"?"Stories and narratives the student shares with family will appear here.":"Save a meaningful interview response as a story, or add an experience directly. Small, specific moments count."}</p></CardContent></Card>}
-  {data.entries.filter(e=>filter==="all"||e.kind===filter).map(entry=><article key={entry.id} id={`interview-bank-${entry.id}`} tabIndex={-1} className="space-y-4 rounded-xl border border-gray-200 bg-white p-5" aria-label={entry.title}>
+  {data.entries.filter(e=>filter==="all"||e.kind===filter).map(entry=><article key={entry.id} id={`interview-bank-${entry.id}`} tabIndex={-1} className="space-y-4 surface p-5" aria-label={entry.title}>
    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-primary-700">{entry.kind}</p><h3 className="mt-1 text-lg font-semibold">{entry.title}</h3><p className="mt-1 text-xs text-gray-500">{entry.review_state==="confirmed"?"Student confirmed":entry.review_state==="revisit"?"Needs another look":"Draft — awaiting student review"} · {entry.audience==="family"?"Family sharing selected":"Student and counseling team"}</p></div>{editable&&<Button icon="edit" size="sm" variant="outline" onClick={()=>onEdit(entry.kind,entry)}>Edit {entry.kind}</Button>}</div>
    <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">{entry.body}</p>
    {entry.reflection&&<p className="whitespace-pre-wrap border-l-2 border-primary-200 pl-3 text-sm text-gray-700">{entry.reflection}</p>}
@@ -109,7 +109,7 @@ function StoryBank({data,onEdit}:{data:InterviewWorkspace;onEdit:(kind:"story"|"
    <div className="space-y-3 border-t border-gray-100 pt-3">
     <p className="text-xs font-medium text-gray-500">Used in essays ({data.links.filter(l=>l.entry_id===entry.id).length})</p>
     {data.links.filter(l=>l.entry_id===entry.id).map(link=><div key={link.essay_id} className="flex flex-wrap items-center gap-3 text-sm">
-     <Link className="text-primary-700 underline" href={`${data.kind==="student"?"/student-essays":data.kind==="parent"?"/family-essays":"/essays"}/${link.essay_id}`}>{data.essays.find(e=>e.id===link.essay_id)?.title}</Link>
+     <Link className="link" href={`${data.kind==="student"?"/student-essays":data.kind==="parent"?"/family-essays":"/essays"}/${link.essay_id}`}>{data.essays.find(e=>e.id===link.essay_id)?.title}</Link>
      {editable&&<ActionForm action={linkStoryToEssay} label="Unlink"><Hidden name="student_id" value={data.student.id}/><Hidden name="entry_id" value={entry.id}/><Hidden name="essay_id" value={link.essay_id}/><Hidden name="remove" value="yes"/></ActionForm>}
     </div>)}
     {editable&&(data.essays.some(e=>!data.links.some(l=>l.entry_id===entry.id&&l.essay_id===e.id))?<ActionForm action={linkStoryToEssay} label="Link to essay">
@@ -174,7 +174,7 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
   {(view!=="interview"||data.kind==="staff")&&view!=="strategy"&&view!=="assistance"&&<div className="rounded-xl border border-primary-100 bg-primary-50 p-5">
    <p className="text-sm font-medium text-primary-900">{data.kind==="parent"?"Your perspective matters. Your student's voice stays their own.":"You do not need an impressive story or a settled plan."}</p>
    <p className="mt-2 max-w-4xl text-sm leading-6 text-gray-700">Take one question at a time. Notes, choices and uncertainty are welcome. New student responses start shared with parents or guardians; uncheck parent access for any answer. Earlier sharing choices and parent interview defaults stay as you set them.</p>
-   <p className="mt-2 text-xs text-gray-600">Known information: {data.student.name} · {data.student.school??"School not set"} · Class of {data.student.graduationYear}. {data.kind==="student"&&<Link href="/student-profile" className="underline">Update scores, activities and profile details</Link>}</p>
+   <p className="mt-2 text-xs text-gray-600">Known information: {data.student.name} · {data.student.school??"School not set"} · Class of {data.student.graduationYear}. {data.kind==="student"&&<Link href="/student-profile" className="link">Update scores, activities and profile details</Link>}</p>
   </div>}
   {!quietNavigation && viewNavigation}
   {view==="strategy"&&dirty&&<p role="status" className="text-sm text-warning-800">Save your review before switching views or opening sources.</p>}
@@ -195,7 +195,7 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
    <FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>
    {data.kind!=="staff"&&!dirty&&<ActionForm action={reviewInterviewStage} label={stage===3?"Finish my interview review":"Mark this stage reviewed"}><Hidden name="student_id" value={data.student.id}/><Hidden name="stage" value={stage}/><p className="text-xs text-gray-500">Reviewing does not share answers or confirm stories.</p></ActionForm>}
 
-   {data.kind!=="staff"&&data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="rounded-xl border border-gray-200 bg-white p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
+   {data.kind!=="staff"&&data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
   </>:<StoryBank data={data} onEdit={(kind,entry)=>setEditor({kind,entry})}/>}
   <Followups data={data} source={followupSource} onCloseSource={()=>setFollowupSource(undefined)}/>
   {editor&&<BankEditor data={data} entry={editor.entry} source={editor.source} kind={editor.kind} onClose={()=>setEditor(null)}/>}

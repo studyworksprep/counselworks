@@ -62,7 +62,7 @@ export default async function FamilyOverviewPage({ params }: Props) {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-900">Family Members</h3>
+              <h3>Family Members</h3>
               <AddMemberForm familyId={id} />
             </div>
           </CardHeader>
@@ -132,7 +132,7 @@ export default async function FamilyOverviewPage({ params }: Props) {
 
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Students</h3>
+            <h3>Students</h3>
           </CardHeader>
           <CardContent>
             {family.students.length === 0 ? (
@@ -171,7 +171,7 @@ export default async function FamilyOverviewPage({ params }: Props) {
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Contact Information</h3>
+            <h3>Contact Information</h3>
           </CardHeader>
           <CardContent>
             <div className="space-y-2 text-sm">

@@ -113,13 +113,12 @@ export function ApplicationReadiness({ data }: { data: Data }) {
             <section
               key={school.id}
               aria-labelledby={`readiness-${school.id}`}
-              className="rounded-xl border border-gray-200 bg-white p-5 space-y-4"
+              className="surface p-5 space-y-4"
             >
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
                   <h2
-                    id={`readiness-${school.id}`}
-                    className="text-lg font-semibold"
+                    id={`readiness-${school.id}`} className="section-title"
                   >
                     {school.name}
                   </h2>
@@ -316,7 +315,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
         })}
       </div>
       {generalEssays.length > 0 && (
-        <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-5">
+        <section className="space-y-3 surface p-5">
           <h2 className="font-semibold">General and unlinked essays</h2>
           <p className="text-sm text-gray-600">Essays that are not linked to a particular college or application.</p>
           <ul className="space-y-2">
@@ -337,9 +336,9 @@ export function ApplicationReadiness({ data }: { data: Data }) {
           {unlinkedCards.map(({ app, essays, tasks }) => (
             <article
               key={app.id}
-              className="space-y-3 rounded-xl border border-gray-200 bg-white p-5"
+              className="space-y-3 surface p-5"
             >
-              <h3 className="font-semibold">{app.collegeName}</h3>
+              <h3>{app.collegeName}</h3>
               <p className="text-sm text-gray-600">
                 {STAGE_LABELS[app.stage] ?? app.stage} ·{" "}
                 {app.deadline
@@ -430,7 +429,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
         </section>
       )}
       {otherTasks.length > 0 && (
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
+        <section className="surface p-5">
           <h2 className="font-semibold">
             Other linked application and essay tasks
           </h2>

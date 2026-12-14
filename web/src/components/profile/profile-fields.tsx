@@ -100,12 +100,11 @@ export function FinancialFields({ values }: { values: ProfileValues }) {
         defaultValue={values.citizenship_status ?? ""}
         placeholder="e.g. US citizen, permanent resident, F-1"
       />
-      <label className="flex items-center gap-2 text-sm text-gray-700">
+      <label className="check-row">
         <input
           type="checkbox"
           name="financial_aid_needed"
           defaultChecked={values.financial_aid_needed ?? false}
-          className="h-4 w-4 rounded border-gray-300"
         />
         Need-based aid will be required (used for affordability matching)
       </label>
@@ -170,7 +169,7 @@ export function RowsEditor({
 
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-gray-700">
+      <label className="field-label">
         {label}
       </label>
       <input type="hidden" name={name} value={JSON.stringify(rows)} />

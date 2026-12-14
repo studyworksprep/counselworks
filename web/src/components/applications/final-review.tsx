@@ -27,8 +27,8 @@ import { formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
 import type { getApplicationFinalReview } from "@/lib/db/queries";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getApplicationFinalReview>>>;
-const panel = "rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4";
-const field = "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm";
+const panel = "surface p-5 space-y-4";
+const field = "field mt-1";
 
 function Responses({
   essays,
@@ -48,7 +48,7 @@ function Responses({
       {essays.map((e) => (
         <details
           key={e.id}
-          className="rounded-lg border border-gray-200 p-4"
+          className="panel p-4"
           open
         >
           <summary className="cursor-pointer font-medium">
@@ -259,7 +259,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         ) : (
           <section
             aria-label="Review progress"
-            className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            className="surface p-5"
           >
             <ProcessSteps label="Final review steps" steps={processSteps} />
             <p className="mt-4 flex items-start gap-2 border-t border-gray-100 pt-4 text-sm text-gray-600">
@@ -286,7 +286,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         )}
         {family ? (
           <div className={panel}>
-            <h2 className="text-lg font-semibold">Family handoff view</h2>
+            <h2 className="section-title">Family handoff view</h2>
             <p className="text-sm text-gray-600">
               Final review belongs to the student and counseling team. You can
               read a packet only after the student approves parent access and
@@ -308,7 +308,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
           </div>
         ) : (
           <section className={panel} aria-labelledby="review-materials">
-            <h2 id="review-materials" className="text-lg font-semibold">
+            <h2 id="review-materials" className="section-title">
               1. Review the application materials
             </h2>
             <p className="text-sm text-gray-600">
@@ -427,7 +427,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         {packet && (
           <section className={panel} aria-labelledby="packet-approval">
             <div className="flex flex-wrap justify-between gap-3">
-              <h2 id="packet-approval" className="text-lg font-semibold">
+              <h2 id="packet-approval" className="section-title">
                 {family ? "Shared packet" : "2. Approve the saved packet"} ·
                 Packet {packet.number}
               </h2>
@@ -501,7 +501,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
               </Button>
             )}
             {student && packet.student_approved_at && (
-              <div className="rounded-lg border border-gray-200 p-4 space-y-3">
+              <div className="panel p-4 space-y-3">
                 <h3 className="text-sm font-semibold">
                   Parent access to this packet
                 </h3>
@@ -546,7 +546,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
 
         {packet && (
           <section className={panel} aria-labelledby="submission-handoff">
-            <h2 id="submission-handoff" className="text-lg font-semibold">
+            <h2 id="submission-handoff" className="section-title">
               {family
                 ? "Submission record"
                 : "3. Submit in the application portal"}

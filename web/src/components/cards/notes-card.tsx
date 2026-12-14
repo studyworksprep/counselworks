@@ -71,7 +71,7 @@ export function NotesCard({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-gray-900">Notes</h3>
+          <h3>Notes</h3>
           <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>
             Add Note
           </Button>
@@ -138,14 +138,13 @@ export function NotesCard({
           )}
           <Input name="title" label="Title" placeholder="Optional" />
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            <label className="field-label">
               Note *
             </label>
             <textarea
               name="body"
               required
-              rows={4}
-              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              rows={4} className="field"
             />
           </div>
           <Select
@@ -156,7 +155,7 @@ export function NotesCard({
               { value: "family", label: "Shared with student & family" },
             ]}
           />
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save Note
             </Button>

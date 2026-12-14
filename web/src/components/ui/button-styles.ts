@@ -8,15 +8,15 @@ export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "dan
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-500",
+    "bg-primary-600 text-white shadow-sm hover:bg-primary-700 focus-visible:ring-primary-500",
   secondary:
     "bg-gray-100 text-gray-900 hover:bg-gray-200 focus-visible:ring-gray-500",
   outline:
-    "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus-visible:ring-primary-500",
+    "border border-gray-300 bg-white text-ink-800 shadow-sm hover:border-primary-300 hover:bg-primary-50 focus-visible:ring-primary-500",
   ghost: "text-gray-700 hover:bg-gray-100 focus-visible:ring-gray-500",
   // danger-600, not 500: white on danger-500 is 3.8:1, under the 4.5:1 floor.
   danger:

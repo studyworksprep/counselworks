@@ -138,8 +138,7 @@ function CommentItem({
               <li key={c.key}>
                 <Link
                   target="_blank"
-                  rel="noreferrer"
-                  className="text-primary-700 underline"
+                  rel="noreferrer" className="link"
                   href={c.href}
                 >
                   {c.label}
@@ -211,8 +210,7 @@ function CommentItem({
             placeholder="Write a reply…"
             aria-label={`Reply to ${f.author_name}`}
             disabled={isPending}
-            maxLength={12000}
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            maxLength={12000} className="field"
           />
           <div className="mt-2 flex items-center gap-2">
             <Button
@@ -506,8 +504,7 @@ export function FeedbackPanel({
               placeholder="Add a comment…"
               aria-label="Feedback comment"
               disabled={!ready || isPending}
-              maxLength={12000}
-              className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              maxLength={12000} className="field"
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Button icon="messages"

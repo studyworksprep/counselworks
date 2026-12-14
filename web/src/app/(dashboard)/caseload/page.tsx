@@ -8,7 +8,7 @@ import { CASELOAD_FILTERS, type CaseloadFilters } from "@/lib/applications/casel
 import { formatCalendarDate } from "@/lib/utils";
 import { STAGE_LABELS } from "@/lib/constants/applications";
 
-const input="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm";
+const input="field mt-1";
 export default async function CaseloadPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const raw=await searchParams;
   const filters:CaseloadFilters=Object.fromEntries(["search","counselor","year","college","attention","page"].map(k=>[k,typeof raw[k]==="string"?raw[k]:undefined]));
@@ -18,7 +18,7 @@ export default async function CaseloadPage({searchParams}:{searchParams:Promise<
   return <PageShell title="Counselor caseload" description="See who needs attention and open the work that moves each application forward.">
     <div className="space-y-6">
       <p className="text-sm text-gray-600">{data.firmWide?"Showing students you can access across the firm.":"Showing only students assigned to you."} Archived students are excluded. Priorities reflect recorded work; they do not certify that an application is complete.</p>
-      <form key={JSON.stringify(filters)} action="/caseload" className="rounded-xl border border-gray-200 bg-white p-4">
+      <form key={JSON.stringify(filters)} action="/caseload" className="surface p-4">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <label className="text-sm font-medium">Student name<input className={input} aria-label="Student name" name="search" defaultValue={filters.search??""} placeholder="Search students"/></label>
           <label className="text-sm font-medium">Counselor<select className={input} aria-label="Counselor" name="counselor" defaultValue={filters.counselor??""}><option value="">All accessible counselors</option>{data.counselors.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -30,9 +30,9 @@ export default async function CaseloadPage({searchParams}:{searchParams:Promise<
       </form>
       <p className="text-sm text-gray-600" role="status">{data.total} matching work {data.total===1?"group":"groups"} across {data.students} {data.students===1?"student":"students"} · Sorted by urgency, then deadline · As of {formatCalendarDate(data.today)}</p>
       {!data.rows.length&&<p className="rounded-xl border border-dashed border-gray-300 p-6">No work matches these filters. Try a broader filter or choose All work.</p>}
-      <div className="space-y-4">{data.rows.map(row=><section key={row.id} aria-labelledby={`case-${row.id}`} className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 [overflow-wrap:anywhere]">
+      <div className="space-y-4">{data.rows.map(row=><section key={row.id} aria-labelledby={`case-${row.id}`} className="space-y-4 surface p-5 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2 id={`case-${row.id}`} className="text-lg font-semibold">{row.student} · {row.college}</h2><p className="text-sm text-gray-600">Class of {row.year} · {row.counselors.length?`Counselor: ${row.counselors.map(c=>c.name).join(", ")}`:"No counselor assigned"}</p></div>
+          <div><h2 id={`case-${row.id}`} className="section-title">{row.student} · {row.college}</h2><p className="text-sm text-gray-600">Class of {row.year} · {row.counselors.length?`Counselor: ${row.counselors.map(c=>c.name).join(", ")}`:"No counselor assigned"}</p></div>
           <LinkButton size="sm" variant="outline" icon="readiness" href={row.readinessHref}>Open student readiness</LinkButton>
         </div>
         <p className="text-sm">{row.stage?STAGE_LABELS[row.stage]??row.stage:row.collegeId?"Application not started":"General essays and linked tasks"}{row.collegeId&&<> · Deadline: {row.deadline?formatCalendarDate(row.deadline):"Not recorded"}{row.estimated?" (estimated — verify)":""}</>}</p>

@@ -276,7 +276,7 @@ export function ReportsClient({
         {/* Caseload */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Caseload Summary</h3>
+            <h3>Caseload Summary</h3>
           </CardHeader>
           <CardContent>
             {data.caseload.length === 0 ? (
@@ -304,7 +304,7 @@ export function ReportsClient({
         {/* Applications by Stage */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">
+            <h3>
               Application Pipeline
             </h3>
           </CardHeader>
@@ -320,7 +320,7 @@ export function ReportsClient({
         {/* Decision Outcomes */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Decision Outcomes</h3>
+            <h3>Decision Outcomes</h3>
           </CardHeader>
           <CardContent>
             {totalDecisions === 0 ? (
@@ -340,7 +340,7 @@ export function ReportsClient({
         {/* Students by Status */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Students by Status</h3>
+            <h3>Students by Status</h3>
           </CardHeader>
           <CardContent>
             <BarChart
@@ -354,7 +354,7 @@ export function ReportsClient({
         {/* Task Completion */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Task Completion</h3>
+            <h3>Task Completion</h3>
           </CardHeader>
           <CardContent>
             <BarChart
@@ -368,7 +368,7 @@ export function ReportsClient({
         {/* Communication Activity */}
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">
+            <h3>
               Communication Activity
             </h3>
           </CardHeader>
@@ -388,7 +388,7 @@ export function ReportsClient({
       <Card className="mt-6">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900">Decision Roster</h3>
+            <h3>Decision Roster</h3>
             {roster.length > 0 && (
               <Button icon="download"
                 size="sm"
@@ -407,7 +407,7 @@ export function ReportsClient({
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="data-table">
                 <thead>
                   <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                     <th className="py-2 pr-3">Student</th>
@@ -474,7 +474,7 @@ export function ReportsClient({
       {/* List balance (fix plan 10.8): reach/target/likely across students */}
       <Card className="mt-6">
         <CardHeader>
-          <h3 className="font-semibold text-gray-900">College List Balance</h3>
+          <h3>College List Balance</h3>
           <p className="mt-0.5 text-sm text-gray-500">
             Reach / target / likely mix per active student, classified from
             acceptance rates and test-score position.
@@ -485,7 +485,7 @@ export function ReportsClient({
             <p className="text-sm text-gray-500">No active students.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="data-table">
                 <thead>
                   <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                     <th className="py-2 pr-3">Student</th>
@@ -550,7 +550,7 @@ export function ReportsClient({
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-semibold text-gray-900">
+                <h3>
                   Accounts Receivable
                 </h3>
                 <p className="mt-0.5 text-sm text-gray-500">
@@ -618,7 +618,7 @@ export function ReportsClient({
                   />
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="data-table">
                     <thead>
                       <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                         <th className="py-2 pr-3">Family</th>

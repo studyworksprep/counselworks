@@ -9,8 +9,8 @@ export default async function FamilyBillingPage() {
   return <PageShell title="Billing & agreements" description="Your household's invoices and service agreements">
     <ArrowLink back className="mb-6" href="/family-dashboard">Back to family dashboard</ArrowLink>
     {invoices.length ? <InvoicesCard invoices={invoices} canPay/> : <p>No invoices yet.</p>}
-    <section className="mt-8 space-y-3"><h2 className="text-lg font-semibold">Service agreements</h2>
-      {agreements.length ? <ul className="space-y-3">{agreements.map(agreement=><li key={agreement.id}><Link className="text-primary-700 underline" href={`/family-agreements/${agreement.id}`}>{agreement.title}</Link>{awaitsFamilySignature(agreement) && <span className="ml-2 text-sm text-warning-800">Your signature is needed</span>}</li>)}</ul> : <p>No agreements yet.</p>}
+    <section className="mt-8 space-y-3"><h2 className="section-title">Service agreements</h2>
+      {agreements.length ? <ul className="space-y-3">{agreements.map(agreement=><li key={agreement.id}><Link className="link" href={`/family-agreements/${agreement.id}`}>{agreement.title}</Link>{awaitsFamilySignature(agreement) && <span className="ml-2 text-sm text-warning-800">Your signature is needed</span>}</li>)}</ul> : <p>No agreements yet.</p>}
     </section>
   </PageShell>;
 }

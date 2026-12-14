@@ -117,7 +117,7 @@ export default async function StudentCollegesPage() {
             return (
               <section key={category}>
                 <div className="mb-4 flex items-center gap-3">
-                  <h2 className="text-lg font-semibold text-gray-900">
+                  <h2 className="section-title">
                     {categoryLabels[category] ?? category}
                   </h2>
                   <Badge variant={categoryBadgeVariant[category] ?? "default"}>
@@ -141,7 +141,7 @@ export default async function StudentCollegesPage() {
                       <Card key={item.id}>
                         <CardContent>
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-semibold text-gray-900">
+                            <h3>
                               {<Link prefetch={false} href={`/student-colleges/${item.id}`} className="hover:text-primary-700 hover:underline">{c.name}</Link>}
                             </h3>
                             <div className="flex shrink-0 items-center gap-1.5">

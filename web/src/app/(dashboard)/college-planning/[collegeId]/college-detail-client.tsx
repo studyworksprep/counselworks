@@ -95,7 +95,7 @@ function StatCard({
   sublabel?: string;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
+    <div className="tile-box p-4">
       <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
         {label}
       </p>
@@ -151,18 +151,17 @@ function AddNoteModal({
         )}
         <Input name="title" label="Title" placeholder="Optional title" />
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             Note *
           </label>
           <textarea
             name="body"
             required
             rows={4}
-            placeholder="Research notes, observations, impressions..."
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            placeholder="Research notes, observations, impressions..." className="field"
           />
         </div>
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Add Note
           </Button>
@@ -251,7 +250,7 @@ export function CollegeDetailClient({
       {(college.usnews_national_rank || college.usnews_liberal_arts_rank || college.usnews_business_rank) && (
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               US News Rankings
             </h2>
           </CardHeader>
@@ -296,7 +295,7 @@ export function CollegeDetailClient({
           {/* Overview */}
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold text-gray-900">Overview</h2>
+              <h2 className="section-title">Overview</h2>
               <p className="text-xs text-gray-500">
                 Data from College Scorecard &middot; Last synced {syncDate}
               </p>
@@ -345,7 +344,7 @@ export function CollegeDetailClient({
           {/* Admissions */}
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold text-gray-900">
+              <h2 className="section-title">
                 Admissions
               </h2>
             </CardHeader>
@@ -372,7 +371,7 @@ export function CollegeDetailClient({
           {/* Cost & Financial */}
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold text-gray-900">
+              <h2 className="section-title">
                 Cost & Financial Aid
               </h2>
             </CardHeader>
@@ -408,7 +407,7 @@ export function CollegeDetailClient({
           {/* Outcomes */}
           <Card>
             <CardHeader>
-              <h2 className="text-lg font-semibold text-gray-900">Outcomes</h2>
+              <h2 className="section-title">Outcomes</h2>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -437,7 +436,7 @@ export function CollegeDetailClient({
       <section id="admissions-history" className="mt-6 scroll-mt-6">
         <Card>
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               Admission outcomes at {college.name}
             </h2>
             <p className="text-xs text-gray-500">
@@ -468,7 +467,7 @@ export function CollegeDetailClient({
       {fitStudents.length > 0 && (
         <Card className="mt-6">
           <CardHeader>
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               Student Fit Analysis
             </h2>
             <p className="text-xs text-gray-500">
@@ -480,7 +479,7 @@ export function CollegeDetailClient({
               {fitStudents.map((fs) => (
                 <div
                   key={fs.student_college_id}
-                  className="rounded-lg border border-gray-200 p-4"
+                  className="panel p-4"
                 >
                   <div className="flex items-center justify-between mb-3">
                     <div>
@@ -532,7 +531,7 @@ export function CollegeDetailClient({
       <Card className="mt-6">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">
+            <h2 className="section-title">
               Research Notes
             </h2>
             {fitStudents.length > 0 && (

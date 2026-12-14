@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,12 +56,15 @@ export function FamilyIntakeCard({
   }
 
   return (
-    <Card className="mt-8">
+    <Card className="mt-6">
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Family Information</h3>
+        <h2 className="flex items-center gap-3 text-xl font-bold text-ink-900">
+          <IconTile icon="families" />
+          Family Information
+        </h2>
       </CardHeader>
       <CardContent>
-        <p className="mb-3 text-sm text-gray-500">
+        <p className="mb-3 text-sm text-gray-600">
           Budget, financial aid, and citizenship details help your counselor
           build the right college list.
         </p>
@@ -110,7 +114,7 @@ export function FamilyIntakeCard({
               <Alert>{error}</Alert>
             )}
             <FinancialFields values={active.financial} />
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button type="submit" loading={isPending}>
                 Save
               </Button>

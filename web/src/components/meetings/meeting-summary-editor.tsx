@@ -54,8 +54,7 @@ export function MeetingSummaryEditor({ meetingId, initialSummary, canPolish }: {
         rows={4}
         value={notes}
         onChange={e => { setNotes(e.target.value); clearSuggestion(); }}
-        placeholder="What did you discuss and agree to do next?"
-        className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+        placeholder="What did you discuss and agree to do next?" className="field"
       />
       {canPolish && <>
         <div className="flex flex-wrap items-center gap-2">

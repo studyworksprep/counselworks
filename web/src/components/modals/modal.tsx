@@ -78,7 +78,7 @@ export function Modal({
   // scroll (found by golden-path step 4: the Schedule Meeting button sat
   // permanently outside the viewport at 1280×720).
   const overlay = (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-ink-900/40">
       <div
         ref={overlayRef}
         className="flex min-h-full items-center justify-center p-4"
@@ -93,19 +93,19 @@ export function Modal({
           aria-labelledby={trapFocus ? titleId : undefined}
           tabIndex={trapFocus ? -1 : undefined}
           className={cn(
-            "w-full rounded-xl bg-white shadow-xl",
+            "dialog",
             sizeStyles[size]
           )}
         >
-          <div className="border-b border-gray-200 px-6 py-4">
-            <h2 id={titleId} className="text-lg font-semibold text-gray-900">{title}</h2>
+          <div className="dialog-header">
+            <h2 id={titleId} className="section-title">{title}</h2>
             {description && (
               <p className="mt-1 text-sm text-gray-500">{description}</p>
             )}
           </div>
           <div className="px-6 py-4">{children}</div>
           {footer && (
-            <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
+            <div className="dialog-footer">
               {footer}
             </div>
           )}

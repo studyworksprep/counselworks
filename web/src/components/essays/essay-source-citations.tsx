@@ -77,7 +77,7 @@ export function EssaySourceReview({
     [updated, setUpdated] = useState(false);
   if (!provenance?.refs.length) return null;
   return (
-    <div className="space-y-3 rounded-lg border border-gray-200 p-3">
+    <div className="space-y-3 panel p-3">
       <EssaySourceCitations provenance={provenance} newTab />
       <Button
         type="button"

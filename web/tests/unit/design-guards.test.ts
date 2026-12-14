@@ -68,6 +68,25 @@ describe("design guards", () => {
     expect(offenders(/(^|["'`\s{])text-gray-400\b/)).toEqual([]);
   });
 
+  // Shared styles (docs/DESIGN_SYSTEM.md): patterns with a named entry in
+  // globals.css are not restated class by class in a page.
+  it("uses the shared field style instead of a hand-written one", () => {
+    expect(
+      offenders(/rounded-lg border border-gray-300 (bg-white )?px-3 py-2 text-sm/)
+    ).toEqual([]);
+  });
+
+  it("uses the shared tab and toolbar styles", () => {
+    expect(offenders(/whitespace-nowrap border-b-2 px-3/)).toEqual([]);
+    expect(offenders(/"border-b border-gray-200 px-6 py-4"/)).toEqual([]);
+  });
+
+  it("uses the shared surface and panel styles for boxes", () => {
+    expect(
+      offenders(/rounded-(lg|xl) border border-gray-200( bg-white| bg-gray-50)?( p-\d)?["`]/)
+    ).toEqual([]);
+  });
+
   it("draws icons as SVG instead of text glyphs", () => {
     expect(offenders(/[✓✕⚠‹›○]/)).toEqual([]);
   });

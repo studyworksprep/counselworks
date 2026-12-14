@@ -201,7 +201,7 @@ export function ServiceAgreementCard({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-gray-900">Service Agreement</h3>
+          <h3>Service Agreement</h3>
           {canSend && templates.length > 0 && (
             <Button icon="send" size="sm" variant="outline" onClick={() => setShowSend(true)}>
               Send agreement
@@ -337,7 +337,7 @@ export function ServiceAgreementCard({
             options={templates.map((t) => ({ value: t.id, label: t.name }))}
           />
 
-          <fieldset className="space-y-3 rounded-lg border border-gray-200 p-3">
+          <fieldset className="space-y-3 panel p-3">
             <legend className="px-1 text-sm font-medium text-gray-700">
               Fee terms
             </legend>
@@ -417,7 +417,7 @@ export function ServiceAgreementCard({
               ))}
           </fieldset>
 
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="send"
               type="submit"
               loading={isPending}
@@ -454,13 +454,12 @@ export function ServiceAgreementCard({
             <input
               type="checkbox"
               name="consent"
-              required
-              className="mt-0.5 h-4 w-4 rounded border-gray-300"
+              required className="mt-0.5"
             />
             I consent to signing this agreement electronically on behalf of
             the firm, and intend this to be my legal signature.
           </label>
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button icon="sign" type="submit" loading={isPending}>
               Sign agreement
             </Button>

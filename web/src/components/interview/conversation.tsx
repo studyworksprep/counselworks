@@ -131,7 +131,7 @@ export function Conversation({
   return (
     <div className="space-y-5">
       {!started ? (
-        <section className="mx-auto max-w-2xl rounded-2xl border border-primary-100 bg-white p-6 sm:p-8">
+        <section className="mx-auto max-w-2xl rounded-xl border border-primary-100 bg-white p-6 sm:p-8">
           <p className="text-xs font-medium uppercase tracking-wide text-primary-700">
             A conversation, at your pace
           </p>
@@ -178,7 +178,7 @@ export function Conversation({
                 return (
                   <article
                     key={q.key}
-                    className="rounded-xl border border-gray-200 bg-white p-4"
+                    className="surface p-4"
                   >
                     <h3 className="text-sm font-medium">{q.text}</h3>
                     <p className="mt-1 text-xs text-gray-500">
@@ -207,7 +207,7 @@ export function Conversation({
                 );
               })}
               {answers.some((a) => !questionFor(a.question_key, kind)) && (
-                <details className="rounded-xl border border-gray-200 bg-white p-4">
+                <details className="surface p-4">
                   <summary className="cursor-pointer text-sm font-medium">
                     Earlier answers to questions we no longer ask
                   </summary>
@@ -553,7 +553,7 @@ function QuestionEditor({
           : `interview-question-${question.key}`
       }
       tabIndex={-1}
-      className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-7"
+      className="surface p-5 sm:p-7"
       onSubmit={(e) => {
         e.preventDefault();
         save("next");
@@ -683,7 +683,7 @@ function QuestionEditor({
                 {question.options.map((option) => (
                   <label
                     key={option.id}
-                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-gray-200 px-3 py-2 hover:border-primary-300 text-sm has-checked:border-primary-500 has-checked:bg-primary-50"
+                    className="flex min-h-11 cursor-pointer items-center gap-3 panel px-3 py-2 hover:border-primary-300 text-sm has-checked:border-primary-500 has-checked:bg-primary-50"
                   >
                     <input
                       className="shrink-0 accent-primary-600"
@@ -919,7 +919,7 @@ function CollegePicker({
         </ul>
       )}
       <div>
-        <label htmlFor={`${id}-college-search`} className="mb-1.5 block text-sm font-medium text-gray-700">
+        <label htmlFor={`${id}-college-search`} className="field-label">
           {full ? `You've chosen ${MAX_COLLEGE_CHOICES} colleges` : "Search for a college"}
         </label>
         <input
@@ -930,11 +930,11 @@ function CollegePicker({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Type at least two letters"
-          className="block min-h-11 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          className="field min-h-11"
         />
       </div>
       {matches.length > 0 && (
-        <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+        <ul className="divide-y divide-gray-100 panel">
           {matches.map((c) => (
             <li key={c.id}>
               <button

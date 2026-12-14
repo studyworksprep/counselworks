@@ -45,7 +45,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
   }
 
   return (
-    <section aria-label="Your response" className="overflow-hidden rounded-2xl border border-primary-200 bg-white shadow-sm">
+    <section aria-label="Your response" className="overflow-hidden rounded-xl border border-primary-200 bg-white shadow-sm">
       <div className="h-1 bg-primary-900" />
       <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-2 md:gap-10">
         <div>
@@ -66,7 +66,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
                     <fieldset className="space-y-2">
                       <legend className="mb-2 text-sm font-semibold text-primary-900">Choose your payment option</legend>
                       {paymentOptions.map((option) => (
-                        <label key={option.structure} className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
+                        <label key={option.structure} className="flex cursor-pointer items-start gap-3 panel p-3 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
                           <input type="radio" name="payment_structure" value={option.structure} required className="mt-1 h-4 w-4 shrink-0 accent-primary-700" />
                           <span><span className="block text-sm font-medium text-gray-900">{paymentOptionLabel(option.structure)}</span><span className="mt-1 block text-xs text-gray-600">{option.lines.length} payments · {formatCents(option.lines.filter((line) => !line.dueOn).reduce((sum, line) => sum + line.amountCents, 0))} at signing</span></span>
                         </label>
@@ -76,7 +76,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
                   <Input id="approved_by_name" name="approved_by_name" label="Your name" required maxLength={120} autoComplete="name" placeholder="e.g. Alex Rivera" aria-describedby="approval-name-note" />
                   <p id="approval-name-note" className="text-xs text-gray-600">For our records — this is not a signature.</p>
                   <label className="flex items-start gap-3 text-sm leading-relaxed text-gray-700">
-                    <input type="checkbox" name="confirm" required className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300" />
+                    <input type="checkbox" name="confirm" required className="mt-1" />
                     I&apos;d like to move forward and receive a separate service agreement to review. I understand I am not signing a contract here.
                   </label>
                   <Button icon="send" type="submit" loading={isPending} className="w-full py-3">Request service agreement</Button>

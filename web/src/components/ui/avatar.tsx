@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { personTone, TONE_TILE } from "./area-tones";
 import { getInitials } from "@/lib/utils";
 
 interface AvatarProps {
@@ -45,7 +46,8 @@ export function Avatar({
   return (
     <div
       className={cn(
-        "flex items-center justify-center rounded-full bg-primary-100 font-medium text-primary-700",
+        "flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ring-inset",
+        TONE_TILE[personTone(`${firstName} ${lastName}`)],
         sizeStyles[size],
         className
       )}

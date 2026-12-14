@@ -27,7 +27,7 @@ export function PlanPreviewFields({preview,edits,onChange}:{preview:PlanPreview;
       const due=Object.hasOwn(e,"due") ? e.due : step.due_date;
       const owner=preview.owners.find(o=>o.id===selected);
       const invalid=planEditSchema.safeParse(e);
-      return <details key={step.template_step_id} className="rounded-lg border border-gray-200 p-3">
+      return <details key={step.template_step_id} className="panel p-3">
         <summary className="cursor-pointer rounded text-sm focus-visible:outline-2 focus-visible:outline-primary-600">
           <span className="font-semibold break-words">{e.title?.trim() || s.title}</span>
           <span className="mt-1 block text-gray-600">{owner?.name || `Unassigned — ${taskOwnerRoleLabel(s.ownerRole)}`} · {TASK_VISIBILITY_OPTIONS.find(o=>o.value===s.visibility)?.label ?? 'Restricted visibility'} · {due ? `Due ${formatDate(due)}` : 'No due date'}</span>
@@ -40,7 +40,7 @@ export function PlanPreviewFields({preview,edits,onChange}:{preview:PlanPreview;
         <fieldset className="mt-3 space-y-3">
         <legend className="sr-only">Edit {s.title}</legend>
         <Input id={`${prefix}-${step.template_step_id}-title`} label="Title" value={e.title ?? s.title} onChange={ev=>change({title:ev.target.value})} required />
-        <label className="block text-sm">Instructions<textarea className="mt-1 w-full rounded border p-2" value={e.description === undefined ? s.description ?? '' : e.description ?? ''} onChange={ev=>change({description:ev.target.value})}/></label>
+        <label className="block text-sm">Instructions<textarea className="field mt-1" value={e.description === undefined ? s.description ?? '' : e.description ?? ''} onChange={ev=>change({description:ev.target.value})}/></label>
         <Select id={`${prefix}-${step.template_step_id}-owner`} label="Owner" value={selected ?? ''} options={[{value:'',label:`Unassigned — ${taskOwnerRoleLabel(s.ownerRole)}`},...preview.owners.filter(o=>o.id!=='student').map(o=>({value:o.id,label:`${o.name} (${taskOwnerRoleLabel(o.role)})${o.ready?'':' — invitation needed'}`}))]} onChange={ev=>change({owner:ev.target.value || null})}/>
         <Select id={`${prefix}-${step.template_step_id}-priority`} label="Priority" value={e.priority ?? s.priority} options={TASK_PRIORITY_OPTIONS.map(p=>({...p}))} onChange={ev=>change({priority:ev.target.value as PlanEdit['priority']})}/>
         <Input id={`${prefix}-${step.template_step_id}-due`} label="Due date" type="date" value={due ?? ''} onChange={ev=>change({due:ev.target.value || null})}/>
@@ -102,7 +102,7 @@ export function ApplyPlan({students,templates,studentId,studentIds,studentColleg
     </form> : <div ref={stageRef} tabIndex={-1} aria-label="Plan preview" className="flex max-h-[calc(100dvh-13rem)] min-h-0 flex-col gap-3">
       <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-1">
       {previews.map(row=><section key={row.studentId} className="space-y-3">
-        <h3 className="font-semibold">{row.preview.studentName} — {row.preview.name}</h3>
+        <h3>{row.preview.studentName} — {row.preview.name}</h3>
         <PlanPreviewFields preview={row.preview} edits={edits[row.studentId] ?? {}} onChange={value=>setEdits({...edits,[row.studentId]:value})}/>
         {row.preview.existingId && <label className="block text-sm"><input type="checkbox" checked={!!repeat[row.studentId]} onChange={e=>setRepeat({...repeat,[row.studentId]:e.target.checked ? crypto.randomUUID() : ''})}/> Intentionally create another copy of this plan</label>}
       </section>)}

@@ -44,8 +44,7 @@ export default async function StudentEssaysPage() {
             <section key={group.key} aria-labelledby={`essays-${group.key}`}>
               <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h2
-                  id={`essays-${group.key}`}
-                  className="text-base font-semibold text-gray-900"
+                  id={`essays-${group.key}`} className="subsection-title"
                 >
                   {group.title}{" "}
                   <span className="font-normal text-gray-500">

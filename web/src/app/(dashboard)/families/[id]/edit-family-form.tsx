@@ -169,7 +169,7 @@ export function EditFamilyForm({
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
+          <div className="form-actions">
             <Button type="submit" loading={isPending}>
               Save Changes
             </Button>

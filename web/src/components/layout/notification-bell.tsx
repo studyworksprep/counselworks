@@ -82,7 +82,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
+        <div className="absolute right-0 z-50 mt-2 w-80 surface p-2 shadow-xl">
           <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
             Notifications
           </p>

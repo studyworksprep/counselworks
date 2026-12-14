@@ -163,7 +163,7 @@ function NewConversationModal({
         />
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             Client Participants
           </label>
           {loadingClients ? (
@@ -179,8 +179,7 @@ function NewConversationModal({
             <div className="space-y-1.5">
               {clients.map((c) => (
                 <label
-                  key={c.id}
-                  className="flex items-center gap-2 text-sm text-gray-700"
+                  key={c.id} className="check-row"
                 >
                   <input
                     type="checkbox"
@@ -188,7 +187,6 @@ function NewConversationModal({
                     value={c.id}
                     checked={checkedClients.has(c.id)}
                     onChange={() => toggleClient(c.id)}
-                    className="h-4 w-4 rounded border-gray-300"
                   />
                   {c.name}
                   <Badge variant="default">{c.role}</Badge>
@@ -202,7 +200,7 @@ function NewConversationModal({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             Message *
           </label>
           <TaskReference body={initialMessage} />
@@ -211,12 +209,11 @@ function NewConversationModal({
             defaultValue={initialMessage}
             required
             rows={3}
-            placeholder="Type your message..."
-            className="block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            placeholder="Type your message..." className="field"
           />
         </div>
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="messages" type="submit" loading={isPending}>
             Start Conversation
           </Button>
@@ -537,7 +534,7 @@ export function MessagesClient({
                         }
                       }}
                       placeholder="Type a message..."
-                      className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      className="flex-1 control"
                     />
                     <AttachFileButton
                       conversationId={activeId}

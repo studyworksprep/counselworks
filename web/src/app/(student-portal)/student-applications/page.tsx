@@ -47,7 +47,7 @@ export default async function StudentApplicationsPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          <dl className="grid overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm sm:grid-cols-3">
+          <dl className="grid overflow-hidden surface sm:grid-cols-3">
             <div className="border-b border-gray-100 px-5 py-4 sm:border-b-0 sm:border-r">
               <dt className="text-xs font-medium text-gray-600">Applications</dt>
               <dd className="mt-0.5 text-xl font-bold tabular-nums text-gray-900">

@@ -33,6 +33,6 @@ export function TaskOwnerFields({ students, defaultStudentId = "", defaultUserId
       ...choices.filter(c => c.id !== "student").map(c => ({ value: c.id, label: `${c.role === "student" ? "Student" : c.role === "parent_guardian" ? "Parent" : "Staff"}: ${c.name}${c.ready ? "" : " (portal access pending)"}` })),
     ]} />
     {error && <p role="alert">{error}</p>}
-    {studentId && <p className="text-xs text-gray-500">Missing portal access? The task will be saved awaiting an owner and will not be published. <a className="underline" href={`/students/${studentId}`}>Open student workspace to invite</a>. Invitations are sent only when you choose to send one.</p>}
+    {studentId && <p className="text-xs text-gray-500">Missing portal access? The task will be saved awaiting an owner and will not be published. <a className="link" href={`/students/${studentId}`}>Open student workspace to invite</a>. Invitations are sent only when you choose to send one.</p>}
   </>;
 }

@@ -89,7 +89,7 @@ export function ImportClient({ template }: { template: string }) {
       <div className="max-w-5xl space-y-6">
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">1. Prepare the file</h3>
+            <h3>1. Prepare the file</h3>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-gray-600">
             <p>
@@ -110,7 +110,7 @@ export function ImportClient({ template }: { template: string }) {
 
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">2. Preview</h3>
+            <h3>2. Preview</h3>
           </CardHeader>
           <CardContent>
             <form
@@ -219,7 +219,7 @@ export function ImportClient({ template }: { template: string }) {
 
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">3. Import</h3>
+            <h3>3. Import</h3>
           </CardHeader>
           <CardContent className="space-y-3">
             {result ? (

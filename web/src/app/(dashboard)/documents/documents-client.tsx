@@ -106,7 +106,7 @@ function UploadModal({
         )}
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700">
+          <label className="field-label">
             File *
           </label>
           <div
@@ -162,7 +162,7 @@ function UploadModal({
           options={students.map((s) => ({ value: s.id, label: s.name }))}
         />
 
-        <div className="flex gap-3 pt-2">
+        <div className="form-actions">
           <Button icon="upload" type="submit" loading={isPending}>
             Upload
           </Button>
@@ -308,7 +308,7 @@ export function DocumentsClient({
       </div>
 
       <Card>
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
             <Input
               placeholder="Search documents..."

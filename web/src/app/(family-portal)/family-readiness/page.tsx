@@ -14,7 +14,7 @@ export default async function FamilyReadinessIndex() {
           <Link
             key={student.id}
             href={`/family-readiness/${student.id}`}
-            className="block rounded-xl border border-gray-200 bg-white p-5 text-primary-700 hover:bg-primary-50"
+            className="block surface p-5 text-primary-700 hover:bg-primary-50"
           >
             <span className="font-semibold">
               {student.first_name} {student.last_name}

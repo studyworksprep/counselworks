@@ -134,7 +134,7 @@ export function DataTable<T>({
 
   if (data.length === 0) {
     return (
-      <div className="py-12 text-center text-sm text-gray-500">
+      <div className="inset py-10 text-center text-sm text-gray-600">
         {emptyMessage}
       </div>
     );
@@ -142,16 +142,16 @@ export function DataTable<T>({
 
   return (
     <div className={cn("overflow-x-auto", responsiveCards && "task-table-container")}>
-      <table role="table" className={cn("w-full text-left text-sm", responsiveCards && "task-responsive-table")}>
+      <table role="table" className={cn("data-table", responsiveCards && "task-responsive-table")}>
         <thead role="rowgroup">
-          <tr role="row" className="border-b border-gray-200">
+          <tr role="row">
             {columns.map((col) => (
               <th
                 key={col.key}
                 role="columnheader"
                 data-sortable={!!col.sortValue}
                 className={cn(
-                  "px-4 py-3 font-medium text-gray-500",
+                  "px-4 py-3",
                   col.align === "right" && "text-right",
                   col.className
                 )}
@@ -202,10 +202,7 @@ export function DataTable<T>({
               role="row"
               key={keyExtractor(item)}
               onClick={() => onRowClick?.(item)}
-              className={cn(
-                "border-b border-gray-100 transition-colors",
-                onRowClick && "cursor-pointer hover:bg-gray-50"
-              )}
+              data-clickable={onRowClick ? "true" : undefined}
             >
               {columns.map((col) => (
                 <td
@@ -229,7 +226,7 @@ export function DataTable<T>({
         </tbody>
       </table>
       {paginate && (
-        <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 text-sm text-gray-500">
+        <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 text-sm text-gray-600">
           <span>
             {currentPage * effectivePageSize + 1}–
             {Math.min(
@@ -243,7 +240,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage === 0}
-              className="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="pager-button"
             >
               Previous
             </button>
@@ -254,7 +251,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage >= pageCount - 1}
-              className="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="pager-button"
             >
               Next
             </button>

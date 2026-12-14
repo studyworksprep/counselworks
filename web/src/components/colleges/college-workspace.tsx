@@ -87,7 +87,7 @@ export function CollegeWorkspace({ data }: { data: CollegeWorkspaceData }) {
               <CollegeWorkspaceAction collegeId={list.id} kind="required" label="Assign required prompts" />}
             {[...promptSet.college_library_prompts].sort((a, b) => a.sort_order - b.sort_order).map(prompt => {
               const draft = essays.find(e => e.library_prompt_id === prompt.id || (prompt.prompt_key && e.library_prompt_slot === promptSlot(promptSet.scorecard_id, promptSet.entry_year, prompt.prompt_key)));
-              return <details key={prompt.id} className="rounded-lg border border-gray-200 p-4">
+              return <details key={prompt.id} className="panel p-4">
                 <summary className="cursor-pointer text-sm font-medium">{prompt.title} · {prompt.requirement}
                   {prompt.word_limit && ` · ${prompt.word_limit} words`}{prompt.character_limit && ` · ${prompt.character_limit} characters`}</summary>
                 <p className="mt-3 whitespace-pre-wrap text-sm text-gray-700">{prompt.prompt_text}</p>

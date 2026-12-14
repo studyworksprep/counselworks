@@ -62,13 +62,13 @@ export function NewStudentForm({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label">
                   First Name *
                 </label>
                 <Input name="first_name" required />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="field-label">
                   Last Name *
                 </label>
                 <Input name="last_name" required />
@@ -78,8 +78,7 @@ export function NewStudentForm({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label
-                  htmlFor="graduation_year"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  htmlFor="graduation_year" className="field-label"
                 >
                   Graduation Year *
                 </label>
@@ -92,8 +91,7 @@ export function NewStudentForm({
               </div>
               <div>
                 <label
-                  htmlFor="family_id"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  htmlFor="family_id" className="field-label"
                 >
                   Family *
                 </label>
@@ -112,13 +110,13 @@ export function NewStudentForm({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="field-label">
                 School Name
               </label>
               <Input name="school_name" />
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="form-actions">
               <Button icon="add" type="submit" loading={loading}>
                 Create Student
               </Button>

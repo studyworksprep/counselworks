@@ -139,7 +139,7 @@ export default async function StudentOverviewPage({ params }: Props) {
         <div className="min-w-0 space-y-6 @min-[80rem]/student-body:col-span-4">
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">Upcoming Tasks</h3>
+              <h3>Upcoming Tasks</h3>
             </CardHeader>
             <CardContent>
               {student.upcomingTasks.length === 0 ? (
@@ -189,7 +189,7 @@ export default async function StudentOverviewPage({ params }: Props) {
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-gray-900">Upcoming Meetings</h3>
+                <h3>Upcoming Meetings</h3>
                 <ArrowLink icon="calendar" href="/calendar">
                   Calendar
                 </ArrowLink>
@@ -232,7 +232,7 @@ export default async function StudentOverviewPage({ params }: Props) {
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-gray-900">Applications</h3>
+                <h3>Applications</h3>
                 <ArrowLink icon="applications" href={`/students/${id}/applications`}>
                   All applications
                 </ArrowLink>
@@ -252,7 +252,7 @@ export default async function StudentOverviewPage({ params }: Props) {
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="data-table">
                     <thead>
                       <tr className="border-b border-gray-200 text-left">
                         <th className="pb-2 font-medium text-gray-500">College</th>
@@ -299,7 +299,7 @@ export default async function StudentOverviewPage({ params }: Props) {
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-gray-900">Workflows</h3>
+                <h3>Workflows</h3>
                 <ArrowLink icon="workflows" href="/workflows">
                   Browse templates
                 </ArrowLink>
@@ -340,7 +340,7 @@ export default async function StudentOverviewPage({ params }: Props) {
 
           <Card>
             <CardHeader>
-              <h3 className="font-semibold text-gray-900">Family</h3>
+              <h3>Family</h3>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               {student.family_id ? (

@@ -146,7 +146,7 @@ export function DiscoverClient({
       <Card className="mb-6">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-gray-900">Filters</h3>
+            <h3>Filters</h3>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={clearFilters}>
                 Clear All
@@ -326,7 +326,7 @@ export function DiscoverClient({
           </CardContent>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="data-table">
               <thead>
                 <tr className="border-b border-gray-200">
                   <th className="px-3 py-3 w-10" />

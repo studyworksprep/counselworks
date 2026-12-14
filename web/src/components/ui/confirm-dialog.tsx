@@ -66,7 +66,7 @@ export function ConfirmDialogProvider({
             className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-base font-semibold text-gray-900">
+            <h2 className="subsection-title">
               {options.title}
             </h2>
             {options.body && (

@@ -91,7 +91,7 @@ export function FamiliesClient({
       }
     >
       <Card>
-        <div className="border-b border-gray-200 px-6 py-4">
+        <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
             <Input
               placeholder="Search families..."

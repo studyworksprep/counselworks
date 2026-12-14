@@ -27,7 +27,7 @@ export function TaskResourcePicker({ taskId, choices, selected }: { taskId: stri
     start(async () => { const result = await linkTaskResource(taskId, formData); setError(result.error ?? null); if (!result.error) commitWrite(); });
   }}>
     <label className="block text-sm font-medium">Linked work
-      <select name="resource" defaultValue={selected} className="mt-1 block w-full max-w-full rounded border p-2">
+      <select name="resource" defaultValue={selected} className="field mt-1 max-w-full">
         <option value="">No linked work</option>
         {selected && !choices.some(c => `${c.kind}:${c.id}` === selected) && <option value={selected}>Existing link unavailable — choose a replacement</option>}
         {choices.map(c => <option key={`${c.kind}:${c.id}`} value={`${c.kind}:${c.id}`}>{c.kind.replaceAll("_", " ")}: {c.title}</option>)}
@@ -84,12 +84,12 @@ export function TaskCompletionSettings({ id, mode, reviewer, reviewers, started 
   }}>
     <label className="block text-sm font-medium">Completion requirement
       {started && <input type="hidden" name="completion_mode" value={mode} />}
-      <select name="completion_mode" disabled={started} defaultValue={mode} className="mt-1 block w-full rounded border p-2">
+      <select name="completion_mode" disabled={started} defaultValue={mode} className="field mt-1">
         {TASK_COMPLETION_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
       </select>
     </label>
     <label htmlFor={`task-reviewer-${id}`} className="block text-sm font-medium">Reviewer</label>
-      <select id={`task-reviewer-${id}`} name="reviewer_user_id" defaultValue={reviewer || ""} className="mt-1 block w-full rounded border p-2">
+      <select id={`task-reviewer-${id}`} name="reviewer_user_id" defaultValue={reviewer || ""} className="field mt-1">
         <option value="">Choose reviewer</option>{reviewers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
     <Button loading={pending} size="sm">Save completion requirement</Button>

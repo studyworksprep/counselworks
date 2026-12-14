@@ -107,7 +107,7 @@ export function PortalInviteCard({
     <section aria-label="Student portal account">
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">Portal Account</h3>
+        <h3>Portal Account</h3>
       </CardHeader>
       <CardContent>
         {portalAccountLinked === null ? (

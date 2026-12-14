@@ -76,7 +76,7 @@ export function CalendarFeedCard({
   return (
     <Card>
       <CardHeader>
-        <h3 className="font-semibold text-gray-900">{adminOnly ? "Calendar feed policy" : "Calendar Feed"}</h3>
+        <h3>{adminOnly ? "Calendar feed policy" : "Calendar Feed"}</h3>
         {!adminOnly && <p className="mt-1 text-sm text-gray-500">
           Subscribe from Google Calendar, Apple Calendar, or Outlook to see
           your CounselWorks meetings alongside your other events. Read-only.
@@ -93,7 +93,6 @@ export function CalendarFeedCard({
                 checked={firmEnabled}
                 onChange={(e) => toggleFirm(e.target.checked)}
                 disabled={isPending}
-                className="h-4 w-4 rounded border-gray-300"
               />
               Allow staff to publish calendar feeds (firm-wide)
             </label>

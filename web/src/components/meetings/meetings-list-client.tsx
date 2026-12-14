@@ -59,7 +59,7 @@ export function MeetingsListClient({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Upcoming</h3>
+            <h3>Upcoming</h3>
           </CardHeader>
           <CardContent>
             <MeetingList
@@ -72,7 +72,7 @@ export function MeetingsListClient({
         </Card>
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-gray-900">Past</h3>
+            <h3>Past</h3>
           </CardHeader>
           <CardContent>
             <MeetingList

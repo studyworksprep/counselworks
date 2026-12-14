@@ -22,7 +22,6 @@ export function FirmTheme({
         "--color-primary-700": `color-mix(in srgb, ${primaryColor} 85%, black)`,
         "--color-primary-800": `color-mix(in srgb, ${primaryColor} 70%, black)`,
         "--color-primary-900": `color-mix(in srgb, ${primaryColor} 55%, black)`,
-        "--color-sidebar-active": primaryColor,
       } as React.CSSProperties)
     : undefined;
 
