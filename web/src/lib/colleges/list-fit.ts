@@ -1,0 +1,265 @@
+import { questionFor } from "../interview/template";
+import type { ListAnswer, ListProfile } from "../interview/list-profile";
+import { scoreCollegeForProfile, type RecommendationProfile, type ScorableCollege } from "./recommendation";
+
+/**
+ * Rule-based college-list fit for the v3 stage 1 interview. Every effect is
+ * explainable and linked to the answer behind it:
+ * - match / mismatch: a known catalog value agrees or disagrees (± points);
+ * - verify: the catalog has no data yet, so the counselor checks it per school;
+ * - unknown: the college is missing that value; flexible: no preference.
+ * Unknown or unverified data never penalizes a school. A deal-breaker excludes a
+ * school only on a known mismatch, and every exclusion carries its reason.
+ * No AI and no inference from free text.
+ */
+export type ListFitStatus = "match" | "mismatch" | "verify" | "unknown" | "flexible";
+export type ListFitComparison = {
+  questionKey: string;
+  answerId: string;
+  revision: number;
+  version: number;
+  criterion: string;
+  importance: ListAnswer["importance"];
+  status: ListFitStatus;
+  points: number;
+  reason: string;
+};
+export interface ListScorableCollege extends ScorableCollege {
+  id: string;
+  name?: string | null;
+  acceptance_rate?: number | null;
+  earnings_median_10yr?: number | null;
+}
+export type ListFitResult = {
+  score: number;
+  factors: string[];
+  fitComparisons: ListFitComparison[];
+  requirementMismatches: number;
+  excludedReasons: string[];
+  namedByStudent: boolean;
+};
+
+export const REGION_OF_STATE: Record<string, string> = {
+  ME: "new_england", NH: "new_england", VT: "new_england", MA: "new_england", RI: "new_england", CT: "new_england",
+  NY: "mid_atlantic", NJ: "mid_atlantic", PA: "mid_atlantic", DE: "mid_atlantic", MD: "mid_atlantic", DC: "mid_atlantic",
+  VA: "south", WV: "south", NC: "south", SC: "south", GA: "south", FL: "south", AL: "south", MS: "south", TN: "south",
+  KY: "south", AR: "south", LA: "south",
+  OH: "midwest", MI: "midwest", IN: "midwest", IL: "midwest", WI: "midwest", MN: "midwest", IA: "midwest", MO: "midwest",
+  ND: "midwest", SD: "midwest", NE: "midwest", KS: "midwest",
+  TX: "southwest", OK: "southwest", NM: "southwest", AZ: "southwest",
+  CO: "mountain", UT: "mountain", NV: "mountain", ID: "mountain", MT: "mountain", WY: "mountain",
+  CA: "west_coast", OR: "west_coast", WA: "west_coast", AK: "west_coast", HI: "west_coast",
+};
+/** A deliberately coarse, state-level climate grouping. Shown as approximate. */
+export const CLIMATE_OF_STATE: Record<string, string> = {
+  FL: "warm", HI: "warm", AZ: "warm", TX: "warm", LA: "warm", MS: "warm", AL: "warm", GA: "warm", SC: "warm", NV: "warm", NM: "warm",
+  ME: "four_seasons", NH: "four_seasons", VT: "four_seasons", MA: "four_seasons", RI: "four_seasons", CT: "four_seasons",
+  NY: "four_seasons", PA: "four_seasons", OH: "four_seasons", MI: "four_seasons", IN: "four_seasons", IL: "four_seasons",
+  WI: "four_seasons", MN: "four_seasons", IA: "four_seasons", ND: "four_seasons", SD: "four_seasons", NE: "four_seasons",
+  CO: "four_seasons", UT: "four_seasons", ID: "four_seasons", MT: "four_seasons", WY: "four_seasons", AK: "four_seasons",
+  CA: "mild", OR: "mild", WA: "mild", NC: "mild", VA: "mild", TN: "mild", KY: "mild", MD: "mild", DE: "mild", DC: "mild",
+  NJ: "mild", WV: "mild", AR: "mild", OK: "mild", MO: "mild", KS: "mild",
+};
+const AREA_OF_CRITERION: Record<string, string> = {
+  program: "academics", direct_admit: "academics", classes: "academics", intensity: "academics",
+  social: "social", greek: "social", housing: "social", student_body: "social",
+  setting: "location", regions: "location", regions_avoid: "location", weather: "location", distance: "location",
+  size: "size", cost: "cost", type: "cost", sports: "sports", support: "support", programs: "academics",
+};
+const BASE_WEIGHT = { preference: 8, important: 14, requirement: 20 } as const;
+const PRIORITY_FACTORS = [1.5, 1.25, 1.1];
+
+export function priorityFactor(priorities: string[], area: string) {
+  const i = priorities.indexOf(area);
+  return i >= 0 && i < PRIORITY_FACTORS.length ? PRIORITY_FACTORS[i] : 1;
+}
+function labels(key: string, ids: string[]) {
+  const q = questionFor(key, "student");
+  return ids.map((id) => q?.options?.find((o) => o.id === id)?.label ?? id).join("; ");
+}
+function sizeBand(size: number) {
+  return size < 2000 ? "xs" : size < 5000 ? "small" : size < 15000 ? "medium" : size < 30000 ? "large" : "xl";
+}
+const usd = (v: number) => `$${v.toLocaleString("en-US")}`;
+type Verdict = { status: ListFitStatus; reason: string } | null;
+
+function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | null): Verdict {
+  const picks = a.options;
+  const state = c.state_region?.toUpperCase() ?? null;
+  const name = c.name ?? "this college";
+  if (a.unsure) return { status: "unknown", reason: "Student is still figuring this out; no ranking effect." };
+  if (!picks.length || picks.includes("flexible")) return { status: "flexible", reason: "No preference; no ranking effect." };
+  switch (a.questionKey) {
+    case "LIST_SIZE": {
+      if (!c.undergraduate_size) return { status: "unknown", reason: "Enrollment is not in the catalog." };
+      const band = sizeBand(c.undergraduate_size);
+      return { status: picks.includes(band) ? "match" : "mismatch", reason: `${c.undergraduate_size.toLocaleString("en-US")} undergraduates (${labels(a.questionKey, [band])}).` };
+    }
+    case "LIST_SETTING": {
+      const locale = c.locale_type?.toLowerCase() ?? null;
+      if (!locale) return { status: "unknown", reason: "Campus setting is not in the catalog." };
+      const fits = locale === "city" ? ["big_city", "small_city"] : locale === "suburb" ? ["suburb"] : locale === "rural" ? ["rural"] : [];
+      if (picks.some((p) => fits.includes(p)))
+        return { status: "match", reason: locale === "city" ? "City campus. The catalog does not yet say how big the city is." : `${c.locale_type} campus.` };
+      if (picks.includes("college_town") && (locale === "city" || locale === "town"))
+        return { status: "verify", reason: `Check whether ${name} is in a college town. Federal data calls it "${c.locale_type}", which can mean a small city or a remote town.` };
+      return { status: "mismatch", reason: `${c.locale_type} campus.` };
+    }
+    case "LIST_REGIONS": {
+      if (!state || !REGION_OF_STATE[state]) return { status: "unknown", reason: "The college's state is not in the catalog." };
+      return { status: picks.includes(REGION_OF_STATE[state]) ? "match" : "mismatch", reason: `In ${state} (${labels(a.questionKey, [REGION_OF_STATE[state]])}).` };
+    }
+    case "LIST_REGIONS_AVOID": {
+      if (!state || !REGION_OF_STATE[state]) return null;
+      return picks.includes(REGION_OF_STATE[state])
+        ? { status: "mismatch", reason: `In ${state}, a region the student would rather avoid.` }
+        : null;
+    }
+    case "LIST_WEATHER": {
+      const climate = state ? CLIMATE_OF_STATE[state] : undefined;
+      if (!climate) return { status: "unknown", reason: "The college's state is not in the catalog." };
+      return { status: picks.includes(climate) ? "match" : "mismatch", reason: `${state}: ${labels(a.questionKey, [climate]).toLowerCase()} (approximate, by state).` };
+    }
+    case "LIST_DISTANCE":
+      if (picks.includes("us") || picks.includes("world")) return { status: "flexible", reason: "Open to anywhere; no ranking effect." };
+      return { status: "verify", reason: `Check travel time from home (${labels(a.questionKey, picks).toLowerCase()}). Campus locations are not in the catalog yet.` };
+    case "LIST_TYPE": {
+      const type = c.institution_type ?? null;
+      if (!type) return { status: "unknown", reason: "Public or private is not in the catalog." };
+      if (picks.includes("in_state")) {
+        if (!homeState) return { status: "unknown", reason: "The family's home state is not on file, so in-state status is unknown." };
+        if (!state) return { status: "unknown", reason: "The college's state is not in the catalog." };
+        const inState = type === "Public" && state === homeState.toUpperCase();
+        return { status: inState ? "match" : "mismatch", reason: inState ? `In-state public university (${state}).` : `${type}${state ? ` in ${state}` : ""}, not an in-state public.` };
+      }
+      const value = type === "Public" ? "public" : type === "Private nonprofit" ? "private" : "for_profit";
+      return { status: picks.includes(value) ? "match" : "mismatch", reason: `${type}.` };
+    }
+    case "LIST_INTENSITY": {
+      const rate = c.acceptance_rate ?? null;
+      if (rate == null) return { status: "unknown", reason: "Admit rate is not in the catalog." };
+      const pick = picks[0];
+      const fits = pick === "max" ? rate < 0.25 : pick === "challenging" ? rate >= 0.15 && rate <= 0.6 : rate > 0.4;
+      return { status: fits ? "match" : "mismatch", reason: `Admit rate ${(rate * 100).toFixed(0)}%, used as a rough guide to academic intensity.` };
+    }
+    case "LIST_COST": {
+      const pick = picks[0];
+      const net = c.net_price_avg ?? null;
+      if (pick === "no_limit") return { status: "flexible", reason: "Cost won't limit choices; no ranking effect." };
+      if (pick === "ask_parents") return { status: "unknown", reason: "Waiting on the family's view of cost." };
+      if (pick === "merit") return { status: "verify", reason: `Check merit scholarships at ${name}.` };
+      if (net == null) return { status: "unknown", reason: "Average net price is not in the catalog." };
+      if (pick === "compare") return { status: "flexible", reason: `Average net price ${usd(net)}, shown for comparison.` };
+      return net < 20000
+        ? { status: "match", reason: `Average net price ${usd(net)}. This is an average, not a personal aid offer.` }
+        : net < 30000
+          ? { status: "flexible", reason: `Average net price ${usd(net)}: moderate. Check the net price calculator.` }
+          : { status: "mismatch", reason: `Average net price ${usd(net)}. Check the net price calculator; aid varies by family.` };
+    }
+    case "LIST_FIELDS":
+      return { status: "verify", reason: `Check that ${name} offers ${labels(a.questionKey, picks.filter((p) => p !== "other"))}${picks.includes("other") && a.text ? `; also ${a.text}` : ""}.` };
+    case "LIST_DIRECT_ADMIT":
+      if (picks.includes("later")) return { status: "flexible", reason: "Fine applying to the major later; no ranking effect." };
+      if (picks.includes("explain")) return { status: "unknown", reason: "Explain direct admission at the next meeting." };
+      return { status: "verify", reason: `Check whether ${name} admits freshmen directly into the major.` };
+    case "LIST_CLASSES":
+      return { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
+    case "LIST_SATURDAY": {
+      const locale = c.locale_type?.toLowerCase() ?? null;
+      const city = picks.includes("city"), outdoors = picks.includes("outdoors");
+      const cityFit = locale === "city", outdoorsFit = locale === "rural" || locale === "town";
+      if ((city && cityFit) || (outdoors && outdoorsFit))
+        return { status: "match", reason: city && cityFit ? `${c.locale_type} campus, with a city nearby.` : `${c.locale_type} campus, closer to the outdoors.` };
+      const open = picks.filter((p) => !["city", "outdoors", "friends", "activity"].includes(p));
+      if (open.length)
+        return { status: "verify", reason: `Check the social scene at ${name}: ${labels(a.questionKey, open).toLowerCase()}.` };
+      if ((city || outdoors) && locale) return { status: "mismatch", reason: `${c.locale_type} campus.` };
+      return { status: "flexible", reason: "These fit most campuses; no ranking effect." };
+    }
+    case "LIST_GREEK":
+      return { status: "verify", reason: `Check the share of students in fraternities and sororities at ${name}.` };
+    case "LIST_SPORTS":
+      if (picks.includes("some") || picks.includes("club")) return { status: "flexible", reason: "Most campuses fit; no ranking effect." };
+      return { status: "verify", reason: picks.includes("varsity") ? `Check the team and division at ${name}.` : `Check whether ${name} has big-time football and game-day culture.` };
+    case "LIST_HOUSING":
+      return { status: "verify", reason: `Check housing at ${name}: ${labels(a.questionKey, picks).toLowerCase()}.` };
+    case "LIST_STUDENT_BODY":
+      return { status: "verify", reason: `Check the student body at ${name}: ${labels(a.questionKey, picks).toLowerCase()}${a.text ? ` (${a.text})` : ""}.` };
+    case "LIST_SUPPORT":
+    case "LIST_PROGRAMS":
+      return { status: "verify", reason: `Check at ${name}: ${labels(a.questionKey, picks)}.` };
+    default:
+      return null;
+  }
+}
+
+/** Scores one college against a student's v3 list profile. Pure; unit-tested. */
+export function scoreCollegeWithListProfile(
+  profile: RecommendationProfile | null,
+  college: ListScorableCollege,
+  list: ListProfile,
+  homeState: string | null,
+): ListFitResult {
+  const has = (key: string) => !!list.answers[key];
+  // An answered interview criterion replaces the matching manual profile field,
+  // so it is not counted twice. The profile itself is never changed.
+  const effective = profile
+    ? {
+        ...profile,
+        ...(has("LIST_REGIONS") ? { geographic_preferences: [] } : {}),
+        ...(has("LIST_TYPE") ? { target_school_type: null } : {}),
+        ...(has("LIST_COST") ? { financial_aid_needed: false } : {}),
+      }
+    : null;
+  const base = scoreCollegeForProfile(effective, college);
+  let score = base.score, requirementMismatches = 0;
+  const comparisons: ListFitComparison[] = [], excludedReasons: string[] = [];
+  for (const a of Object.values(list.answers)) {
+    if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
+    const verdict =
+      a.questionKey === "LIST_ACTIVITIES"
+        ? a.options.length && !a.options.includes("flexible")
+          ? { status: "verify" as const, reason: `Check activities at ${college.name ?? "this college"}: ${labels(a.questionKey, a.options).toLowerCase()}.` }
+          : null
+        : evaluate(a, college, homeState);
+    if (!verdict) continue;
+    const criterion = a.criterion ?? "activities";
+    const factor = priorityFactor(list.priorities, AREA_OF_CRITERION[criterion] ?? "");
+    const weight = Math.round(BASE_WEIGHT[a.importance] * factor);
+    // Avoided regions only ever subtract; nothing is earned for being elsewhere.
+    const points = verdict.status === "match" ? weight : verdict.status === "mismatch" ? -weight : 0;
+    score += points;
+    if (verdict.status === "mismatch" && a.importance === "requirement") {
+      requirementMismatches++;
+      excludedReasons.push(verdict.reason);
+    }
+    comparisons.push({ questionKey: a.questionKey, answerId: a.answerId, revision: a.revision, version: a.version, criterion, importance: a.importance, status: verdict.status, points, reason: verdict.reason });
+  }
+  // Priorities that read catalog outcome data directly.
+  const rankAnswer = list.answers.LIST_PRIORITIES;
+  const rank = college.usnews_national_rank ?? college.usnews_liberal_arts_rank ?? null;
+  const reputation = priorityFactor(list.priorities, "reputation");
+  if (rankAnswer && reputation > 1 && rank && rank <= 100) {
+    const bonus = Math.round((rank <= 25 ? 10 : rank <= 50 ? 7 : 4) * (reputation - 1) * 2);
+    score += bonus;
+    comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "reputation", importance: "preference", status: "match", points: bonus, reason: `Ranked #${rank}; reputation is a top priority.` });
+  }
+  const career = priorityFactor(list.priorities, "career");
+  const earnings = college.earnings_median_10yr ?? null;
+  if (rankAnswer && career > 1 && earnings) {
+    const bonus = earnings >= 75000 ? Math.round(8 * career) : earnings >= 60000 ? Math.round(4 * career) : 0;
+    if (bonus) {
+      score += bonus;
+      comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "career", importance: "preference", status: "match", points: bonus, reason: `Median earnings ${usd(earnings)} ten years after entry; career outcomes are a top priority.` });
+    }
+  }
+  if (list.ruledOutCollegeIds.includes(college.id)) excludedReasons.unshift("The student ruled this college out.");
+  return {
+    score,
+    factors: base.factors,
+    fitComparisons: comparisons,
+    requirementMismatches,
+    excludedReasons,
+    namedByStudent: list.likedCollegeIds.includes(college.id),
+  };
+}

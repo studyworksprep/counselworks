@@ -1,0 +1,316 @@
+[
+ {
+  "key": "R1",
+  "text": "Which three things matter most to you in your student's college?",
+  "stage": 1,
+  "section": "R",
+  "version": 4,
+  "format": "rank",
+  "options": [
+   {
+    "id": "academics",
+    "label": "Academics and their major"
+   },
+   {
+    "id": "social",
+    "label": "Social life and campus feel"
+   },
+   {
+    "id": "location",
+    "label": "Location and setting"
+   },
+   {
+    "id": "size",
+    "label": "Size"
+   },
+   {
+    "id": "cost",
+    "label": "Cost"
+   },
+   {
+    "id": "sports",
+    "label": "Sports and school spirit"
+   },
+   {
+    "id": "reputation",
+    "label": "Reputation"
+   },
+   {
+    "id": "career",
+    "label": "Career outcomes and salaries"
+   },
+   {
+    "id": "support",
+    "label": "Support services"
+   }
+  ],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R1"
+  },
+  "help": "Put the most important first. This stays separate from your student's answer."
+ },
+ {
+  "key": "R11",
+  "text": "About how much can your family pay per year, before loans?",
+  "stage": 1,
+  "section": "R",
+  "version": 4,
+  "format": "single",
+  "options": [
+   {
+    "id": "under_15",
+    "label": "Under $15,000"
+   },
+   {
+    "id": "15_30",
+    "label": "$15,000 to $30,000"
+   },
+   {
+    "id": "30_50",
+    "label": "$30,000 to $50,000"
+   },
+   {
+    "id": "50_70",
+    "label": "$50,000 to $70,000"
+   },
+   {
+    "id": "full",
+    "label": "Full cost, about $90,000 or more"
+   },
+   {
+    "id": "discuss",
+    "label": "I'd rather discuss this privately with the counselor"
+   }
+  ],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R11"
+  },
+  "help": "A rough range is enough. Only you and the counseling team see this unless you choose to share it."
+ },
+ {
+  "key": "R12",
+  "text": "Will your student need any of these supports at college? Pick any.",
+  "stage": 1,
+  "section": "R",
+  "version": 4,
+  "format": "multi",
+  "options": [
+   {
+    "id": "accommodations",
+    "label": "Accommodations for a learning difference or ADHD"
+   },
+   {
+    "id": "structured",
+    "label": "A structured learning-support program"
+   },
+   {
+    "id": "mental_health",
+    "label": "Easy access to mental health counseling"
+   },
+   {
+    "id": "accessibility",
+    "label": "Physical accessibility"
+   },
+   {
+    "id": "medical",
+    "label": "Medical or dietary needs"
+   },
+   {
+    "id": "flexible",
+    "label": "None of these"
+   }
+  ],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R12"
+  },
+  "help": "Pick any that apply. This stays separate from your student's answer."
+ },
+ {
+  "key": "R2",
+  "text": "Is there anything else the college list must work around, like another child in college, a planned move or family obligations?",
+  "stage": 1,
+  "section": "R",
+  "version": 4,
+  "format": "text",
+  "options": [],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R2"
+  },
+  "help": "A few words or bullet points are enough."
+ },
+ {
+  "key": "R3",
+  "text": "Is there a college, kind of college or location you would not support? Why?",
+  "stage": 1,
+  "section": "R",
+  "version": 4,
+  "format": "text",
+  "options": [],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R3"
+  },
+  "help": "A few words or bullet points are enough."
+ },
+ {
+  "key": "R4",
+  "text": "Tell us about a time your student made you proud. What did they do?",
+  "stage": 2,
+  "section": "R",
+  "version": 4,
+  "format": "text",
+  "options": [],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R4"
+  },
+  "help": "A few words or bullet points are enough."
+ },
+ {
+  "key": "R6",
+  "text": "What does your student spend time on when nobody is asking them to?",
+  "stage": 2,
+  "section": "R",
+  "version": 4,
+  "format": "text",
+  "options": [],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R6"
+  },
+  "help": "A few words or bullet points are enough."
+ },
+ {
+  "key": "R5",
+  "text": "Has anything affected your student's schooling or home life that colleges should know about, like a move, an illness, a job loss or family responsibilities?",
+  "stage": 2,
+  "section": "R",
+  "version": 4,
+  "format": "text",
+  "options": [],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R5"
+  },
+  "help": "A few words or bullet points are enough."
+ },
+ {
+  "key": "R7",
+  "text": "How involved do you expect to be in your student's essays?",
+  "stage": 3,
+  "section": "R",
+  "version": 4,
+  "format": "single",
+  "options": [
+   {
+    "id": "every_draft",
+    "label": "I'd like to read every draft"
+   },
+   {
+    "id": "finished",
+    "label": "I'd like to read the finished essays"
+   },
+   {
+    "id": "student_shares",
+    "label": "I'll read what my student chooses to share"
+   },
+   {
+    "id": "none",
+    "label": "I don't need to read them"
+   }
+  ],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R7"
+  },
+  "help": "Pick what fits today. This stays separate from your student's answer."
+ },
+ {
+  "key": "R13",
+  "text": "Who will make the final decision about where your student enrolls?",
+  "stage": 3,
+  "section": "R",
+  "version": 4,
+  "format": "single",
+  "options": [
+   {
+    "id": "student",
+    "label": "My student will decide"
+   },
+   {
+    "id": "together",
+    "label": "We will decide together"
+   },
+   {
+    "id": "affordable",
+    "label": "My student will choose from the colleges we can afford"
+   },
+   {
+    "id": "parents",
+    "label": "We as parents will decide"
+   }
+  ],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R13"
+  },
+  "help": "Pick what fits today. This stays separate from your student's answer."
+ },
+ {
+  "key": "R14",
+  "text": "Is there any family matter you want kept out of your student's essays? Pick any.",
+  "stage": 3,
+  "section": "R",
+  "version": 4,
+  "format": "multi",
+  "options": [
+   {
+    "id": "family",
+    "label": "Our family or home life"
+   },
+   {
+    "id": "health",
+    "label": "Health or mental health"
+   },
+   {
+    "id": "money",
+    "label": "Money"
+   },
+   {
+    "id": "identity",
+    "label": "Identity or beliefs"
+   },
+   {
+    "id": "other",
+    "label": "A specific event or person (name it below)"
+   },
+   {
+    "id": "flexible",
+    "label": "Nothing is off limits"
+   }
+  ],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R14"
+  },
+  "help": "Your counselor sees this beside your student's own choices."
+ },
+ {
+  "key": "R8",
+  "text": "Is there anything else the counselor should know? Say so if you would like to discuss it without your student.",
+  "stage": 3,
+  "section": "R",
+  "version": 4,
+  "format": "text",
+  "options": [],
+  "source": {
+   "document": "CounselWorks interview v4",
+   "key": "R8"
+  },
+  "help": "A few words or bullet points are enough."
+ }
+]

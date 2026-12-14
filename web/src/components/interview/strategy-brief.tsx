@@ -13,7 +13,7 @@ import { questionFor, type InterviewWorkspace } from "@/lib/interview/template";
 function sourceChoices(data: InterviewWorkspace) {
   return [
     ...data.answers.map(answer => ({ kind: "answer" as const, id: answer.id, revision: answer.revision,
-      label: `${data.respondents.find(r => r.id === answer.respondent_user_id)?.name ?? answer.respondent_kind} · ${answer.question_key} · ${questionFor(answer.question_key, answer.respondent_kind)?.text ?? "Interview response"}`,
+      label: `${data.respondents.find(r => r.id === answer.respondent_user_id)?.name ?? answer.respondent_kind} · ${answer.question_key} · ${questionFor(answer.question_key, answer.respondent_kind, answer.template_version ?? 1)?.text ?? "Interview response"}`,
       text: answer.answer || "No written response", sharing: answer.audience === "family" ? "Family-shared response" : "Respondent and counseling team" })),
     ...data.entries.map(entry => ({ kind: "bank" as const, id: entry.id, revision: entry.revision, label: `${entry.kind === "story" ? "Story" : "Narrative"} · ${entry.title}`,
       text: entry.body, sharing: entry.audience === "family" && entry.review_state === "confirmed" ? "Confirmed and family-shared" : "Student and counseling team" })),

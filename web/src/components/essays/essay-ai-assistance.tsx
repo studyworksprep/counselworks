@@ -482,6 +482,13 @@ function AssistanceDialog({
                 available. Parent interviews and private counselor notes are
                 excluded.
               </p>
+              {workspace.offLimitTopics.length > 0 && (
+                <p className="text-xs leading-5 text-gray-600">
+                  Also sent, so suggestions steer away from them: the topics
+                  marked off limits in the student interview (
+                  {workspace.offLimitTopics.join("; ")}).
+                </p>
+              )}
               {workspace.sources.map((s) => {
                 const key = contextKey(s),
                   required = requiredKeys.includes(key);

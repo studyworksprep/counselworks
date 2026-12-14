@@ -10,9 +10,11 @@ import {
 } from "@/lib/interview/fit";
 import {
   questionFor,
+  questionsFor,
   type InterviewAnswer,
   type InterviewWorkspace,
 } from "@/lib/interview/template";
+import { LIST_USES, listProfile, parentListConflicts } from "@/lib/interview/list-profile";
 
 /** Receives only the workspace's authorized rows, including in service-role dev mode. */
 export function FitSummary({
@@ -27,6 +29,9 @@ export function FitSummary({
   const students = data.answers.filter((a) => a.respondent_kind === "student"),
     parents = data.answers.filter((a) => a.respondent_kind === "parent");
   const preferences = fitPreferences(students);
+  const list = listProfile(students);
+  const conflicts = parentListConflicts(data.answers);
+  const listKeys = questionsFor("student").filter((q) => q.stage === 1).map((q) => q.key);
   return (
     <details
       className="rounded-xl border border-gray-200 bg-white p-5"
@@ -35,11 +40,38 @@ export function FitSummary({
       <summary className="cursor-pointer font-semibold">
         <h2 className="inline text-base">Priorities and counseling summary</h2>
       </summary>
+      {list.hasAny ? (
+        <>
+          <p className="mt-3 text-sm text-gray-500">
+            The student’s college-list answers and how each one is used.
+            Student choices and parent perspectives stay separate; profile fields
+            stay as entered.
+          </p>
+          <ul className="mt-4 divide-y divide-gray-100">
+            {listKeys.map((key) => {
+              const a = students.find((a) => a.question_key === key);
+              if (!a) return null;
+              return (
+                <li key={key} className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_1fr_auto] sm:gap-4">
+                  <span className="font-medium">{questionFor(key, "student")?.text}</span>
+                  <span className="whitespace-pre-wrap">{a.answer || answerStatus(a)}</span>
+                  <span className="text-xs text-gray-500 sm:max-w-48">
+                    {a.template_version === 3 ? LIST_USES[key] : "Earlier wording"}
+                    <Button variant="ghost" size="sm" onClick={() => onQuestion(a)}>Open</Button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+      <>
       <p className="mt-3 text-sm text-gray-500">
         Student choices and parent perspectives stay separate. Profile fields
         stay as entered. Only direct size, setting, state and institution-type
         preferences can affect catalog matching; scenarios never supply a
-        personality label.
+        personality label. This student has not answered the new college-list
+        questions yet.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {["P1", "A3", "J2", "P2", "P3"].map((key) => {
@@ -47,7 +79,7 @@ export function FitSummary({
           return a ? (
             <div key={key}>
               <h3 className="text-xs font-semibold text-gray-500">
-                {questionFor(key, "student")?.text}
+                {questionFor(key, "student", a.template_version ?? 1)?.text}
               </h3>
               <p className="mt-1 whitespace-pre-wrap text-sm">
                 {a.answer || answerStatus(a)}
@@ -63,7 +95,7 @@ export function FitSummary({
         {preferences.map((p) => (
           <li key={p.answerId} className="rounded-lg bg-gray-50 p-3 text-sm">
             <p className="font-medium">
-              {questionFor(p.questionKey, "student")?.text}
+              {questionFor(p.questionKey, "student", p.version)?.text}
             </p>
             <p className="mt-1 whitespace-pre-wrap">{p.text}</p>
             <p className="mt-2 text-xs text-gray-500">
@@ -89,6 +121,22 @@ export function FitSummary({
           </li>
         ))}
       </ul>
+      </>
+      )}
+      {conflicts.length > 0 && (
+        <div className="mt-4 rounded-lg bg-warning-50 p-3 text-sm">
+          <h3 className="font-semibold">Where a parent and the student differ</h3>
+          <ul className="mt-2 space-y-2">
+            {conflicts.map((c, i) => (
+              <li key={i}>
+                <span className="font-medium">{c.topic}:</span> student says “{c.studentAnswer}”;{" "}
+                {data.respondents.find((r) => r.id === c.parentUserId)?.name ?? "a parent"} says “{c.parentAnswer}”.
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-gray-600">Discuss together. Parent answers never change rankings or the student’s own choices.</p>
+        </div>
+      )}
       <div className="mt-4">
         <h3 className="text-sm font-semibold">
           Uncertainties and questions to revisit

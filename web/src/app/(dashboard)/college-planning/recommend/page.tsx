@@ -20,6 +20,8 @@ export default async function RecommendPage({ searchParams }: Props) {
       selectedStudentId={params.student_id ?? null}
       studentData={result?.student ?? null}
       recommendations={result?.recommendations ?? []}
+      excluded={result && "excluded" in result ? (result.excluded ?? null) : null}
+      interviewVersion={result && "interviewVersion" in result ? 3 : 2}
     />
   );
 }
