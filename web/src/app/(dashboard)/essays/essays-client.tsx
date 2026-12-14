@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
+import { StatCard } from "@/components/cards/stat-card";
+import type { IconName } from "@/components/ui/icon";
+import type { AreaTone } from "@/components/ui/area-tones";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -179,6 +182,31 @@ function CreateEssayModal({
   );
 }
 
+/** How each essay status reads in the summary row above the list. */
+const STATUS_SUMMARY: Record<string, { icon: IconName; tone: AreaTone }> = {
+  draft: { icon: "edit", tone: "slate" },
+  in_review: { icon: "preview", tone: "indigo" },
+  revision_requested: { icon: "undo", tone: "amber" },
+  approved: { icon: "approve", tone: "emerald" },
+  final: { icon: "check", tone: "teal" },
+};
+
+/** Word count against its limit: a thin bar that turns red past the limit. */
+function WordProgress({ count, target }: { count: number; target: number }) {
+  const over = count > target;
+  return (
+    <span
+      aria-hidden="true"
+      className="mt-1 block h-1 w-20 overflow-hidden rounded-full bg-gray-200"
+    >
+      <span
+        className={`block h-full rounded-full ${over ? "bg-danger-500" : "bg-primary-600"}`}
+        style={{ width: `${Math.min(100, Math.round((count / target) * 100))}%` }}
+      />
+    </span>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -249,11 +277,16 @@ export function EssaysClient({
       align: "right",
       sortValue: (row) => row.word_count,
       render: (row) => (
-        <span className="text-gray-600 text-sm">
-          {row.word_count}
-          {row.word_count_target && (
-            <span className="text-gray-500"> / {row.word_count_target}</span>
-          )}
+        <span className="inline-flex flex-col items-end text-sm text-gray-600">
+          <span>
+            {row.word_count}
+            {row.word_count_target && (
+              <span className="text-gray-500"> / {row.word_count_target}</span>
+            )}
+          </span>
+          {row.word_count_target ? (
+            <WordProgress count={row.word_count} target={row.word_count_target} />
+          ) : null}
         </span>
       ),
     },
@@ -276,6 +309,17 @@ export function EssaysClient({
     },
   ];
 
+  // The list arrives already filtered by status, so the per-status counts
+  // are only meaningful (and only shown) when no status filter is applied.
+  const statusFilter = searchParams.get("status");
+  const statusCounts: Record<string, number> = {};
+  for (const e of essays) statusCounts[e.status] = (statusCounts[e.status] ?? 0) + 1;
+  const statusHref = (status: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("status", status);
+    return `${embed?.basePath ?? "/essays"}?${params}`;
+  };
+
   return (
     <Shell
       title="Essays"
@@ -290,6 +334,23 @@ export function EssaysClient({
         </div>
       }
     >
+      {!statusFilter && essays.length > 0 && (
+        <nav
+          aria-label="Essays by status"
+          className="mb-5 grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
+        >
+          {ESSAY_STATUSES.map((s) => (
+            <StatCard
+              key={s.value}
+              title={s.label}
+              value={statusCounts[s.value] ?? 0}
+              icon={STATUS_SUMMARY[s.value]?.icon}
+              tone={STATUS_SUMMARY[s.value]?.tone}
+              href={statusHref(s.value)}
+            />
+          ))}
+        </nav>
+      )}
       <Card>
         <div className="toolbar">
           <div className="flex flex-wrap items-center gap-4">
