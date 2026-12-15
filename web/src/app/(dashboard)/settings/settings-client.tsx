@@ -111,15 +111,9 @@ function ProfileSection({ firm }: { firm: FirmData["firm"] }) {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {message && (
-            <div
-              className={`rounded-md p-3 text-sm ${
-                message.includes("error") || message.includes("Failed")
-                  ? "bg-danger-50 text-danger-700"
-                  : "bg-success-50 text-success-700"
-              }`}
-            >
+            <Alert variant={message.includes("error") || message.includes("Failed") ? "error" : "success"}>
               {message}
-            </div>
+            </Alert>
           )}
           <Input
             name="name"
@@ -197,9 +191,7 @@ function InviteStaffModal({
           <Alert>{error}</Alert>
         )}
         {success && (
-          <div className="rounded-md bg-success-50 p-3 text-sm text-success-700">
-            Staff member added successfully!
-          </div>
+          <Alert variant="success">Staff member added successfully!</Alert>
         )}
 
         <div className="grid grid-cols-2 gap-3">
@@ -301,7 +293,7 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
                       value={m.role}
                       disabled={isPending}
                       onChange={(e) => handleRoleChange(m.id, e.target.value)}
-                      className="rounded border border-gray-200 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      className="control px-2 py-1 text-xs"
                     >
                       {STAFF_ROLE_LIST.map((staffRole) => (
                         <option key={staffRole} value={staffRole}>{staffRoleLabel(staffRole)}</option>
@@ -313,14 +305,17 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
                     </Badge>
                   )}
                   {isOwner && (
-                    <button
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="delete"
+                      className="px-2 py-1 text-xs"
                       disabled={isPending}
                       aria-label={`Remove ${m.name}`}
                       onClick={() => handleRemove(m.id)}
-                      className="text-xs text-gray-500 hover:text-danger-500"
                     >
                       Remove
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -362,15 +357,9 @@ function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {message && (
-            <div
-              className={`rounded-md p-3 text-sm ${
-                message.includes("error") || message.includes("Failed")
-                  ? "bg-danger-50 text-danger-700"
-                  : "bg-success-50 text-success-700"
-              }`}
-            >
+            <Alert variant={message.includes("error") || message.includes("Failed") ? "error" : "success"}>
               {message}
-            </div>
+            </Alert>
           )}
           <Input
             name="logo_url"
@@ -386,7 +375,7 @@ function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
               name="primary_color"
               type="color"
               defaultValue={settings?.primary_color ?? "#2563eb"}
-              className="h-10 w-20 cursor-pointer rounded border border-gray-300"
+              className="control h-10 w-20 cursor-pointer p-1"
             />
           </div>
           <Button icon="edit" type="submit" loading={isPending}>
@@ -432,7 +421,7 @@ function DeadlineDefaultsSection({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader icon="due">
         <h3>
           Application Deadline Defaults
         </h3>
@@ -455,7 +444,7 @@ function DeadlineDefaultsSection({
                 null;
               return (
                 <div key={round.value}>
-                  <label className="mb-1 block text-xs font-medium text-gray-500">
+                  <label className="field-label">
                     {round.label}
                   </label>
                   <div className="flex items-center gap-1">
@@ -467,7 +456,7 @@ function DeadlineDefaultsSection({
                       defaultValue={current?.month ?? ""}
                       placeholder="MM"
                       aria-label={`${round.label} month`}
-                      className="w-16 rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
+                      className="control w-16 px-2 py-1.5"
                     />
                     <span className="text-gray-500">/</span>
                     <input
@@ -478,7 +467,7 @@ function DeadlineDefaultsSection({
                       defaultValue={current?.day ?? ""}
                       placeholder="DD"
                       aria-label={`${round.label} day`}
-                      className="w-16 rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
+                      className="control w-16 px-2 py-1.5"
                     />
                   </div>
                 </div>
@@ -664,7 +653,7 @@ function AgreementsSection({
           <dl className="mt-3 space-y-2">{AGREEMENT_PLACEHOLDERS.map((p) => <div key={p.key}><dt className="inline font-mono text-xs text-gray-900">{`{{${p.key}}}`}</dt><dd className="ml-2 inline">{p.description}</dd></div>)}</dl>
         </details>
 
-        <form key={proposalTemplateId ?? "unconfigured"} onSubmit={handleDefault} className="space-y-3 rounded-lg border border-primary-200 bg-primary-50 p-4">
+        <form key={proposalTemplateId ?? "unconfigured"} onSubmit={handleDefault} className="inset space-y-3">
           <Select id="proposal_agreement_template_id" name="proposal_agreement_template_id" label="Standard agreement for accepted proposals"
             defaultValue={proposalTemplateId ?? ""} placeholder="Choose the standard agreement"
             options={templates.map((t) => ({ value: t.id, label: t.name }))} />
@@ -864,7 +853,7 @@ export function SettingsClient({
     <PageShell title="Settings" description="Personal preferences and authorized firm administration">
       <div className="max-w-3xl space-y-6">
         <nav aria-label="Settings sections" className="pill-tabs"><a className="pill-tab" href="#personal-settings">My settings</a>{isAdmin && <a className="pill-tab" href="#firm-settings">Firm &amp; team administration</a>}</nav>
-        <section id="personal-settings" className="scroll-mt-6 space-y-6"><h2 className="text-xl font-semibold">My settings</h2><p className="text-sm text-gray-600">Your calendar, booking availability, and notifications.</p>
+        <section id="personal-settings" className="scroll-mt-6 space-y-6"><h2 className="section-title">My settings</h2><p className="text-sm text-gray-600">Your calendar, booking availability, and notifications.</p>
         <CalendarFeedCard
           token={calendarFeedToken}
           feedsEnabled={
@@ -881,7 +870,7 @@ export function SettingsClient({
           <NotificationPrefsCard prefs={notificationPrefs} />
         )}
         </section>
-        {isAdmin && <section id="firm-settings" className="scroll-mt-6 space-y-6"><h2 className="text-xl font-semibold">Firm &amp; team administration</h2>
+        {isAdmin && <section id="firm-settings" className="scroll-mt-6 space-y-6"><h2 className="section-title">Firm &amp; team administration</h2>
           <CalendarFeedCard token={null} isAdmin adminOnly feedsEnabled={data.settings?.calendar_feeds_enabled ?? true}/>
         {isAdmin && <ProfileSection firm={data.firm} />}
         {isAdmin && <StaffSection members={data.members} role={data.role} />}

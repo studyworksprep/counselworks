@@ -84,7 +84,7 @@ function TemplateGrid({
 }) {
   return (
     <section>
-      <h2 className="mb-3 text-sm font-semibold text-gray-500 uppercase tracking-wide">
+      <h2 className="eyebrow mb-3">
         {title}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -92,7 +92,7 @@ function TemplateGrid({
           <div key={t.id} className="block">
             <Card className="h-full p-5 transition-shadow hover:shadow-md">
               <div className="flex items-start justify-between gap-2">
-                <h3><Link href={`/workflows/${t.id}`}>{t.name}</Link></h3>
+                <h3 className="subsection-title"><Link className="hover:text-primary-700" href={`/workflows/${t.id}`}>{t.name}</Link></h3>
                 <div className="flex flex-shrink-0 flex-wrap items-center gap-1">
                   {!t.is_active && <Badge variant="default">Archived</Badge>}
                   {t.is_system_template && <Badge variant="primary">System</Badge>}

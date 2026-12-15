@@ -491,71 +491,69 @@ export function MeetingDetailModal({
           )}
         </div>
 
-        {meeting.scheduled_start_at && (
-          <div>
-            <p className="text-xs font-medium text-gray-500">When</p>
-            <p className="text-sm text-gray-900">
-              {format(parseISO(meeting.scheduled_start_at), "EEEE, MMM d, yyyy 'at' h:mm a")}
-              {meeting.scheduled_end_at && (
-                <> &ndash; {format(parseISO(meeting.scheduled_end_at), "h:mm a")}</>
-              )}
-            </p>
-          </div>
-        )}
-
-        {meeting.location_text && (
-          <div>
-            <p className="text-xs font-medium text-gray-500">Location</p>
-            <p className="text-sm text-gray-900">{meeting.location_text}</p>
-          </div>
-        )}
-
-        {meeting.student_name && (
-          <div>
-            <p className="text-xs font-medium text-gray-500">Student</p>
-            <p className="text-sm text-gray-900">{meeting.student_name}</p>
-          </div>
-        )}
-
-        {meeting.attendees.length > 0 && (
-          <div>
-            <p className="text-xs font-medium text-gray-500">Attendees</p>
-            <ul className="mt-1 space-y-0.5">
-              {meeting.attendees.map((a, i) => (
-                <li key={i} className="text-sm text-gray-900">
-                  {a.name}
-                  {a.status && (
-                    <span className="ml-1 text-xs text-gray-500">({a.status})</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <dl className="detail-grid">
+          {meeting.scheduled_start_at && (
+            <div className="sm:col-span-2">
+              <dt>When</dt>
+              <dd>
+                {format(parseISO(meeting.scheduled_start_at), "EEEE, MMM d, yyyy 'at' h:mm a")}
+                {meeting.scheduled_end_at && (
+                  <> &ndash; {format(parseISO(meeting.scheduled_end_at), "h:mm a")}</>
+                )}
+              </dd>
+            </div>
+          )}
+          {meeting.location_text && (
+            <div>
+              <dt>Location</dt>
+              <dd>{meeting.location_text}</dd>
+            </div>
+          )}
+          {meeting.student_name && (
+            <div>
+              <dt>Student</dt>
+              <dd>{meeting.student_name}</dd>
+            </div>
+          )}
+          {meeting.attendees.length > 0 && (
+            <div className="sm:col-span-2">
+              <dt>Attendees</dt>
+              <dd>
+                <ul className="space-y-0.5">
+                  {meeting.attendees.map((a, i) => (
+                    <li key={i}>
+                      {a.name}
+                      {a.status && (
+                        <span className="ml-1 text-xs font-normal text-gray-600">({a.status})</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
+        </dl>
 
         {meeting.agenda && (
           <div>
-            <p className="text-xs font-medium text-gray-500">Agenda</p>
+            <p className="eyebrow mb-1">Agenda</p>
             <p className="text-sm text-gray-900 whitespace-pre-wrap">{meeting.agenda}</p>
           </div>
         )}
 
         {meeting.summary && (
           <div>
-            <p className="text-xs font-medium text-gray-500">Summary</p>
+            <p className="eyebrow mb-1">Summary</p>
             <p className="text-sm text-gray-900 whitespace-pre-wrap">{meeting.summary}</p>
           </div>
         )}
 
-        <div className="flex gap-3 pt-3 border-t border-gray-200">
+        <div className="flex flex-wrap gap-3 border-t border-gray-200 pt-3">
           <Button icon="edit" variant="outline" onClick={startEditing}>Edit</Button>
           <Button variant="outline" onClick={handleClose}>Close</Button>
-          <button
-            onClick={handleDelete}
-            className="text-sm text-danger-600 hover:text-danger-700"
-          >
+          <Button icon="delete" variant="ghost" className="ml-auto" onClick={handleDelete}>
             Delete Meeting
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
@@ -598,7 +596,7 @@ function CalendarGrid({
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div
             key={d}
-            className="px-2 py-2 text-center text-xs font-medium text-gray-500"
+            className="eyebrow px-2 py-2 text-center"
           >
             {d}
           </div>
@@ -1015,37 +1013,39 @@ export function CalendarClient({
         <div className="space-y-6">
           {/* Upcoming Meetings */}
           <Card>
-            <CardHeader>
-              <h2 className="font-semibold text-gray-900">Upcoming</h2>
+            <CardHeader icon="schedule">
+              <h2>Upcoming</h2>
             </CardHeader>
             <CardContent>
               {upcoming.length === 0 ? (
-                <p className="text-sm text-gray-500">No upcoming meetings.</p>
+                <p className="meta">No upcoming meetings.</p>
               ) : (
-                <ul className="space-y-3">
+                <ul className="row-list">
                   {upcoming.map((m) => (
-                    <li key={m.id} className="border-b border-gray-50 pb-2 last:border-0">
-                      <p className="text-sm font-medium text-gray-900">
-                        {m.title}
-                      </p>
-                      {m.scheduled_start_at && (
-                        <p className="text-xs text-gray-500">
-                          {format(
-                            parseISO(m.scheduled_start_at),
-                            "EEE, MMM d 'at' h:mm a"
-                          )}
-                        </p>
-                      )}
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <Badge variant="default">
-                          {MEETING_TYPE_LABELS[m.meeting_type] ?? humanizeToken(m.meeting_type)}
-                        </Badge>
-                        {m.student_name && (
-                          <span className="text-xs text-gray-500">
-                            {m.student_name}
+                    <li key={m.id} className="list-row justify-start">
+                        {m.scheduled_start_at && (
+                          <span className="date-tile" aria-hidden="true">
+                            <span>{format(parseISO(m.scheduled_start_at), "MMM")}</span>
+                            <span>{format(parseISO(m.scheduled_start_at), "d")}</span>
                           </span>
                         )}
-                      </div>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-gray-900">
+                            {m.title}
+                          </span>
+                          {m.scheduled_start_at && (
+                            <span className="meta block">
+                              {format(
+                                parseISO(m.scheduled_start_at),
+                                "EEE, MMM d 'at' h:mm a"
+                              )}
+                            </span>
+                          )}
+                          <span className="meta block">
+                            {MEETING_TYPE_LABELS[m.meeting_type] ?? humanizeToken(m.meeting_type)}
+                            {m.student_name && ` · ${m.student_name}`}
+                          </span>
+                        </span>
                     </li>
                   ))}
                 </ul>
@@ -1055,10 +1055,8 @@ export function CalendarClient({
 
           {/* Application Deadlines */}
           <Card>
-            <CardHeader>
-              <h2 className="font-semibold text-gray-900">
-                Application Deadlines
-              </h2>
+            <CardHeader icon="due">
+              <h2>Application Deadlines</h2>
             </CardHeader>
             <CardContent>
               {deadlines.length === 0 ? (
@@ -1066,22 +1064,26 @@ export function CalendarClient({
                   No upcoming deadlines.
                 </p>
               ) : (
-                <ul className="space-y-3">
+                <ul className="row-list">
                   {deadlines.map((d) => (
-                    <li key={d.id} className="border-b border-gray-50 pb-2 last:border-0">
-                      <p className="text-sm font-medium text-gray-900">
-                        {d.college_name}
-                      </p>
+                    <li key={d.id} className="list-row justify-start">
                       {d.deadline_at && (
-                        <p className="text-xs text-gray-500">
-                          {formatCalendarDate(d.deadline_at, "EEE, MMM d, yyyy")}
-                        </p>
-                      )}
-                      {d.student_name && (
-                        <span className="text-xs text-gray-500">
-                          {d.student_name}
+                        <span className="date-tile" data-tone="warning" aria-hidden="true">
+                          <span>{formatCalendarDate(d.deadline_at, "MMM")}</span>
+                          <span>{formatCalendarDate(d.deadline_at, "d")}</span>
                         </span>
                       )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-gray-900">
+                          {d.college_name}
+                        </p>
+                        {d.deadline_at && (
+                          <p className="meta">
+                            {formatCalendarDate(d.deadline_at, "EEE, MMM d, yyyy")}
+                          </p>
+                        )}
+                        {d.student_name && <p className="meta">{d.student_name}</p>}
+                      </div>
                     </li>
                   ))}
                 </ul>
