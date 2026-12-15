@@ -215,6 +215,20 @@
     @apply mt-0.5 font-semibold text-gray-900;
   }
 
+  /* A calendar-page date: month over day (two spans). */
+  .date-tile {
+    @apply flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[10px] bg-primary-100 text-primary-800 ring-1 ring-inset ring-primary-200;
+  }
+  .date-tile[data-tone="warning"] {
+    @apply bg-warning-100 text-warning-800 ring-warning-200;
+  }
+  .date-tile > span:first-child {
+    @apply text-[10px] font-bold uppercase leading-none tracking-wide;
+  }
+  .date-tile > span:last-child {
+    @apply mt-0.5 text-base font-bold leading-none;
+  }
+
   /* Messaging: a conversation in the list, and a message bubble. Staff and
      portal message pages share these. */
   .thread-item {

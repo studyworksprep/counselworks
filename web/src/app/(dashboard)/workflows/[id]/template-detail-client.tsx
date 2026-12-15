@@ -200,16 +200,16 @@ export function TemplateDetailClient({ template, students }: Props) {
       </div>
 
       {template.instantiation_scope === "student_college" && (
-        <div className="mb-4 rounded-md bg-primary-50 p-3 text-sm text-primary-900">
+        <Alert variant="info" className="mb-4">
           This is a per-college template. Apply it to a specific school from
           the student&apos;s college list. The workflow will be named for that
           school and timed to its application deadline.
-        </div>
+        </Alert>
       )}
 
       <Card>
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-          <h2 className="font-semibold text-gray-900">Steps</h2>
+        <div className="toolbar flex items-center justify-between">
+          <h2 className="subsection-title">Steps</h2>
           {template.is_editable && (
             <Button icon="add" size="sm" onClick={() => setShowAddStep(true)}>
               Add step
@@ -267,7 +267,7 @@ export function TemplateDetailClient({ template, students }: Props) {
       </Card>
 
       <Card className="mt-6 px-6 py-5">
-        <h2 className="font-semibold text-gray-900">Active workflows</h2>
+        <h2 className="subsection-title">Active workflows</h2>
         <p className="mt-1 text-sm text-gray-500">
           {template.active_workflow_count === 0
             ? "No students are currently running this workflow."
@@ -370,7 +370,7 @@ function StepRow({
           </svg>
         </button>
       )}
-      <div className="flex-shrink-0 mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-600">
+      <div className="flex-shrink-0 mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-800">
         {index + 1}
       </div>
       <div className="min-w-0 flex-1">
@@ -410,21 +410,13 @@ function StepRow({
         </div>
       </div>
       {editable && (
-        <div className="flex flex-shrink-0 gap-2">
-          <button
-            type="button"
-            onClick={onEdit}
-            className="text-xs text-gray-500 hover:text-gray-900"
-          >
+        <div className="flex flex-shrink-0 gap-1">
+          <Button type="button" size="sm" variant="ghost" icon="edit" className="px-2 py-1 text-xs" onClick={onEdit}>
             Edit
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="text-xs text-gray-500 hover:text-danger-500"
-          >
+          </Button>
+          <Button type="button" size="sm" variant="ghost" icon="delete" className="px-2 py-1 text-xs" onClick={onDelete}>
             Delete
-          </button>
+          </Button>
         </div>
       )}
     </li>
