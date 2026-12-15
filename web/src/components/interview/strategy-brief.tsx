@@ -48,7 +48,7 @@ function SectionEditor({ data, sectionKey, entry, onClose, onDirty }: {
         </div>
       </details>
       {entry && sectionKey !== "counselor_notes" ? <Select id={`${id}-sharing`} label="Share this section with" name="publication_state" defaultValue={entry.publication_state} options={[{ value: "draft", label: "Counseling team only — draft" }, { value: "shared", label: "Student and counseling team" }]} /> : <>
-        <Hidden name="publication_state" value="draft" /><p className="rounded-lg bg-primary-50 p-3 text-sm">{sectionKey === "counselor_notes" ? "Private counselor notes always stay with the counseling team." : "Start with a counselor-only draft. Review it, then explicitly share it with the student."}</p>
+        <Hidden name="publication_state" value="draft" /><p className="callout callout-info">{sectionKey === "counselor_notes" ? "Private counselor notes always stay with the counseling team." : "Start with a counselor-only draft. Review it, then explicitly share it with the student."}</p>
       </>}
       <p className="text-xs leading-5 text-gray-600">Check the written synthesis before sharing: it must not repeat private parent information. A section linked to a private parent response cannot be shared with the student. Saving updates the linked sources, asks the student to review again, and stops parent access until the student approves. Earlier student feedback is kept.</p>
     </ActionForm>
@@ -76,7 +76,7 @@ export function StrategyBrief({ data, onSource, onDirty, hasUnsaved }: { data: I
   const choices = sourceChoices(data);
   const definitions = STRATEGY_SECTIONS.filter(def => data.kind === "staff" || data.strategySections.some(row => row.section_key === def.key));
   return <section aria-labelledby="strategy-brief-heading" className="space-y-5">
-    <div><h2 id="strategy-brief-heading" className="text-xl font-semibold">Counselor strategy brief</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-gray-600">{data.kind === "staff" ? "Bring the interviews and stories together into a counseling plan. Drafts stay with your team; share each section with the student when ready. The student controls parent sharing." : data.kind === "student" ? "Your counselor's working understanding of your priorities, experiences and next steps. Review each shared section, suggest corrections, and choose what your parents can see." : "Sections your student has reviewed and chosen to share with family. Private counselor drafts and unshared interview responses are not included."}</p></div>
+    <div><h2 id="strategy-brief-heading" className="section-title">Counselor strategy brief</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-gray-600">{data.kind === "staff" ? "Bring the interviews and stories together into a counseling plan. Drafts stay with your team; share each section with the student when ready. The student controls parent sharing." : data.kind === "student" ? "Your counselor's working understanding of your priorities, experiences and next steps. Review each shared section, suggest corrections, and choose what your parents can see." : "Sections your student has reviewed and chosen to share with family. Private counselor drafts and unshared interview responses are not included."}</p></div>
     {!data.strategySections.length && <p className="rounded-xl border border-dashed border-gray-300 p-5 text-sm text-gray-600">{data.kind === "staff" ? "Start with one section below. A useful brief can be short and can change as you learn more." : "No strategy sections have been shared with you yet."}</p>}
     {definitions.map(def => {
       const entry = data.strategySections.find(row => row.section_key === def.key);
@@ -96,7 +96,7 @@ export function StrategyBrief({ data, onSource, onDirty, hasUnsaved }: { data: I
             </> : <p className="text-gray-500">Source is no longer available.</p>}</li>;
           })}</ul></details>}
           {entry.publication_state === "shared" && <p className="mt-4 text-xs text-gray-500">Student review: {!current && entry.student_review === "accurate" ? "Review needed after source changes" : entry.student_review === "accurate" ? "Feels accurate" : entry.student_review === "discuss" ? "Discussion requested" : "Awaiting review"}{entry.reviewed_at ? ` · ${new Date(entry.reviewed_at).toLocaleDateString()}` : ""}</p>}
-          {entry.student_note && <div className="mt-3 rounded-lg bg-primary-50 p-3"><p className="text-xs font-medium text-primary-900">{entry.student_review === "pending" ? "Earlier student feedback" : "Student review note"}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.student_note}</p></div>}
+          {entry.student_note && <div className="mt-3 callout callout-info"><p className="text-xs font-medium text-primary-900">{entry.student_review === "pending" ? "Earlier student feedback" : "Student review note"}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.student_note}</p></div>}
           {data.kind === "student" && <StudentReview key={`${entry.id}:${entry.revision}`} data={data} entry={entry} onDirty={dirty => onDirty(`strategy:${entry.id}`, dirty)} />}
         </>}
       </article>;

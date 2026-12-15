@@ -121,14 +121,14 @@ export function SyncClient({
         <Alert className="mb-4">{error}</Alert>
       )}
       {doneMessage && (
-        <div className="mb-4 rounded-md bg-success-50 p-3 text-sm text-success-700">
+        <div className="mb-4 callout callout-success">
           {doneMessage}
         </div>
       )}
 
       {/* Live progress during sync */}
       {isSyncing && progress && (
-        <div className="mb-4 rounded-md bg-primary-50 p-4">
+        <div className="mb-4 callout callout-info">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-medium text-primary-800">
               Syncing in progress...

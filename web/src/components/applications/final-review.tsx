@@ -271,7 +271,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         {message && (
           <p
             role="status"
-            className="rounded-lg bg-success-50 p-3 text-sm text-success-800"
+            className="callout callout-success"
           >
             {message}
           </p>
@@ -279,7 +279,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-danger-50 p-3 text-sm text-danger-800"
+            className="callout callout-danger"
           >
             {error}
           </p>
@@ -358,7 +358,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
               )}
             </div>
             {!!preview?.blockers.length && (
-              <div className="rounded-lg bg-danger-50 p-4">
+              <div className="callout callout-danger">
                 <h3 className="font-medium text-danger-900">
                   Resolve before approval
                 </h3>
@@ -373,7 +373,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
                 </p>
               </div>
             )}
-            <div className="rounded-lg bg-warning-50 p-4 text-sm text-warning-900">
+            <div className="callout callout-warning text-warning-900">
               <h3 className="font-medium">
                 Check against the application portal
               </h3>
@@ -438,7 +438,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
             {packet.current === false && !packet.submitted_on && (
               <p
                 role="status"
-                className="rounded-lg bg-warning-50 p-3 text-sm text-warning-900"
+                className="callout callout-warning text-warning-900"
               >
                 Outdated packet. Application materials or review checks changed.
                 Earlier approvals apply only to the saved packet below; prepare

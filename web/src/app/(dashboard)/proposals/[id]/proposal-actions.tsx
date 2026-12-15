@@ -188,7 +188,7 @@ export function ProposalActions({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold text-gray-900">Status</h2>
+          <h2 className="subsection-title">Status</h2>
           <Badge variant={PROPOSAL_DISPLAY_BADGES[displayStatus] ?? "default"}>
             {PROPOSAL_DISPLAY_LABELS[displayStatus] ?? displayStatus}
           </Badge>
@@ -312,24 +312,14 @@ export function ProposalActions({
             Duplicate as new draft
           </Button>
           {(status === "sent" || status === "approved" || status === "rejected") && !activeAgreement && (
-            <button
-              type="button"
-              onClick={handleWithdraw}
-              disabled={isPending}
-              className="self-start text-sm text-gray-600 underline hover:text-danger-600"
-            >
+            <Button type="button" variant="ghost" size="sm" icon="undo" className="self-start" onClick={handleWithdraw} disabled={isPending}>
               Withdraw proposal
-            </button>
+            </Button>
           )}
           {status === "draft" && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={isPending}
-              className="self-start text-sm text-gray-600 underline hover:text-danger-600"
-            >
+            <Button type="button" variant="ghost" size="sm" icon="delete" className="self-start" onClick={handleDelete} disabled={isPending}>
               Delete draft
-            </button>
+            </Button>
           )}
         </div>
       </CardContent>

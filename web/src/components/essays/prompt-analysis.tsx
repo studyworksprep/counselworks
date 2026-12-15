@@ -13,7 +13,7 @@ export function EssayPromptAnalysis({ analysis }: { analysis: unknown }) {
   if (!parsed.success) return null;
   const { underlying_question, what_they_want_to_see, common_pitfalls } = parsed.data;
   return (
-    <details className="mt-3 rounded-lg bg-primary-50 px-3 py-2 text-sm">
+    <details className="mt-3 callout callout-info">
       <summary className="cursor-pointer font-medium text-primary-900">
         What this prompt is really asking
       </summary>

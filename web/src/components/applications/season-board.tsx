@@ -241,7 +241,7 @@ export function WithdrawnStrip({ apps, today, pending, onMove }: ViewProps) {
           >
             <Icon name="stageWithdrawn" className="h-4 w-4" />
           </span>
-          <h2 id={`${listId}-heading`} className="text-sm font-semibold text-gray-900">
+          <h2 id={`${listId}-heading`} className="subsection-title">
             {STAGE_LABELS.withdrawn}
           </h2>
           <span

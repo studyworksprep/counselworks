@@ -115,7 +115,7 @@ function PromptAnalysisSection({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-gray-900">
+            <h3 className="subsection-title">
               Prompt analysis
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">

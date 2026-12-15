@@ -81,6 +81,12 @@ describe("design guards", () => {
     expect(offenders(/"border-b border-gray-200 px-6 py-4"/)).toEqual([]);
   });
 
+  it("uses the shared callout style for in-page notes", () => {
+    expect(
+      offenders(/rounded(-md|-lg) bg-(warning|primary|danger|success)-50 (p-3|p-4|px-3 py-2)/)
+    ).toEqual([]);
+  });
+
   it("uses the shared surface and panel styles for boxes", () => {
     expect(
       offenders(/rounded-(lg|xl) border border-gray-200( bg-white| bg-gray-50)?( p-\d)?["`]/)

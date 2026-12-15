@@ -75,7 +75,7 @@ export function MeetingSummaryEditor({ meetingId, initialSummary, canPolish }: {
         </div>
         {preview && (
           <section aria-label="Polished draft" className="space-y-3 rounded-lg border border-primary-100 bg-primary-50 p-3">
-            <h3 className="text-sm font-semibold text-gray-900">Polished draft</h3>
+            <h3 className="subsection-title">Polished draft</h3>
             <p className="whitespace-pre-wrap break-words text-sm text-gray-800">{preview}</p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" onClick={() => {

@@ -235,7 +235,7 @@ export function SeasonTimeline({
           >
             <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-gray-100 bg-gray-50 px-4 py-2.5 sm:px-5">
               <Icon name={icon} className={cn("h-4 w-4", className)} />
-              <h2 id={headingId} className="text-sm font-semibold text-gray-900">
+              <h2 id={headingId} className="subsection-title">
                 {group.title}
               </h2>
               <span

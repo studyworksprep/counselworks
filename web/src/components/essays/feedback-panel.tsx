@@ -458,7 +458,7 @@ export function FeedbackPanel({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-gray-900">Feedback</h2>
+          <h2 className="subsection-title">Feedback</h2>
           {openCount > 0 && <Badge variant="warning">{openCount} open</Badge>}
         </div>
       </CardHeader>

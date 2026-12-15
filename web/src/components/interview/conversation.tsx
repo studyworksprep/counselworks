@@ -593,7 +593,7 @@ function QuestionEditor({
         <h3 className="text-xl font-semibold leading-tight text-gray-900 sm:text-2xl">{question.text}</h3>
         {aiPrompt &&
           !["skip", "discuss", "declined", "deferred"].includes(state) && (
-            <p className="rounded-lg bg-primary-50 p-3 text-sm">
+            <p className="callout callout-info">
               AI question to explore: {aiPrompt} Write your own response if it
               helps.
             </p>

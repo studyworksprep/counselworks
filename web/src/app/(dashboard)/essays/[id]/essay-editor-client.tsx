@@ -156,7 +156,7 @@ function VersionHistoryModal({
           {selectedVersion ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-gray-900">
+                <h3 className="subsection-title">
                   Version {selectedVersion.version_number}
                 </h3>
                 <Button icon="undo"
@@ -171,7 +171,7 @@ function VersionHistoryModal({
                 </Button>
               </div>
               {selectedVersion.commentary && (
-                <div className="rounded-lg bg-warning-50 p-3">
+                <div className="callout callout-warning">
                   <p className="text-xs font-medium text-warning-800 mb-0.5">
                     Commentary
                   </p>
@@ -538,7 +538,7 @@ export function EssayEditorClient({
           {/* Status */}
           <Card>
             <CardHeader>
-              <h2 className="text-sm font-semibold text-gray-900">Status</h2>
+              <h2 className="subsection-title">Status</h2>
             </CardHeader>
             <CardContent>
               <select
@@ -559,7 +559,7 @@ export function EssayEditorClient({
               </label>
               {reviewError && <p role="alert" className="mt-2 text-sm text-danger-600">{reviewError}</p>}
               {changedSinceSubmission && latestSubmitted && (
-                <p className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+                <p className="mt-3 callout callout-warning">
                   The draft changed after version {latestSubmitted.number} was
                   submitted, so that submission is withdrawn. The student
                   needs to submit again before you can review it.
@@ -572,7 +572,7 @@ export function EssayEditorClient({
           {/* Sharing & linking */}
           <Card>
             <CardHeader>
-              <h2 className="text-sm font-semibold text-gray-900">
+              <h2 className="subsection-title">
                 Sharing &amp; Linking
               </h2>
             </CardHeader>
@@ -580,7 +580,7 @@ export function EssayEditorClient({
               <div>
                 <label
                   htmlFor="essay-visibility"
-                  className="mb-1 block text-xs font-medium text-gray-500"
+                  className="field-label"
                 >
                   Visible to
                 </label>
@@ -598,7 +598,7 @@ export function EssayEditorClient({
               <div>
                 <label
                   htmlFor="essay-college-link"
-                  className="mb-1 block text-xs font-medium text-gray-500"
+                  className="field-label"
                 >
                   For college
                 </label>
@@ -623,7 +623,7 @@ export function EssayEditorClient({
           {/* Details */}
           <Card>
             <CardHeader>
-              <h2 className="text-sm font-semibold text-gray-900">Details</h2>
+              <h2 className="subsection-title">Details</h2>
             </CardHeader>
             <CardContent>
               <dl className="space-y-2 text-sm">
@@ -667,7 +667,7 @@ export function EssayEditorClient({
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-gray-900">
+                <h2 className="subsection-title">
                   Versions
                 </h2>
                 <Button size="sm" variant="ghost" icon="due" className="px-2 py-1 text-xs" onClick={() => setShowVersions(true)}>
@@ -710,13 +710,9 @@ export function EssayEditorClient({
           {/* Danger zone */}
           <Card>
             <CardContent>
-              <button
-                onClick={handleDelete}
-                disabled={isPending}
-                className="text-sm text-danger-600 hover:text-danger-700"
-              >
+              <Button variant="ghost" size="sm" icon="delete" onClick={handleDelete} disabled={isPending}>
                 Delete Essay Draft
-              </button>
+              </Button>
               {deleteError && <p role="alert" className="mt-3 text-sm text-danger-700">{deleteError}</p>}
             </CardContent>
           </Card>

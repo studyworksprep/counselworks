@@ -128,23 +128,23 @@ export function DiscrepanciesClient({
           <p className="eyebrow">
             Pending
           </p>
-          <p className="text-2xl font-semibold text-gray-900">{pendingCount}</p>
+          <p className="font-display text-2xl font-bold text-ink-900">{pendingCount}</p>
         </div>
         <div className="tile-box px-4 py-3">
           <p className="eyebrow">
             Pending meaningful
           </p>
-          <p className="text-2xl font-semibold text-gray-900">
+          <p className="font-display text-2xl font-bold text-ink-900">
             {meaningfulCount}
           </p>
         </div>
         {triggerError && (
-          <div className="rounded-md bg-danger-50 px-3 py-2 text-sm text-danger-700">
+          <div className="callout callout-danger">
             {triggerError}
           </div>
         )}
         {triggerSuccess && (
-          <div className="rounded-md bg-success-50 px-3 py-2 text-sm text-success-700">
+          <div className="callout callout-success">
             Ingest queued — watch Inngest for progress.
           </div>
         )}
@@ -250,7 +250,7 @@ function CollegeGroup({
   return (
     <Card>
       <CardHeader>
-        <h3 className="text-sm font-semibold text-gray-900">
+        <h3 className="subsection-title">
           {group.collegeName}
         </h3>
       </CardHeader>
@@ -332,7 +332,7 @@ function FlagRow({ flag }: { flag: Flag }) {
       )}
 
       {flag.claude_assessment && (
-        <div className="mt-2 rounded-md bg-primary-50 px-3 py-2 text-sm text-primary-900">
+        <div className="mt-2 callout callout-info">
           <span className="font-medium">Claude:</span> {flag.claude_assessment}
         </div>
       )}

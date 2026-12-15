@@ -99,7 +99,7 @@ export function AidAwardsCard({
 
         <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-500">
+            <label className="field-label">
               Cost of attendance (annual)
             </label>
             <Input
@@ -207,13 +207,9 @@ export function AidAwardsCard({
                   <Badge variant={isGiftAid(award.kind) ? "success" : "default"}>
                     {formatUsd(award.annual_amount)}/yr
                   </Badge>
-                  <button
-                    onClick={() => handleDelete(award.id)}
-                    disabled={isPending}
-                    className="text-xs text-gray-500 hover:text-danger-500"
-                  >
+                  <Button size="sm" variant="ghost" icon="delete" className="px-2 py-1 text-xs" onClick={() => handleDelete(award.id)} disabled={isPending}>
                     Remove
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
