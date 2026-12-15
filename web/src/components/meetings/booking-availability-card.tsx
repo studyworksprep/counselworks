@@ -111,7 +111,7 @@ export function BookingAvailabilityCard({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="booking-timezone" className="mb-1 block text-xs font-medium text-gray-500">
+              <label htmlFor="booking-timezone" className="field-label">
                 Your timezone
               </label>
               <select
@@ -127,7 +127,7 @@ export function BookingAvailabilityCard({
               </select>
             </div>
             <div>
-              <label htmlFor="booking-slot" className="mb-1 block text-xs font-medium text-gray-500">
+              <label htmlFor="booking-slot" className="field-label">
                 Meeting length
               </label>
               <select
@@ -143,7 +143,7 @@ export function BookingAvailabilityCard({
               </select>
             </div>
             <div>
-              <label htmlFor="booking-notice" className="mb-1 block text-xs font-medium text-gray-500">
+              <label htmlFor="booking-notice" className="field-label">
                 Minimum notice (hours)
               </label>
               <input
@@ -156,7 +156,7 @@ export function BookingAvailabilityCard({
               />
             </div>
             <div>
-              <label htmlFor="booking-horizon" className="mb-1 block text-xs font-medium text-gray-500">
+              <label htmlFor="booking-horizon" className="field-label">
                 Bookable up to (days ahead)
               </label>
               <input
@@ -169,7 +169,7 @@ export function BookingAvailabilityCard({
               />
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="booking-location" className="mb-1 block text-xs font-medium text-gray-500">
+              <label htmlFor="booking-location" className="field-label">
                 Location or video link (added to every booked meeting)
               </label>
               <input
@@ -230,7 +230,7 @@ function WeekdayRow({
         aria-label={`${label} start`}
         defaultValue={window ? minutesToTime(window.start_minute) : DEFAULT_WINDOW.start}
         disabled={!on}
-        className="rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+        className="control px-2 py-1"
       />
       <span className="text-gray-500">to</span>
       <input
@@ -239,7 +239,7 @@ function WeekdayRow({
         aria-label={`${label} end`}
         defaultValue={window ? minutesToTime(window.end_minute) : DEFAULT_WINDOW.end}
         disabled={!on}
-        className="rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50 disabled:text-gray-400"
+        className="control px-2 py-1"
       />
     </div>
   );

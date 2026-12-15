@@ -335,7 +335,7 @@ export function ApplicationDetailClient({
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <label
                     htmlFor="link-essay-select"
-                    className="mb-1 block text-xs font-medium text-gray-500"
+                    className="field-label"
                   >
                     Link an existing essay
                   </label>

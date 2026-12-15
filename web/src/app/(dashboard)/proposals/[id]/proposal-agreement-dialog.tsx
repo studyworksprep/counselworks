@@ -144,7 +144,7 @@ export function ProposalAgreementDialog({ proposalId, conversion, family, onClos
             </div>
             <AgreementTermsEditor terms={terms} onChange={setTerms} todayIso={conversion.todayIso} />
             <section className="panel p-4">
-              <h3 className="text-sm font-semibold text-gray-900">Standard service agreement</h3>
+              <h3 className="subsection-title">Standard service agreement</h3>
               {conversion.standardTemplate ? <>
                 <p className="mt-1 text-sm font-medium text-gray-800">{conversion.standardTemplate.name}</p>
                 <p className="mt-2 text-sm leading-relaxed text-gray-600">Your firm&apos;s standard contract wording is used automatically. The agreement stands on its own; the covering email explains that it follows the approved proposal.</p>

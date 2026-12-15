@@ -396,7 +396,7 @@ function AssistanceDialog({
       }
     >
       <section aria-label="Essay planning assistance" className="space-y-4">
-        <p className="rounded-lg bg-primary-50 p-3 text-sm leading-6">
+        <p className="callout callout-info leading-6">
           AI suggests possible connections and questions. You choose the
           experience, meaning and language. It does not write your essay.
           Suggestions stay private to the requester; saved working drafts follow
@@ -691,7 +691,7 @@ function AssistanceDialog({
                         </article>
                       )}
                       {!!(story?.gaps ?? outline?.gaps)?.length && (
-                        <div className="rounded-lg bg-warning-50 p-3 text-sm">
+                        <div className="callout callout-warning">
                           <p className="font-medium">
                             Questions and evidence still needed
                           </p>

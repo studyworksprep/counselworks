@@ -57,7 +57,7 @@ function SectionCard({
   return (
     <Card>
       <CardHeader>
-        <h2 className="font-semibold text-gray-900">{title}</h2>
+        <h2 className="subsection-title">{title}</h2>
         {hint && <p className="mt-0.5 text-sm text-gray-500">{hint}</p>}
       </CardHeader>
       <CardContent className="space-y-4">{children}</CardContent>
@@ -455,7 +455,7 @@ export function ProposalForm({
           <div className="space-y-4 lg:sticky lg:top-6">
             <Card>
               <CardHeader>
-                <h2 className="font-semibold text-gray-900">Summary</h2>
+                <h2 className="subsection-title">Summary</h2>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
                 <dl className="space-y-1">

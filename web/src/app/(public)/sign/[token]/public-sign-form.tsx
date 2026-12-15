@@ -38,7 +38,7 @@ export function PublicSignForm({
   return (
     <Card>
       <CardHeader>
-        <h3 className="text-sm font-semibold text-gray-900">
+        <h3 className="subsection-title">
           Sign this agreement, {recipientName}
         </h3>
       </CardHeader>

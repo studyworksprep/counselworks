@@ -154,7 +154,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
                 data.today,
                 app?.stage ?? null,
               ) && (
-                <p className="rounded-lg bg-warning-50 p-3 text-sm font-medium text-warning-800">
+                <p className="callout callout-warning">
                   {deadlineAttention(
                     school.deadline,
                     data.today,
@@ -164,7 +164,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
               )}
               {(school.coverage == null ||
                 school.coverage === "needs_review") && (
-                <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+                <p className="callout callout-warning">
                   Requirements need verification. Check the official application
                   with your counselor.
                 </p>
@@ -332,7 +332,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
       )}
       {unlinkedCards.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Other applications</h2>
+          <h2 className="section-title">Other applications</h2>
           {unlinkedCards.map(({ app, essays, tasks }) => (
             <article
               key={app.id}
@@ -346,7 +346,7 @@ export function ApplicationReadiness({ data }: { data: Data }) {
                   : "Deadline not recorded"}
               </p>
               {deadlineAttention(app.deadline, data.today, app.stage) && (
-                <p className="rounded-lg bg-warning-50 p-3 text-sm font-medium text-warning-800">
+                <p className="callout callout-warning">
                   {deadlineAttention(app.deadline, data.today, app.stage)}
                 </p>
               )}

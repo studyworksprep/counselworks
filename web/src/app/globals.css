@@ -215,6 +215,23 @@
     @apply mt-0.5 font-semibold text-gray-900;
   }
 
+  /* A short in-page note that is not live feedback (use Alert for that). */
+  .callout {
+    @apply rounded-xl bg-canvas px-4 py-3 text-sm text-gray-700;
+  }
+  .callout-warning {
+    @apply bg-warning-50 text-warning-800;
+  }
+  .callout-info {
+    @apply bg-primary-50 text-primary-900;
+  }
+  .callout-danger {
+    @apply bg-danger-50 text-danger-700;
+  }
+  .callout-success {
+    @apply bg-success-50 text-success-700;
+  }
+
   /* A calendar-page date: month over day (two spans). */
   .date-tile {
     @apply flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[10px] bg-primary-100 text-primary-800 ring-1 ring-inset ring-primary-200;

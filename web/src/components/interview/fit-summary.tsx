@@ -124,7 +124,7 @@ export function FitSummary({
       </>
       )}
       {conflicts.length > 0 && (
-        <div className="mt-4 rounded-lg bg-warning-50 p-3 text-sm">
+        <div className="mt-4 callout callout-warning">
           <h3 className="font-semibold">Where a parent and the student differ</h3>
           <ul className="mt-2 space-y-2">
             {conflicts.map((c, i) => (

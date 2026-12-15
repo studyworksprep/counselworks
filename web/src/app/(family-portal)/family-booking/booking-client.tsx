@@ -151,16 +151,18 @@ export function BookingClient({
             <LinkButton href="/family-dashboard" size="sm" icon="dashboard">
               Back to dashboard
             </LinkButton>
-            <button
+            <Button
               type="button"
               onClick={() => {
                 setBooked(null);
                 setSelection(null);setNote('');setError(null);
               }}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              variant="outline"
+              size="sm"
+              icon="add"
             >
               Book another
-            </button>
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -172,12 +174,12 @@ export function BookingClient({
       <div className="space-y-6 lg:col-span-2">
         <Card>
           <CardHeader>
-            <h2 className="font-semibold text-gray-900">Who is this meeting for?</h2>
+            <h2 className="subsection-title">Who is this meeting for?</h2>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="booking-student" className="mb-1 block text-xs font-medium text-gray-500">
+                <label htmlFor="booking-student" className="field-label">
                   Student
                 </label>
                 <select
@@ -195,7 +197,7 @@ export function BookingClient({
                 </select>
               </div>
               <div>
-                <label htmlFor="booking-counselor" className="mb-1 block text-xs font-medium text-gray-500">
+                <label htmlFor="booking-counselor" className="field-label">
                   Counselor
                 </label>
                 <select
@@ -222,7 +224,7 @@ export function BookingClient({
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold text-gray-900">Open times</h2>
+                <h2 className="subsection-title">Open times</h2>
                 <span className="text-xs text-gray-500">
                   {slotMinutes ? `${slotMinutes}-minute meetings · ` : ""}
                   times in {tz.replaceAll("_", " ")} (local time at each appointment)
@@ -259,7 +261,7 @@ export function BookingClient({
       <div ref={confirmRef} tabIndex={-1} className="min-w-0 self-start rounded-xl focus-visible:outline-2 focus-visible:outline-primary-600 lg:sticky lg:top-4">
         <Card>
           <CardHeader>
-            <h2 className="font-semibold text-gray-900">Confirm your meeting</h2>
+            <h2 className="subsection-title">Confirm your meeting</h2>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleConfirm} className="space-y-3">
@@ -291,7 +293,7 @@ export function BookingClient({
                   </label>
                 )}
                 <div>
-                  <label htmlFor="booking-note" className="mb-1 block text-xs font-medium text-gray-500">
+                  <label htmlFor="booking-note" className="field-label">
                     Anything your counselor should know? (optional)
                   </label>
                   <textarea

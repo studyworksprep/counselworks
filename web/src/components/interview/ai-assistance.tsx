@@ -81,7 +81,7 @@ export function InterviewAiAssistance({ data, recipientId, onRecipient, stage, h
   function changeMode(value: AssistanceMode) {setMode(value);setSelected([]);}
   const canAct = !hasUnsaved && !pending;
   return <section aria-labelledby="interview-ai-heading" className="space-y-5">
-    <div><h2 id="interview-ai-heading" className="text-xl font-semibold">Interview assistance</h2>
+    <div><h2 id="interview-ai-heading" className="section-title">Interview assistance</h2>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600">Explore a response, notice a possible story, or connect confirmed experiences. AI suggestions can be mistaken. You review every suggestion; nothing is confirmed or shared automatically.</p>
     </div>
     {data.kind === "staff" && <Select id={`${id}-respondent`} label="Interview to support" value={recipientId} disabled={!canAct} onChange={e=>{onRecipient(e.target.value);setWorkspace(undefined);setMode("questions");setSelected([]);}} options={data.respondents.map(r=>({value:r.id,label:`${r.name} — ${r.kind}`}))}/>}

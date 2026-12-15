@@ -52,7 +52,7 @@ export function ProposalApproveForm({ approve, reject, firmName, parentFirstName
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary-700">The next step</p>
           <h2 className="font-serif text-2xl leading-snug text-primary-900">{mode === "approve" ? `Ready to move forward, ${parentFirstName}?` : "Let's make sure it's right for you."}</h2>
           <p className="mt-3 text-sm leading-7 text-gray-600">{mode === "approve" ? `Let ${firmName} know you'd like to move forward so they can prepare a separate service agreement for your review.` : "Share the problem you see or the changes you'd like. Your counselor will receive your feedback and can prepare a revised proposal."}</p>
-          {mode === "approve" && <p className="mt-4 rounded-lg bg-primary-50 p-4 text-sm font-semibold leading-relaxed text-primary-900">This step does not sign a contract. You&apos;ll review and sign the service agreement separately.</p>}
+          {mode === "approve" && <p className="mt-4 callout callout-info font-semibold leading-relaxed text-primary-900">This step does not sign a contract. You&apos;ll review and sign the service agreement separately.</p>}
         </div>
         {saved ? (
           <div role="status" className="self-center rounded-xl bg-primary-50 p-5 text-sm text-primary-900">{mode === "approve" ? "Thank you — your go-ahead has been saved. No contract has been signed. Your service agreement comes next." : "Proposal rejected. Your feedback has been saved for your counselor."}</div>

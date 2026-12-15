@@ -139,7 +139,7 @@ function OutlineEditor({
         <Hidden name="content" value={JSON.stringify(content)} />
         <Hidden name="context" value={JSON.stringify(data.context)} />
         {canImport && (
-          <div className="rounded-lg bg-primary-50 p-3 text-sm">
+          <div className="callout callout-info">
             <p>
               An earlier counselor outline is available as historical reference.
               It has no verified source citations and may contain suggested
@@ -424,7 +424,7 @@ function OutlineEditor({
         ) : (
           <>
             <Hidden name="review" value="draft" />
-            <p className="rounded-lg bg-primary-50 p-3 text-sm">
+            <p className="callout callout-info">
               The student and counseling team can see this working outline.
               Counselor saves require a fresh student review and pause parent
               access.
@@ -557,13 +557,13 @@ export function EssayWritingContext({
           </p>
         </details>
         {data.requirementsChanged && (
-          <p className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+          <p className="mt-3 callout callout-warning">
             Published requirements changed. Compare them with the preserved
             assignment on the planning board before finalizing.
           </p>
         )}
         {!family && (data.sourcesStale || data.materialNeedsReview) && (
-          <p className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+          <p className="mt-3 callout callout-warning">
             The connected material needs another review. Confirm the bank
             entries and response plan before finalizing this essay.
           </p>
@@ -638,7 +638,7 @@ export function EssayWritingContext({
           )}
         </div>
         {data.outlineStale && (
-          <p className="mt-3 rounded-lg bg-warning-50 p-3 text-sm text-warning-800">
+          <p className="mt-3 callout callout-warning">
             The plan, prompt or source material changed. Review and save the
             outline again before finalizing; parent access is paused.
           </p>

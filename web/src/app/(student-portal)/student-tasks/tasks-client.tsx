@@ -79,7 +79,7 @@ export function AddPersonalTaskForm() {
       className="flex flex-wrap items-end gap-2"
     >
       <div className="flex-1 min-w-48">
-        <label className="mb-1 block text-xs font-medium text-gray-500">
+        <label className="field-label">
           Add a personal task
         </label>
         <input
