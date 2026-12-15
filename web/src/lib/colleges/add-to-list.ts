@@ -39,7 +39,16 @@ export async function insertStudentCollege(
   if (canDecideCollegeSuggestions(ctx.role)) {
     const resolved = await db
       .from("student_college_suggestions")
-      .update({ status: "added", student_college_id: data.id, decision_note: input.suggestionNote ?? "" })
+      // The decider is written here as well as by the guard trigger: under
+      // the service-role client the trigger returns early, and the table's
+      // check constraint rejects a decision that has no decider.
+      .update({
+        status: "added",
+        student_college_id: data.id,
+        decision_note: input.suggestionNote ?? "",
+        decided_by_user_id: ctx.dbUserId,
+        decided_at: new Date().toISOString(),
+      })
       .eq("firm_id", ctx.firmId)
       .eq("student_id", input.studentId)
       .eq("college_id", input.collegeId)

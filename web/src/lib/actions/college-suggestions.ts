@@ -66,7 +66,8 @@ export async function suggestCollege(form: FormData): Promise<Result> {
     const saved = existing.data
       ? await db
           .from("student_college_suggestions")
-          .update({ status: "pending", note: input.data.note })
+          // Earlier decision cleared here too: see insertStudentCollege.
+          .update({ status: "pending", note: input.data.note, decided_by_user_id: null, decided_at: null, decision_note: "", student_college_id: null })
           .eq("firm_id", ctx.firmId)
           .eq("id", existing.data.id)
           .eq("status", existing.data.status)
@@ -176,7 +177,8 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
     } else {
       const { data, error } = await db
         .from("student_college_suggestions")
-        .update({ status: "declined", decision_note: p.note })
+        // Decider set here too: see insertStudentCollege.
+        .update({ status: "declined", decision_note: p.note, decided_by_user_id: ctx.dbUserId, decided_at: new Date().toISOString() })
         .eq("firm_id", ctx.firmId)
         .eq("id", p.id)
         .eq("status", "pending")
