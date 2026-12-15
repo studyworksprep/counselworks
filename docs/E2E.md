@@ -9,11 +9,9 @@ against a real database and real Clerk dev-instance sessions.
 run), so `npm run test:e2e` stays green everywhere until the pieces below
 exist.
 
-**Currently manual-only in CI (since 2026-12-14).** The `e2e` job runs only
-when the CI workflow is started by hand from the Actions tab ("Run workflow"),
-not on pushes or pull requests. This was switched at the owner's request while
-no live students or families use the service; remove the `event_name`
-condition on the job in `.github/workflows/ci.yml` to gate changes again.
+The `e2e` job runs on every push to main and every pull request, and can also
+be started by hand from the Actions tab ("Run workflow"). It was manual-only
+from 2026-12-14 to 2026-12-15 during the theme rollout.
 
 ## How auth works (no UI scraping, no emails)
 
