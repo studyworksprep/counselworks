@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import { ToastProvider } from "@/components/ui/toast";
+import { clerkAppearance, clerkLocalization } from "@/components/brand/clerk-appearance";
 import "./globals.css";
 
 // Brand typefaces: Inter for text, Playfair Display for page and card
@@ -39,6 +40,8 @@ export default function RootLayout({
       signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/dashboard"
       signUpFallbackRedirectUrl="/dashboard"
+      appearance={clerkAppearance}
+      localization={clerkLocalization}
     >
       <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
         <body className="min-h-screen">
