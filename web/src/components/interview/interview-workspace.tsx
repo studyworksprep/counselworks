@@ -160,17 +160,25 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
  }
  const quietNavigation = view==="interview" && data.kind!=="staff";
  const inactiveVariant = quietNavigation ? "ghost" : "outline";
+ // Beside the question the current view is a quiet outline, not a filled chip.
+ const activeVariant = quietNavigation ? "outline" : "primary";
  const viewNavigation = (<div className="flex flex-wrap gap-2" role="group" aria-label="Interview workspace views">
-   <Button size={quietNavigation?"sm":undefined} icon="interview" variant={view==="interview"?"primary":inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>{setQuestionTarget(undefined);setView("interview");})}>Interview</Button>
-   <Button size={quietNavigation?"sm":undefined} icon="interview" variant={view==="bank"?"primary":inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("bank"))}>{data.kind==="parent"?"Shared story bank":"Story and narrative bank"}</Button>
-   <Button size={quietNavigation?"sm":undefined} icon="interview" variant={view==="strategy"?"primary":inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("strategy"))}>Strategy brief</Button>
-   {(data.kind!=="staff"||data.canCounsel)&&<Button size={quietNavigation?"sm":undefined} icon="ai" variant={view==="assistance"?"primary":inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("assistance"))}>AI interview assistance</Button>}
+   <Button size={quietNavigation?"sm":undefined} icon="interview" variant={view==="interview"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>{setQuestionTarget(undefined);setView("interview");})}>Interview</Button>
+   <Button size={quietNavigation?"sm":undefined} icon="essays" variant={view==="bank"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("bank"))}>{data.kind==="parent"?"Shared story bank":"Story and narrative bank"}</Button>
+   <Button size={quietNavigation?"sm":undefined} icon="finalReview" variant={view==="strategy"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("strategy"))}>Strategy brief</Button>
+   {(data.kind!=="staff"||data.canCounsel)&&<Button size={quietNavigation?"sm":undefined} icon="ai" variant={view==="assistance"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("assistance"))}>AI interview assistance</Button>}
    {!dirty&&<LinkButton size="sm" variant={inactiveVariant} icon="essayPlanning" href={essayPlanningPath(data.student.id,data.kind==="parent"?"family":data.kind==="student"?"student":"staff")}>Essay planning board</LinkButton>}
   </div>);
  const stageNavigation = (<nav aria-label="Interview stages" className="grid grid-cols-3 gap-2 sm:gap-3">{STAGES.map(s=><button key={s.id} type="button" disabled={dirty} aria-current={stage===s.id?"step":undefined} onClick={()=>navigate(()=>setStage(s.id))} className={`rounded-xl border p-3 text-left disabled:opacity-50 sm:p-4 ${stage===s.id?"border-primary-500 bg-primary-50":"border-gray-200 bg-white"}`}>
     <span className="text-xs font-medium text-primary-700">Stage {s.id}</span><span className="mt-1 block text-sm font-semibold sm:text-base">{s.title}</span><span className={quietNavigation?"sr-only":"mt-1 hidden text-xs text-gray-600 sm:block"}>{data.checkpoints.some(c=>c.respondent_user_id===respondent&&c.stage===s.id)?"Reviewed before · revisit anytime":s.description}</span>
    </button>)}</nav>);
- return <div className="space-y-7">
+ // The respondent's focused view: a slim stage stepper above the question.
+ // Names keep the "Stage N" prefix for screen readers and tests.
+ const stageStepper = (<nav aria-label="Interview stages"><ol className="grid grid-cols-3 gap-2 sm:gap-3">{STAGES.map(s=>{const active=stage===s.id,visited=data.checkpoints.some(c=>c.respondent_user_id===respondent&&c.stage===s.id);return <li key={s.id}><button type="button" disabled={dirty} aria-current={active?"step":undefined} onClick={()=>navigate(()=>setStage(s.id))} className="group block w-full rounded-md pb-1 text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-500">
+   <span aria-hidden className={`block h-1 rounded-full transition-colors ${active?"bg-primary-600":visited?"bg-primary-200":"bg-gray-200 group-hover:bg-gray-300"}`}/>
+   <span className="mt-2 flex items-baseline gap-1.5 text-xs sm:text-sm"><span className={`font-semibold tabular-nums ${active?"text-primary-700":"text-gray-500"}`}><span className="sr-only">Stage </span>{s.id}</span>{" "}<span className={active?"font-medium text-gray-900":"text-gray-500 group-hover:text-gray-700"}>{s.title}</span></span>
+  </button></li>;})}</ol></nav>);
+ return <div className={quietNavigation?"mx-auto max-w-2xl space-y-4 sm:space-y-6":"space-y-7"}>
   {(view!=="interview"||data.kind==="staff")&&view!=="strategy"&&view!=="assistance"&&<div className="rounded-xl border border-primary-100 bg-primary-50 p-5">
    <p className="text-sm font-medium text-primary-900">{data.kind==="parent"?"Your perspective matters. Your student's voice stays their own.":"You do not need an impressive story or a settled plan."}</p>
    <p className="mt-2 max-w-4xl text-sm leading-6 text-gray-700">Take one question at a time. Notes, choices and uncertainty are welcome. New student responses start shared with parents or guardians; uncheck parent access for any answer. Earlier sharing choices and parent interview defaults stay as you set them.</p>
@@ -181,6 +189,7 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
   {view==="assistance"?<InterviewAiAssistance data={data} recipientId={respondent} onRecipient={setRespondent} stage={stage} hasUnsaved={dirty} onDirty={changeDirty} onView={setView} onQuestion={(key,prompt)=>{setAiQuestion({key,prompt});const q=questionFor(key,selectedKind);if(!q)return;setStage(q.stage);setSection(q.section);setView("interview");setQuestionTarget(key);setQuestionNavigation(n=>n+1);const answer=ownAnswers.find(a=>a.question_key===key);setSourceTarget(answer?`interview-answer-${answer.id}`:`interview-question-${key}`);}}/>:view==="strategy"?<StrategyBrief data={data} onSource={openStrategySource} onDirty={changeDirty} hasUnsaved={dirty}/>:view==="interview"?<>
    {data.kind==="staff"&&<Select id="interview-respondent" label="Whose interview?" value={respondent} disabled={dirty} onChange={e=>setRespondent(e.target.value)} options={data.respondents.map(r=>({value:r.id,label:`${r.name} — ${r.kind==="student"?"Student interview":"Parent interview"}`}))}/>}
    {!quietNavigation && stageNavigation}
+   {quietNavigation && stageStepper}
    {data.kind!=="staff"?<Conversation aiQuestion={aiQuestion} data={data} stage={stage} onStage={setStage} targetKey={questionTarget} targetRevision={questionNavigation} onDirty={changeDirty} onStory={a=>setEditor({kind:"story",source:a})}/>:<>
    <section className="space-y-4" aria-labelledby="interview-stage-title">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="interview-stage-title" className="section-title">{STAGES[stage-1].title}</h2><p className="mt-1 text-sm text-gray-500">{ownAnswers.filter(a=>stageQuestions.some(q=>q.key===a.question_key)).length} of {stageQuestions.length} questions visited · All questions are optional</p></div>{checkpoint&&<p className="text-xs text-gray-500">{reviewed?"Reviewed":"Updated since your review"} · {new Date(checkpoint.reviewed_at).toLocaleDateString()}</p>}</div>
@@ -191,13 +200,16 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
      <Hidden name="student_id" value={data.student.id}/><Hidden name="stage" value={stage}/><p className="text-xs text-gray-500">You can return to any response later. Reviewing a stage does not share answers or confirm stories automatically.</p>
     </ActionForm>}
    </section></>}
-   {quietNavigation && <div className="space-y-4">{stageNavigation}{viewNavigation}</div>}
-   <FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>
-   {data.kind!=="staff"&&!dirty&&<ActionForm action={reviewInterviewStage} label={stage===3?"Finish my interview review":"Mark this stage reviewed"}><Hidden name="student_id" value={data.student.id}/><Hidden name="stage" value={stage}/><p className="text-xs text-gray-500">Reviewing does not share answers or confirm stories.</p></ActionForm>}
-
-   {data.kind!=="staff"&&data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
+   {quietNavigation?<section aria-labelledby="interview-more" className="space-y-4 border-t border-gray-200 pt-6">
+    <h2 id="interview-more" className="eyebrow font-sans">More in your interview</h2>
+    {viewNavigation}
+    <FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>
+    {data.kind!=="staff"&&data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
+    {!dirty&&<div><ActionForm action={reviewInterviewStage} variant="outline" label={stage===3?"Finish my interview review":"Mark this stage reviewed"}><Hidden name="student_id" value={data.student.id}/><Hidden name="stage" value={stage}/><p className="text-sm text-gray-600">Done with {STAGES[stage-1].title.toLowerCase()} for now? Reviewing does not share answers or confirm stories, and you can come back anytime.</p></ActionForm></div>}
+   </section>:<FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>}
   </>:<StoryBank data={data} onEdit={(kind,entry)=>setEditor({kind,entry})}/>}
-  <Followups data={data} source={followupSource} onCloseSource={()=>setFollowupSource(undefined)}/>
+  {/* An empty follow-up list only adds noise beside the current question. */}
+  {(!quietNavigation||data.followups.length>0)&&<Followups data={data} source={followupSource} onCloseSource={()=>setFollowupSource(undefined)}/>}
   {editor&&<BankEditor data={data} entry={editor.entry} source={editor.source} kind={editor.kind} onClose={()=>setEditor(null)}/>}
  </div>;
 }

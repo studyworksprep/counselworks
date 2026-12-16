@@ -138,7 +138,7 @@ export function Conversation({
   return (
     <div className="space-y-5">
       {!started ? (
-        <section className="mx-auto max-w-2xl rounded-xl border border-primary-100 bg-white p-6 sm:p-8">
+        <section className="surface p-6 sm:p-8">
           <p className="text-xs font-medium uppercase tracking-wide text-primary-700">
             A conversation, at your pace
           </p>
@@ -255,13 +255,27 @@ export function Conversation({
             </section>
           ) : (
             question && (
-              <section className="mx-auto max-w-2xl space-y-3">
-                <div className="space-y-1">
+              <section className="surface overflow-hidden">
+                <div className="space-y-2.5 px-5 pt-4 sm:px-8 sm:pt-7">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h2 tabIndex={-1} ref={heading} className="scroll-mt-20 text-sm font-medium text-gray-700">{intro?.title ?? "Interview"}</h2>
+                    {/* Focused programmatically on each new question so screen
+                        readers announce it; the card itself shows where focus is. */}
+                    <h2 tabIndex={-1} ref={heading} className="eyebrow scroll-mt-24 font-sans text-primary-700 outline-none">{intro?.title ?? "Interview"}</h2>
                     <span className="text-xs tabular-nums text-gray-500">Question {categoryIndex + 1} of {category.length}</span>
                   </div>
-                  <progress aria-label="Progress within this topic" value={categoryIndex + 1} max={category.length} className="block h-1 w-full accent-primary-600" />
+                  <div
+                    role="progressbar"
+                    aria-label="Progress within this topic"
+                    aria-valuemin={1}
+                    aria-valuemax={category.length}
+                    aria-valuenow={categoryIndex + 1}
+                    className="h-1 overflow-hidden rounded-full bg-gray-100"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary-600 transition-[width] duration-300"
+                      style={{ width: `${((categoryIndex + 1) / Math.max(category.length, 1)) * 100}%` }}
+                    />
+                  </div>
                 </div>
                 <QuestionEditor
                   aiPrompt={
@@ -327,32 +341,33 @@ export function Conversation({
               </section>
             )
           )}
-          <div className="mx-auto max-w-2xl space-y-2 border-t border-gray-200 pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-gray-500">
+          <div className="space-y-1 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <p className="text-xs text-gray-500 sm:text-sm">
                 {answers.filter((a) => a.state === "answered").length} answered ·{" "}
                 {answers.filter((a) => a.state === "deferred").length} to revisit
                 · Every question is optional
               </p>
               <Button
                 variant="ghost"
+                size="sm"
                 disabled={dirty}
                 onClick={() => {
                   setReview((v) => !v);
                 }}
               >
-                {" "}
                 {review ? "Return to conversation" : "Review answers and sharing"}
               </Button>
             </div>
             <details className="text-gray-600">
-              <summary className="cursor-pointer text-sm font-medium">
+              <summary className="cursor-pointer py-1 text-sm text-gray-600 hover:text-gray-900">
                 Topics in this stage
               </summary>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 mb-3 flex flex-wrap gap-2">
                 {sections.map((section) => (
                   <Button
                     key={section}
+                    size="sm"
                     variant="outline"
                     disabled={dirty}
                     onClick={() =>
@@ -582,15 +597,15 @@ function QuestionEditor({
           : `interview-question-${question.key}`
       }
       tabIndex={-1}
-      className="surface p-5 sm:p-7"
+      className="px-5 pb-5 pt-3 outline-none sm:px-8 sm:pb-7 sm:pt-5"
       onSubmit={(e) => {
         e.preventDefault();
         save("next");
       }}
     >
-      <fieldset disabled={pending} className="min-w-0 space-y-3">
+      <fieldset disabled={pending} className="min-w-0 space-y-4">
         <legend className="sr-only">{question.text}</legend>
-        <h3 className="text-xl font-semibold leading-tight text-gray-900 sm:text-2xl">{question.text}</h3>
+        <h3 className="text-xl font-semibold leading-snug text-gray-900 sm:text-[1.625rem]">{question.text}</h3>
         {aiPrompt &&
           !["skip", "discuss", "declined", "deferred"].includes(state) && (
             <p className="callout callout-info">
@@ -750,9 +765,9 @@ function QuestionEditor({
             )}
           </>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <Button icon="back"
-            variant="outline"
+            variant="ghost"
             type="button"
             disabled={!canBack || dirty}
             onClick={onBack}
