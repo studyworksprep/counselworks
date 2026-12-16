@@ -57,6 +57,7 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `detail-grid` | Facts about one record, label over value on soft insets (a `dl` of `div > dt + dd`); used by the task page and the meeting dialog |
 | `date-tile` | A calendar-page date, month over day (two spans); `data-tone="warning"` for deadlines |
 | `callout` (+ `callout-warning` / `-info` / `-danger` / `-success`) | A short in-page note that is not live feedback; use `Alert` for feedback after an action |
+| `auth-panel` | The dark brand panel beside the sign-in and sign-up forms. The Clerk widgets themselves are themed in `components/brand/clerk-appearance.ts`, which restates the theme tokens as plain colors |
 | `panel` | An outlined group nested inside a card (no fill, no shadow) |
 | `row-link` + `row-arrow` | A list row that is itself a link (add `group`) |
 | `list-row`, `row-list` | A list row holding its own controls; `data-done="true"` mutes it |

@@ -215,6 +215,13 @@
     @apply mt-0.5 font-semibold text-gray-900;
   }
 
+  /* The brand panel beside the sign-in and sign-up forms. */
+  .auth-panel {
+    background:
+      radial-gradient(60rem 30rem at 110% -10%, color-mix(in srgb, var(--color-primary-500) 55%, transparent), transparent 60%),
+      linear-gradient(160deg, var(--color-ink-800), var(--color-ink-900));
+  }
+
   /* A short in-page note that is not live feedback (use Alert for that). */
   .callout {
     @apply rounded-xl bg-canvas px-4 py-3 text-sm text-gray-700;
