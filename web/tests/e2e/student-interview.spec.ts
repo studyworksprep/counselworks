@@ -48,7 +48,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    }
   }
   if(await page.getByRole("button",{name:"Review answers and sharing",exact:true}).isVisible()) {
-   const topics=page.locator("details").filter({has:page.getByText("Topics in this stage",{exact:true})});if(!await topics.evaluate(e=>(e as HTMLDetailsElement).open))await topics.locator("summary").click();
+   // The outline is a side panel on wide screens and behind "All topics" on narrow ones.
+   const jump=page.getByLabel("Go to a question",{exact:true});if(!await jump.isVisible())await page.getByRole("button",{name:"All topics",exact:true}).click();
    await page.getByLabel("Go to a question",{exact:true}).selectOption(key);
    const card=page.locator(`form[data-question="${key}"]`);
    if (expandOptions){

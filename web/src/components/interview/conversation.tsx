@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { ChevronRightIcon } from "@/components/icons";
+import { ActionForm, Hidden } from "./action-form";
+import { interviewProgress, resumeIn, type InterviewProgress } from "@/lib/interview/progress";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { reviewInterviewStage, saveInterviewAnswer } from "@/lib/actions/interview";
@@ -33,6 +38,10 @@ export function Conversation({
   targetRevision,
   onStory,
   aiQuestion,
+  onView,
+  planningHref,
+  notice,
+  children,
 }: {
   data: InterviewWorkspace;
   stage: number;
@@ -42,6 +51,13 @@ export function Conversation({
   targetRevision?: number;
   aiQuestion?: { key: string; prompt: string };
   onStory: (a: InterviewAnswer) => void;
+  /** Opens another view of the workspace from the finished-interview screen. */
+  onView: (view: "bank" | "strategy") => void;
+  planningHref: string;
+  /** Shown above the question, e.g. a waiting counselor follow-up. */
+  notice?: ReactNode;
+  /** Secondary material for the same column, below the question. */
+  children?: ReactNode;
 }) {
   const kind = data.kind === "parent" ? "parent" : "student",
     router = useRouter();
@@ -53,6 +69,7 @@ export function Conversation({
     if (!answers.some((old) => old.question_key === a.question_key))
       answers.push(a);
   const active = activeQuestions(kind, answers);
+  const progress = interviewProgress(kind, answers);
   const [current, setCurrent] = useState("");
   const stageQuestions = active.filter((q) => q.stage === stage);
   const archived = questionsFor(kind).find(
@@ -69,7 +86,10 @@ export function Conversation({
     (c) => c.respondent_user_id === data.actorId && c.stage === 1,
   );
   const [milestone, setMilestone] = useState<InterviewQuestion | null | false>(false);
+  // `wrap` is the screen after the last question: what is still open, or,
+  // once everything is settled, what the finished interview is for.
   const [review, setReview] = useState(false),
+    [wrap, setWrap] = useState(false),
     [dirty, setDirty] = useState(false),
     [started, setStarted] = useState(false);
   const cursorKey = `cw-interview-v2:${data.actorId}:${data.student.id}`;
@@ -81,10 +101,12 @@ export function Conversation({
       key = localStorage.getItem(cursorKey);
     } catch {}
     const saved = active.find((q) => q.key === key);
+    const target = targetKey ? active.find((q) => q.key === targetKey) : null;
     const next =
-      (targetKey ? active.find((q) => q.key === targetKey) : null) ??
+      target ??
       saved ??
       active.find((q) => !answers.some((a) => a.question_key === q.key)) ??
+      progress.nextOpen ??
       active[0];
     const timeout = window.setTimeout(() => {
       if (next) {
@@ -92,6 +114,8 @@ export function Conversation({
         onStage(next.stage);
       }
       setStarted(answers.length > 0 || !!targetKey);
+      // A finished interview opens on its summary, not on an old question.
+      setWrap(!target && progress.complete);
     }, 0);
     return () => window.clearTimeout(timeout);
     // Resume once; later response refreshes must not move a person mid-answer.
@@ -104,6 +128,7 @@ export function Conversation({
       const q = questionFor(targetKey, kind);
       if (q) onStage(q.stage);
       setReview(false);
+      setWrap(false);
       setStarted(true);
     }, 0);
     return () => window.clearTimeout(timeout);
@@ -116,52 +141,106 @@ export function Conversation({
     }
   }, [cursorKey, current, question, review]);
   const heading = useRef<HTMLHeadingElement>(null);
+  // Follow the person's own moves only: opening the page must not scroll past
+  // the tabs to the question or the summary.
+  const moved = useRef(false);
   useEffect(() => {
-    if (started) {
+    if (started && moved.current) {
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: "start" });
     }
-  }, [question?.key, review, started, milestone]);
+  }, [question?.key, review, wrap, started, milestone]);
   function go(q: InterviewQuestion) {
+    moved.current = true;
     setMilestone(false);
     setCurrent(q.key);
     onStage(q.stage);
     setReview(false);
+    setWrap(false);
     setStarted(true);
   }
-  const sections = [...new Set(stageQuestions.map((q) => q.section))];
   const category = stageQuestions.filter(
     (q) => q.section === question?.section,
   );
   const categoryIndex = category.findIndex((q) => q.key === question?.key);
   const intro = TOPIC_INTROS[question?.section ?? ""];
+  const asking = started && !review && !wrap && milestone === false;
   return (
-    <div className="space-y-5">
-      {!started ? (
-        <section className="surface p-6 sm:p-8">
-          <p className="text-xs font-medium uppercase tracking-wide text-primary-700">
-            A conversation, at your pace
-          </p>
-          <h2 className="mt-3 text-2xl font-semibold">
-            Let’s get to know what matters to you.
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-gray-600">
-            We’ll take one question at a time. A few choices, a small memory, or
-            “I’m still figuring it out” are all useful. No polished writing
-            needed.
-          </p>
-          <p className="mt-3 text-sm leading-6 text-gray-600">
-            {kind === "student"
-              ? "Your parents or guardians and counseling team can see new responses. Open Response options on any question to change who sees that answer."
-              : "New responses are visible to you and your counseling team. Open Response options to share an answer with your student and family."}
-          </p>
-          <Button className="mt-5 min-h-11" onClick={() => setStarted(true)}>
-            Let’s begin
-          </Button>
-        </section>
-      ) : (
-        <>
-          {milestone !== false ? (
+    <div className="@container">
+      <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,44rem)_minmax(0,19rem)] @4xl:gap-8">
+        <InterviewMap
+          data={data}
+          progress={progress}
+          answers={answers}
+          stage={stage}
+          currentKey={asking ? question?.key : undefined}
+          disabled={dirty}
+          canReview={started}
+          onGo={go}
+          onSummary={
+            progress.complete && !wrap
+              ? () => {
+                  moved.current = true;
+                  setMilestone(false);
+                  setReview(false);
+                  setWrap(true);
+                  setStarted(true);
+                }
+              : undefined
+          }
+          jump={
+            <Select
+              id="interview-question-jump"
+              label="Go to a question"
+              value={asking ? (question?.key ?? "") : ""}
+              disabled={dirty}
+              onChange={(e) => {
+                const q = questionsFor(kind).find(
+                  (q) => q.key === e.target.value,
+                );
+                if (q) go(q);
+              }}
+              options={[
+                ...(asking ? [] : [{ value: "", label: "Choose a question" }]),
+                ...active.map((q) => ({
+                  value: q.key,
+                  label: q.text,
+                })),
+              ]}
+            />
+          }
+        />
+        <div className="mx-auto w-full min-w-0 max-w-2xl space-y-5 @4xl:order-first @4xl:mx-0 @4xl:max-w-none">
+          {notice}
+          {!started ? (
+            <section className="surface p-6 sm:p-8">
+              <p className="eyebrow font-sans text-primary-700">
+                A conversation, at your pace
+              </p>
+              <h2 className="mt-3 text-2xl font-semibold">
+                Let’s get to know what matters to you.
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-gray-600">
+                We’ll take one question at a time. A few choices, a small memory, or
+                “I’m still figuring it out” are all useful. No polished writing
+                needed.
+              </p>
+              <p className="mt-3 text-sm leading-6 text-gray-600">
+                {kind === "student"
+                  ? "Your parents or guardians and counseling team can see new responses. Open Response options on any question to change who sees that answer."
+                  : "New responses are visible to you and your counseling team. Open Response options to share an answer with your student and family."}
+              </p>
+              <Button
+                className="mt-5 min-h-11"
+                onClick={() => {
+                  moved.current = true;
+                  setStarted(true);
+                }}
+              >
+                Let’s begin
+              </Button>
+            </section>
+          ) : milestone !== false ? (
             <ListStageMilestone
               studentId={data.student.id}
               answers={answers.filter((a) => questionFor(a.question_key, kind)?.stage === 1)}
@@ -170,7 +249,7 @@ export function Conversation({
                 const next = milestone;
                 setMilestone(false);
                 if (next) go(next);
-                else setReview(true);
+                else setWrap(true);
               }}
               onBack={() => setMilestone(false)}
             />
@@ -183,7 +262,7 @@ export function Conversation({
                 id="conversation-review"
                 tabIndex={-1}
                 ref={heading}
-              className="scroll-mt-20 text-xl font-semibold"
+                className="section-title scroll-mt-20 outline-none"
               >
                 Your answers and sharing choices
               </h2>
@@ -253,6 +332,17 @@ export function Conversation({
                 </p>
               )}
             </section>
+          ) : wrap ? (
+            <InterviewWrap
+              kind={kind}
+              progress={progress}
+              answers={answers}
+              headingRef={heading}
+              exploreOpen={listStageFinished}
+              planningHref={planningHref}
+              onView={onView}
+              onGo={go}
+            />
           ) : (
             question && (
               <section className="surface overflow-hidden">
@@ -322,11 +412,15 @@ export function Conversation({
                         next?.stage !== 1 &&
                         !listStageFinished
                       ) {
+                        moved.current = true;
                         setMilestone(next ?? null);
                         return;
                       }
                       if (next) go(next);
-                      else setReview(true);
+                      else {
+                        moved.current = true;
+                        setWrap(true);
+                      }
                     }
                   }}
                   onBack={() => {
@@ -341,64 +435,377 @@ export function Conversation({
               </section>
             )
           )}
-          <div className="space-y-1 px-1">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {started && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
               <p className="text-xs text-gray-500 sm:text-sm">
-                {answers.filter((a) => a.state === "answered").length} answered ·{" "}
-                {answers.filter((a) => a.state === "deferred").length} to revisit
-                · Every question is optional
+                Every question is optional. Change any answer whenever you like.
               </p>
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={dirty}
                 onClick={() => {
+                  moved.current = true;
                   setReview((v) => !v);
                 }}
               >
                 {review ? "Return to conversation" : "Review answers and sharing"}
               </Button>
             </div>
-            <details className="text-gray-600">
-              <summary className="cursor-pointer py-1 text-sm text-gray-600 hover:text-gray-900">
-                Topics in this stage
-              </summary>
-              <div className="mt-3 mb-3 flex flex-wrap gap-2">
-                {sections.map((section) => (
-                  <Button
-                    key={section}
-                    size="sm"
-                    variant="outline"
-                    disabled={dirty}
-                    onClick={() =>
-                      go(stageQuestions.find((q) => q.section === section)!)
-                    }
-                  >
-                    {TOPIC_INTROS[section]?.title ?? section}
-                  </Button>
-                ))}
-              </div>
-              <Select
-                id="interview-question-jump"
-                label="Go to a question"
-                value={question?.key ?? ""}
-                disabled={dirty}
-                onChange={(e) => {
-                  const q = questionsFor(kind).find(
-                    (q) => q.key === e.target.value,
-                  );
-                  if (q) go(q);
-                }}
-                options={active.map((q) => ({
-                  value: q.key,
-                  label: `${q.key} · ${q.text}`,
-                }))}
-              />
-            </details>
-          </div>
-        </>
-      )}
+          )}
+          {children}
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** A 16px ring that fills with the share of a topic's questions settled. */
+function TopicRing({ done, total, later }: { done: number; total: number; later: number }) {
+  if (total > 0 && done === total)
+    return (
+      <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white">
+        <Icon name="check" className="h-2.5 w-2.5" />
+      </span>
+    );
+  const r = 6,
+    c = 2 * Math.PI * r;
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 shrink-0 -rotate-90">
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" className={later && !done ? "stroke-warning-200" : "stroke-gray-200"} />
+      {done > 0 && (
+        <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${(done / total) * c} ${c}`} className="stroke-primary-600" />
+      )}
+    </svg>
+  );
+}
+
+function countLabel(done: number, total: number, later: number) {
+  return `${done} of ${total} answered${later ? `, ${later} to come back to` : ""}`;
+}
+
+/**
+ * The whole interview at a glance: every stage and every topic inside it,
+ * with how much of each is answered. A side panel on wide screens; on narrow
+ * ones a slim summary above the question that opens to the same outline.
+ */
+function InterviewMap({
+  data,
+  progress,
+  answers,
+  stage,
+  currentKey,
+  disabled,
+  canReview,
+  onGo,
+  onSummary,
+  jump,
+}: {
+  data: InterviewWorkspace;
+  progress: InterviewProgress;
+  answers: InterviewAnswer[];
+  stage: number;
+  currentKey?: string;
+  disabled: boolean;
+  /** Offer "Mark this stage reviewed" (not before the interview has begun). */
+  canReview: boolean;
+  onGo: (q: InterviewQuestion) => void;
+  onSummary?: () => void;
+  jump: ReactNode;
+}) {
+  const [open, setOpen] = useState(false),
+    id = useId();
+  const currentTopic = progress.topics.find((t) =>
+    t.questions.some((q) => q.key === currentKey),
+  );
+  const currentStage = progress.stages.find((s) => s.id === currentTopic?.stage);
+  const kind = data.kind === "parent" ? "parent" : "student";
+  function pick(questions: InterviewQuestion[]) {
+    const q = resumeIn(questions, answers);
+    if (!q) return;
+    setOpen(false);
+    onGo(q);
+  }
+  return (
+    <section
+      aria-label="Interview progress"
+      className="surface mx-auto w-full max-w-2xl p-4 @4xl:sticky @4xl:top-4 @4xl:mx-0 @4xl:max-h-[calc(100vh-2rem)] @4xl:max-w-none @4xl:overflow-y-auto @4xl:p-5"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow">
+            <span className="@4xl:hidden">
+              {currentStage ? `Stage ${currentStage.id} of ${progress.stages.length} · ${currentStage.title}` : "Your progress"}
+            </span>
+            <span className="hidden @4xl:inline">Your progress</span>
+          </p>
+          {currentTopic && currentStage && currentStage.topics.length > 1 && (
+            <p className="mt-0.5 truncate text-sm font-semibold text-ink-900 @4xl:hidden">
+              {currentTopic.title}
+            </p>
+          )}
+          <p className="mt-0.5 text-xs text-gray-600 @4xl:mt-1.5 @4xl:text-sm">
+            <span className="font-semibold tabular-nums text-ink-900 @4xl:text-base">
+              {progress.done} of {progress.total}
+            </span>{" "}
+            questions answered
+            {progress.later > 0 && (
+              <span className="@4xl:block @4xl:text-xs">
+                <span className="@4xl:hidden"> · </span>
+                {progress.later} to come back to
+              </span>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((v) => !v)}
+          className="-mr-1 -mt-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 @4xl:hidden"
+        >
+          All topics
+          <ChevronRightIcon aria-hidden className={`h-4 w-4 transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
+        </button>
+      </div>
+      {/* One segment per topic, sized by its number of questions and grouped
+          by stage, so the bar shows the whole interview, not one stage. */}
+      <div
+        role="progressbar"
+        aria-label="Whole interview"
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.done}
+        className="mt-3 flex gap-1.5"
+      >
+        {progress.stages.map((s) => (
+          <div key={s.id} className="flex min-w-0 gap-0.5" style={{ flexGrow: s.total, flexBasis: 0 }}>
+            {s.topics.map((t) => (
+              <span
+                key={t.section}
+                className={`h-2 overflow-hidden rounded-full ${t === currentTopic ? "bg-primary-200" : "bg-gray-200"}`}
+                style={{ flexGrow: t.total, flexBasis: 0 }}
+              >
+                <span className="block h-full rounded-full bg-primary-600 transition-[width] duration-300" style={{ width: `${(t.done / t.total) * 100}%` }} />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div id={id} className={`${open ? "block" : "hidden"} @4xl:block`}>
+        <ol className="mt-4 space-y-3">
+          {progress.stages.map((s) => {
+            const solo = s.topics.length <= 1,
+              here = stage === s.id && !!currentKey,
+              finished = s.total > 0 && s.done === s.total;
+            const checkpoint = data.checkpoints.find(
+              (c) => c.respondent_user_id === data.actorId && c.stage === s.id,
+            );
+            const latest = [
+              ...answers.filter((a) => s.id === 3 || questionFor(a.question_key, kind)?.stage === s.id).map((a) => a.updated_at),
+              ...(s.id === 3 && kind === "student" ? data.entries.map((e) => e.updated_at) : []),
+            ].sort().at(-1);
+            const reviewed = !!checkpoint && (!latest || checkpoint.reviewed_at >= latest);
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-current={here && solo ? "step" : undefined}
+                  onClick={() => pick(s.topics.flatMap((t) => t.questions))}
+                  className={`group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left disabled:opacity-50 ${here && solo ? "bg-primary-50" : "hover:bg-gray-50"}`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${finished ? "bg-primary-600 text-white" : here ? "bg-primary-100 text-primary-800" : "bg-gray-100 text-gray-600"}`}>
+                    <span className="sr-only">Stage </span>
+                    {finished ? <><span className="sr-only">{s.id}</span><Icon name="check" className="h-3.5 w-3.5" /></> : s.id}
+                  </span>{" "}
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-ink-900">{s.title}</span>{" "}
+                  <span aria-hidden className="shrink-0 text-xs tabular-nums text-gray-500">
+                    {s.done}/{s.total}
+                  </span>
+                  <span className="sr-only">{countLabel(s.done, s.total, s.later)}</span>
+                </button>
+                {!solo && (
+                  <ol className="ml-[1.3rem] mt-1 space-y-0.5 border-l border-gray-200 pl-2">
+                    {s.topics.map((t) => {
+                      const active = t === currentTopic;
+                      return (
+                        <li key={t.section}>
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            aria-current={active ? "step" : undefined}
+                            onClick={() => pick(t.questions)}
+                            className={`flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm disabled:opacity-50 ${active ? "bg-primary-50 font-semibold text-primary-900" : "text-gray-700 hover:bg-gray-50 hover:text-ink-900"}`}
+                          >
+                            <TopicRing done={t.done} total={t.total} later={t.later} />
+                            <span className="min-w-0 flex-1">{t.title}</span>
+                            {t.later > 0 && <span aria-hidden title={`${t.later} to come back to`} className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" />}
+                            <span aria-hidden className="shrink-0 text-xs font-normal tabular-nums text-gray-500">
+                              {t.done}/{t.total}
+                            </span>
+                            <span className="sr-only">{countLabel(t.done, t.total, t.later)}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+                {reviewed && checkpoint ? (
+                  <p className="ml-[1.3rem] mt-1 pl-4 text-xs text-gray-500">
+                    Marked reviewed {new Date(checkpoint.reviewed_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  </p>
+                ) : (
+                  canReview &&
+                  stage === s.id &&
+                  !disabled && (
+                    <ActionForm
+                      action={reviewInterviewStage}
+                      variant="outline"
+                      className="ml-[1.3rem] mt-2 pl-4"
+                      label={s.id === 3 ? "Finish my interview review" : "Mark this stage reviewed"}
+                    >
+                      <Hidden name="student_id" value={data.student.id} />
+                      <Hidden name="stage" value={s.id} />
+                      <p className="text-xs leading-5 text-gray-500">
+                        {checkpoint ? "Updated since your last review. " : "Done with this stage for now? "}
+                        Reviewing does not share answers or confirm stories.
+                      </p>
+                    </ActionForm>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="mt-3 space-y-3 border-t border-gray-200 pt-3">
+          {onSummary && (
+            <Button variant="outline" size="sm" className="w-full" disabled={disabled} onClick={() => { setOpen(false); onSummary(); }}>
+              Interview summary
+            </Button>
+          )}
+          {jump}
+          {disabled && (
+            <p role="status" className="text-xs text-gray-500">
+              Save this answer to move to another topic.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * After the last question. With questions still open it lists them; once
+ * every question is settled it becomes the interview's standing summary:
+ * the answers stay editable and the page points at what they feed.
+ */
+function InterviewWrap({
+  kind,
+  progress,
+  answers,
+  headingRef,
+  exploreOpen,
+  planningHref,
+  onView,
+  onGo,
+}: {
+  kind: "student" | "parent";
+  progress: InterviewProgress;
+  answers: InterviewAnswer[];
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  exploreOpen: boolean;
+  planningHref: string;
+  onView: (view: "bank" | "strategy") => void;
+  onGo: (q: InterviewQuestion) => void;
+}) {
+  const open = progress.topics.filter((t) => t.done < t.total);
+  const left = progress.total - progress.done;
+  const row = "row-link group w-full flex-nowrap text-left";
+  const next: { icon: IconName; title: string; note: string; href?: string; view?: "bank" | "strategy" }[] =
+    kind === "student"
+      ? [
+          ...(exploreOpen ? [{ icon: "search" as const, title: "Explore colleges", note: "See the colleges matched to your answers and suggest schools for your list.", href: "/student-explore" }] : []),
+          { icon: "essays", title: "Story and narrative bank", note: "Turn the answers that matter most into stories you can use in essays.", view: "bank" },
+          { icon: "essayPlanning", title: "Essay planning board", note: "Match your stories to the essays each college asks for.", href: planningHref },
+        ]
+      : [
+          { icon: "essays", title: "Shared story bank", note: "Stories and themes your student has chosen to share with family.", view: "bank" },
+          { icon: "finalReview", title: "Strategy brief", note: "The counseling team’s plan, once sections are shared with you.", view: "strategy" },
+        ];
+  return (
+    <section aria-labelledby="interview-wrap" className="surface space-y-5 p-6 sm:p-8">
+      <div>
+        <p className="eyebrow font-sans text-primary-700">
+          {progress.complete ? "Interview complete" : "End of the questions"}
+        </p>
+        <h2 id="interview-wrap" tabIndex={-1} ref={headingRef} className="mt-3 scroll-mt-20 text-2xl font-semibold outline-none">
+          {progress.complete ? "You’ve answered every question." : "You’ve been through every topic."}
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-gray-600">
+          {progress.complete
+            ? kind === "student"
+              ? "Your answers stay here for you and your counseling team. Nothing is locked: open any topic to change an answer, and your college matches and counselor summary update with it."
+              : "Your answers stay here for you and the counseling team. Nothing is locked: open any stage to change an answer whenever your view shifts."
+            : `${left} ${left === 1 ? "question is" : "questions are"} still open. Every question is optional, so answer the ones you want and leave the rest.`}
+        </p>
+      </div>
+      {!progress.complete && (
+        <div className="space-y-2">
+          <h3 className="eyebrow">Still open</h3>
+          <ul className="space-y-2">
+            {open.map((t) => (
+              <li key={`${t.stage}:${t.section}`}>
+                <button type="button" className={row} onClick={() => onGo(resumeIn(t.questions, answers))}>
+                  <TopicRing done={t.done} total={t.total} later={t.later} />
+                  <span className="min-w-0 flex-1 text-sm font-medium text-ink-900">
+                    {progress.stages.find((s) => s.id === t.stage)?.topics.length === 1 ? progress.stages.find((s) => s.id === t.stage)?.title : t.title}
+                  </span>
+                  <span className="text-xs tabular-nums text-gray-500">{t.total - t.done} open</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {progress.nextOpen && (
+            <Button className="mt-2 min-h-11" trailingIcon="next" onClick={() => onGo(progress.nextOpen!)}>
+              Go to the next open question
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="space-y-2">
+        <h3 className="eyebrow">{progress.complete ? "What your answers are for" : "Or carry on with"}</h3>
+        <ul className="space-y-2">
+          {next.map((item) => {
+            const body = (
+              <>
+                <Icon name={item.icon} className="h-5 w-5 text-primary-600" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink-900">{item.title}</span>
+                  <span className="block text-xs leading-5 text-gray-600">{item.note}</span>
+                </span>
+                <Icon name="next" className="row-arrow" />
+              </>
+            );
+            return (
+              <li key={item.title}>
+                {item.href ? (
+                  <Link href={item.href} className={row}>{body}</Link>
+                ) : (
+                  <button type="button" className={row} onClick={() => onView(item.view!)}>{body}</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {progress.complete && (
+        <p className="text-xs leading-5 text-gray-500">
+          Your counselor may still ask a follow-up question about an answer. It will appear on this page and in your notifications.
+        </p>
+      )}
+    </section>
   );
 }
 
