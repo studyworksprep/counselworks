@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isStaffRole, resolveUserAndFirm } from "@/lib/auth/resolve";
+import { canSyncScorecard } from "@/lib/constants/roles";
+import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { createServerClient } from "@/lib/db/client";
 import {
   searchScorecard,
@@ -26,8 +27,8 @@ export async function POST(req: NextRequest) {
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!isStaffRole(ctx.role)) {
-    return NextResponse.json({ error: "Staff access required" }, { status: 403 });
+  if (!canSyncScorecard(ctx.role)) {
+    return NextResponse.json({ error: "You need staff editing access to sync college data." }, { status: 403 });
   }
 
   const body = await req.json();

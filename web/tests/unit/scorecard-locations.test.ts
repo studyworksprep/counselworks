@@ -61,9 +61,8 @@ describe("location fills on manual Scorecard sync", () => {
 });
 
 const state = vi.hoisted(() => ({ role: null as string | null, db: vi.fn() }));
-vi.mock("@/lib/auth/resolve", async () => ({
+vi.mock("@/lib/auth/resolve", () => ({
   resolveUserAndFirm: async () => state.role ? { role: state.role } : null,
-  isStaffRole: (await import("@/lib/constants/roles")).isStaffRole,
 }));
 vi.mock("@/lib/db/client", () => ({ createServerClient: state.db }));
 
@@ -77,7 +76,7 @@ describe("manual Scorecard sync access", () => {
     state.role = null;
   });
 
-  it.each([null, "student", "parent_guardian", "unknown"])("blocks %s on both paths", async (role) => {
+  it.each([null, "student", "parent_guardian", "read_only_staff", "unknown"])("blocks %s on both paths", async (role) => {
     state.role = role;
     expect(await syncCollegeScorecard("id")).toHaveProperty("error");
     expect((await POST(request())).status).toBe(role ? 403 : 401);

@@ -193,6 +193,29 @@ describe("student and counselor requirement handling", () => {
     expect(selectRecommendations([missing, conflict, named, confirmed], 2)).toEqual([confirmed, named, missing]);
   });
 
+  it("treats Scorecard's Unknown labels as missing data, even for in-state requirements", () => {
+    const list = listProfile([
+      answer("LIST_TYPE", ["in_state"], "requirement"),
+      answer("LIST_SETTING", ["suburb"], "requirement"),
+    ]);
+    const school = college(1, { state_region: "FL", institution_type: "Unknown", locale_type: "Unknown" });
+    const result = scoreCollegeWithListProfile(null, school, list, "FL");
+    expect(result.excludedReasons).toEqual([]);
+    expect(result.unverifiedRequirements).toHaveLength(2);
+    expect(scoreCollegeWithListProfile(null, school, list, "GA").excludedReasons).toHaveLength(1);
+  });
+
+  it("names a custom field in the check even when it is the only choice", () => {
+    const list = listProfile([
+      answer("LIST_MAJOR_STATUS", ["set"]),
+      answer("LIST_FIELDS", ["other"], "requirement", {
+        structured_response: { version: 2, optionIds: ["other"], text: "Oceanography", importance: "requirement" },
+      }),
+    ]);
+    const result = scoreCollegeWithListProfile(null, college(1), list, null);
+    expect(result.unverifiedRequirements.join(" ")).toContain("offers Oceanography.");
+  });
+
   it("never silently assumes a postal code or a missing avoided region", () => {
     const list = listProfile([answer("LIST_TYPE", ["in_state"], "requirement")]);
     const ma = college(1, { institution_type: "Public", state_region: "MA" });

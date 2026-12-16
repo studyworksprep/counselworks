@@ -7,7 +7,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireStaff, requireStudentAccess } from "../auth/authorize";
 import { getDb, createServerClient } from "../db/client";
-import { isStaffRole, resolveUserAndFirm } from "../auth/resolve";
+import { canSyncScorecard } from "../constants/roles";
+import { resolveUserAndFirm } from "../auth/resolve";
 import { COLLEGE_LIST_CATEGORY_VALUES } from "../constants/colleges";
 import {
   searchScorecard,
@@ -181,7 +182,7 @@ export async function syncCollegeScorecard(collegeId: string) {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return { error: "Not authenticated" };
 
-  if (!isStaffRole(ctx.role)) return { error: "Staff access required" };
+  if (!canSyncScorecard(ctx.role)) return { error: "You need staff editing access to sync college data." };
 
   // Service role (allowlisted): writes the global colleges catalog, which
   // deliberately has no client write policies. Gated by staff resolution above.

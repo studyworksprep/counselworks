@@ -102,6 +102,10 @@ function labels(key: string, ids: string[]) {
   const q = questionFor(key, "student");
   return ids.map((id) => q?.options?.find((o) => o.id === id)?.label ?? id).join("; ");
 }
+function campusSetting(value: string | null | undefined) {
+  const setting = value?.trim().toLowerCase();
+  return setting && ["city", "suburb", "town", "rural"].includes(setting) ? setting : null;
+}
 function sizeBand(size: number) {
   return size < 2000 ? "xs" : size < 5000 ? "small" : size < 15000 ? "medium" : size < 30000 ? "large" : "xl";
 }
@@ -120,7 +124,7 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       return { status: picks.includes(band) ? "match" : "mismatch", reason: `${c.undergraduate_size.toLocaleString("en-US")} undergraduates (${labels(a.questionKey, [band])}).` };
     }
     case "LIST_SETTING": {
-      const locale = c.locale_type?.toLowerCase() ?? null;
+      const locale = campusSetting(c.locale_type);
       if (!locale) return { status: "unknown", reason: "Campus setting is not in the catalog." };
       const fits = locale === "city" ? ["big_city", "small_city"] : locale === "suburb" ? ["suburb"] : locale === "rural" ? ["rural"] : [];
       if (a.importance === "requirement" && locale === "city" && picks.includes("big_city") !== picks.includes("small_city"))
@@ -151,7 +155,9 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       if (picks.includes("us") || picks.includes("world")) return { status: "flexible", reason: "Open to anywhere; no ranking effect." };
       return { status: "verify", reason: `Check travel time from home (${labels(a.questionKey, picks).toLowerCase()}). The catalog does not include travel times.` };
     case "LIST_TYPE": {
-      const type = c.institution_type;
+      const ownership = c.institution_type?.trim();
+      const type = ownership && ["Public", "Private nonprofit", "Private for-profit"].includes(ownership)
+        ? ownership : null;
       if (picks.includes("in_state")) {
         const home = stateCode(homeState);
         if (type && type !== "Public") return { status: "mismatch", reason: `${type}, outside the in-state public preference.` };
@@ -189,8 +195,12 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
           ? { status: "flexible", reason: `Average net price ${usd(net)}: moderate. Check the net price calculator.` }
           : { status: "mismatch", reason: `Average net price ${usd(net)}. Check the net price calculator; aid varies by family.` };
     }
-    case "LIST_FIELDS":
-      return { status: "verify", reason: `Check that ${name} offers ${labels(a.questionKey, picks.filter((p) => p !== "other"))}${picks.includes("other") && a.text ? `; also ${a.text}` : ""}.` };
+    case "LIST_FIELDS": {
+      const fields = labels(a.questionKey, picks.filter((p) => p !== "other"));
+      const other = picks.includes("other") ? a.text.trim() : "";
+      const choices = [fields, other].filter(Boolean).join(", ") || "your chosen field";
+      return { status: "verify", reason: `Check that ${name} offers ${choices}.` };
+    }
     case "LIST_DIRECT_ADMIT":
       if (picks.includes("later")) return { status: "flexible", reason: "Fine applying to the major later; no ranking effect." };
       if (picks.includes("explain")) return { status: "unknown", reason: "Explain direct admission at the next meeting." };
@@ -198,7 +208,7 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
     case "LIST_CLASSES":
       return { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
     case "LIST_SATURDAY": {
-      const locale = c.locale_type?.toLowerCase() ?? null;
+      const locale = campusSetting(c.locale_type);
       if (a.importance === "requirement") return { status: "verify", reason: `Check weekend life at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
       const city = picks.includes("city"), outdoors = picks.includes("outdoors");
       const cityFit = locale === "city", outdoorsFit = locale === "rural" || locale === "town";
