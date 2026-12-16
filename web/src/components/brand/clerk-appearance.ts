@@ -39,7 +39,8 @@ export const clerkAppearance = {
     },
     headerSubtitle: { color: GRAY_600 },
     formFieldLabel: { color: INK_900, fontWeight: 600 },
-    formFieldInput: { borderColor: GRAY_300, color: INK_900 },
+    // Clerk draws the field edge as a faint shadow; a real border reads on white.
+    formFieldInput: { border: `1px solid ${GRAY_300}`, boxShadow: "none", color: INK_900 },
     formButtonPrimary: { fontWeight: 600, textTransform: "none" },
     socialButtonsBlockButton: { borderColor: GRAY_300, color: INK_900 },
     footerActionText: { color: GRAY_600 },
@@ -54,5 +55,25 @@ export const clerkAuthAppearance = {
     ...clerkAppearance.elements,
     rootBox: { width: "100%" },
     cardBox: { width: "100%", maxWidth: "26rem", boxShadow: "0 6px 20px rgb(20 23 58 / 0.10)", border: "1px solid #e5e7eb" },
+  },
+} as const;
+
+/**
+ * Wording for the auth pages. Clerk's own titles read "Sign in to
+ * {application name}" and leave a dangling "to" when the instance has no
+ * name set, so the product name is written out here.
+ */
+export const clerkLocalization = {
+  signIn: {
+    start: {
+      title: "Sign in to CounselWorks",
+      subtitle: "Welcome back. Enter your email to continue.",
+    },
+  },
+  signUp: {
+    start: {
+      title: "Create your CounselWorks account",
+      subtitle: "Set up your account to get started.",
+    },
   },
 } as const;

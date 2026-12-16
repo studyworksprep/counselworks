@@ -2,9 +2,16 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { Icon, type IconName } from "@/components/ui/icon";
 
 const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
-  { icon: "colleges", title: "College planning", text: "Lists, deadlines and applications in one place." },
+  { icon: "students", title: "Students and families", text: "Profiles, households and a portal for each student and parent." },
+  { icon: "colleges", title: "College planning", text: "Balanced lists, fit data, recommendations and student suggestions." },
+  { icon: "applications", title: "Applications", text: "Deadlines, requirements, decisions and aid offers by college." },
   { icon: "essays", title: "Essays", text: "Drafts, feedback and approvals with every version kept." },
-  { icon: "messages", title: "Families", text: "Students and parents see their own tasks and messages." },
+  { icon: "interview", title: "Student interview", text: "A guided interview that builds each student's story bank." },
+  { icon: "workflows", title: "Plans and tasks", text: "Grade-by-grade plans, recurring tasks and a review queue." },
+  { icon: "calendar", title: "Meetings", text: "A shared calendar and family self-booking." },
+  { icon: "messages", title: "Messages and documents", text: "Conversations, requests and files in one secure place." },
+  { icon: "billing", title: "Proposals and billing", text: "Proposals, e-signed agreements and invoices." },
+  { icon: "reports", title: "Reports", text: "Caseload, progress and outcomes across the firm." },
 ];
 
 /**
@@ -18,18 +25,22 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="auth-panel hidden flex-col justify-between p-12 lg:flex">
+    <div className="grid min-h-screen lg:grid-cols-2">
+      <aside className="auth-panel hidden flex-col justify-between gap-10 p-12 lg:flex">
         <Wordmark dark />
         <div>
           <p className="font-display text-4xl font-bold leading-tight text-white">
             Every student&apos;s path to college, in one place.
           </p>
-          <ul className="mt-10 space-y-5">
+          <p className="mt-4 max-w-xl text-base text-primary-100">
+            CounselWorks runs a college counseling firm end to end, for
+            counselors, students and parents.
+          </p>
+          <ul className="mt-10 grid gap-x-8 gap-y-5 xl:grid-cols-2">
             {HIGHLIGHTS.map((h) => (
-              <li key={h.title} className="flex items-start gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/20">
-                  <Icon name={h.icon} className="h-5 w-5 text-white" />
+              <li key={h.title} className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-inset ring-white/20">
+                  <Icon name={h.icon} className="h-[18px] w-[18px] text-white" />
                 </span>
                 <span>
                   <span className="block text-sm font-semibold text-white">{h.title}</span>
