@@ -35,6 +35,7 @@ export type ListFitResult = {
   factors: string[];
   fitComparisons: ListFitComparison[];
   requirementMismatches: number;
+  unverifiedRequirements: string[];
   excludedReasons: string[];
   namedByStudent: boolean;
 };
@@ -66,6 +67,30 @@ const AREA_OF_CRITERION: Record<string, string> = {
   setting: "location", regions: "location", regions_avoid: "location", weather: "location", distance: "location",
   size: "size", cost: "cost", type: "cost", sports: "sports", support: "support", programs: "academics",
 };
+// A mailing address may contain either the full state name or its postal code.
+// Never guess the state by taking the first two characters (e.g. Maine -> MA).
+const STATE_ABBREVIATIONS: Record<string, string> = {
+  "ALABAMA": "AL", "ALASKA": "AK", "ARIZONA": "AZ", "ARKANSAS": "AR",
+  "CALIFORNIA": "CA", "COLORADO": "CO", "CONNECTICUT": "CT", "DELAWARE": "DE",
+  "DISTRICT OF COLUMBIA": "DC", "FLORIDA": "FL", "GEORGIA": "GA", "HAWAII": "HI",
+  "IDAHO": "ID", "ILLINOIS": "IL", "INDIANA": "IN", "IOWA": "IA",
+  "KANSAS": "KS", "KENTUCKY": "KY", "LOUISIANA": "LA", "MAINE": "ME",
+  "MARYLAND": "MD", "MASSACHUSETTS": "MA", "MICHIGAN": "MI", "MINNESOTA": "MN",
+  "MISSISSIPPI": "MS", "MISSOURI": "MO", "MONTANA": "MT", "NEBRASKA": "NE",
+  "NEVADA": "NV", "NEW HAMPSHIRE": "NH", "NEW JERSEY": "NJ", "NEW MEXICO": "NM",
+  "NEW YORK": "NY", "NORTH CAROLINA": "NC", "NORTH DAKOTA": "ND", "OHIO": "OH",
+  "OKLAHOMA": "OK", "OREGON": "OR", "PENNSYLVANIA": "PA", "RHODE ISLAND": "RI",
+  "SOUTH CAROLINA": "SC", "SOUTH DAKOTA": "SD", "TENNESSEE": "TN", "TEXAS": "TX",
+  "UTAH": "UT", "VERMONT": "VT", "VIRGINIA": "VA", "WASHINGTON": "WA",
+  "WEST VIRGINIA": "WV", "WISCONSIN": "WI", "WYOMING": "WY",
+};
+
+function stateCode(value: string | null | undefined) {
+  const key = value?.trim().toUpperCase();
+  if (!key) return null;
+  return Object.hasOwn(REGION_OF_STATE, key) ? key : STATE_ABBREVIATIONS[key] ?? null;
+}
+
 const BASE_WEIGHT = { preference: 8, important: 14, requirement: 20 } as const;
 const PRIORITY_FACTORS = [1.5, 1.25, 1.1];
 
@@ -85,9 +110,8 @@ type Verdict = { status: ListFitStatus; reason: string } | null;
 
 function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | null): Verdict {
   const picks = a.options;
-  const state = c.state_region?.toUpperCase() ?? null;
+  const state = stateCode(c.state_region);
   const name = c.name ?? "this college";
-  if (a.unsure) return { status: "unknown", reason: "Student is still figuring this out; no ranking effect." };
   if (!picks.length || picks.includes("flexible")) return { status: "flexible", reason: "No preference; no ranking effect." };
   switch (a.questionKey) {
     case "LIST_SIZE": {
@@ -99,6 +123,8 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       const locale = c.locale_type?.toLowerCase() ?? null;
       if (!locale) return { status: "unknown", reason: "Campus setting is not in the catalog." };
       const fits = locale === "city" ? ["big_city", "small_city"] : locale === "suburb" ? ["suburb"] : locale === "rural" ? ["rural"] : [];
+      if (a.importance === "requirement" && locale === "city" && picks.includes("big_city") !== picks.includes("small_city"))
+        return { status: "verify", reason: "Check the city size. The catalog only identifies a city campus." };
       if (picks.some((p) => fits.includes(p)))
         return { status: "match", reason: locale === "city" ? "City campus. The catalog does not yet say how big the city is." : `${c.locale_type} campus.` };
       if (picks.includes("college_town") && (locale === "city" || locale === "town"))
@@ -110,34 +136,39 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       return { status: picks.includes(REGION_OF_STATE[state]) ? "match" : "mismatch", reason: `In ${state} (${labels(a.questionKey, [REGION_OF_STATE[state]])}).` };
     }
     case "LIST_REGIONS_AVOID": {
-      if (!state || !REGION_OF_STATE[state]) return null;
+      if (!state) return { status: "unknown", reason: "Check whether the campus is in a region to avoid. Its state is missing." };
       return picks.includes(REGION_OF_STATE[state])
         ? { status: "mismatch", reason: `In ${state}, a region the student would rather avoid.` }
         : null;
     }
     case "LIST_WEATHER": {
+      if (a.importance === "requirement") return { status: "verify", reason: "Check the campus climate. The catalog only estimates weather by state." };
       const climate = state ? CLIMATE_OF_STATE[state] : undefined;
       if (!climate) return { status: "unknown", reason: "The college's state is not in the catalog." };
       return { status: picks.includes(climate) ? "match" : "mismatch", reason: `${state}: ${labels(a.questionKey, [climate]).toLowerCase()} (approximate, by state).` };
     }
     case "LIST_DISTANCE":
       if (picks.includes("us") || picks.includes("world")) return { status: "flexible", reason: "Open to anywhere; no ranking effect." };
-      return { status: "verify", reason: `Check travel time from home (${labels(a.questionKey, picks).toLowerCase()}). Campus locations are not in the catalog yet.` };
+      return { status: "verify", reason: `Check travel time from home (${labels(a.questionKey, picks).toLowerCase()}). The catalog does not include travel times.` };
     case "LIST_TYPE": {
-      const type = c.institution_type ?? null;
-      if (!type) return { status: "unknown", reason: "Public or private is not in the catalog." };
+      const type = c.institution_type;
       if (picks.includes("in_state")) {
-        if (!homeState) return { status: "unknown", reason: "The family's home state is not on file, so in-state status is unknown." };
-        if (!state) return { status: "unknown", reason: "The college's state is not in the catalog." };
-        const inState = type === "Public" && state === homeState.toUpperCase();
-        return { status: inState ? "match" : "mismatch", reason: inState ? `In-state public university (${state}).` : `${type}${state ? ` in ${state}` : ""}, not an in-state public.` };
+        const home = stateCode(homeState);
+        if (type && type !== "Public") return { status: "mismatch", reason: `${type}, outside the in-state public preference.` };
+        if (home && state && state !== home) return { status: "mismatch", reason: `In ${state}, outside the home state of ${home}.` };
+        if (!home) return { status: "unknown", reason: "Confirm your home state to check in-state status." };
+        if (!state) return { status: "unknown", reason: "The college's state is missing. Check in-state status." };
+        if (!type) return { status: "unknown", reason: "Check whether this in-state college is public." };
+        return { status: "match", reason: `In-state public university (${state}).` };
       }
+      if (!type) return { status: "unknown", reason: "Public or private is not in the catalog." };
       const value = type === "Public" ? "public" : type === "Private nonprofit" ? "private" : "for_profit";
       return { status: picks.includes(value) ? "match" : "mismatch", reason: `${type}.` };
     }
     case "LIST_INTENSITY": {
       const rate = c.acceptance_rate ?? null;
       if (rate == null) return { status: "unknown", reason: "Admit rate is not in the catalog." };
+      if (a.importance === "requirement") return { status: "verify", reason: "Check academic workload. The admit rate alone cannot establish intensity." };
       const pick = picks[0];
       const fits = pick === "max" ? rate < 0.25 : pick === "challenging" ? rate >= 0.15 && rate <= 0.6 : rate > 0.4;
       return { status: fits ? "match" : "mismatch", reason: `Admit rate ${(rate * 100).toFixed(0)}%, used as a rough guide to academic intensity.` };
@@ -148,6 +179,8 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       if (pick === "no_limit") return { status: "flexible", reason: "Cost won't limit choices; no ranking effect." };
       if (pick === "ask_parents") return { status: "unknown", reason: "Waiting on the family's view of cost." };
       if (pick === "merit") return { status: "verify", reason: `Check merit scholarships at ${name}.` };
+      if (a.importance === "requirement" && pick === "need_aid")
+        return { status: "verify", reason: "Check the college’s net price calculator for your family’s likely cost." };
       if (net == null) return { status: "unknown", reason: "Average net price is not in the catalog." };
       if (pick === "compare") return { status: "flexible", reason: `Average net price ${usd(net)}, shown for comparison.` };
       return net < 20000
@@ -166,6 +199,7 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       return { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
     case "LIST_SATURDAY": {
       const locale = c.locale_type?.toLowerCase() ?? null;
+      if (a.importance === "requirement") return { status: "verify", reason: `Check weekend life at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
       const city = picks.includes("city"), outdoors = picks.includes("outdoors");
       const cityFit = locale === "city", outdoorsFit = locale === "rural" || locale === "town";
       if ((city && cityFit) || (outdoors && outdoorsFit))
@@ -179,6 +213,8 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
     case "LIST_GREEK":
       return { status: "verify", reason: `Check the share of students in fraternities and sororities at ${name}.` };
     case "LIST_SPORTS":
+      if (a.importance === "requirement" && (picks.includes("some") || picks.includes("club")))
+        return { status: "verify", reason: `Check sports at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
       if (picks.includes("some") || picks.includes("club")) return { status: "flexible", reason: "Most campuses fit; no ranking effect." };
       return { status: "verify", reason: picks.includes("varsity") ? `Check the team and division at ${name}.` : `Check whether ${name} has big-time football and game-day culture.` };
     case "LIST_HOUSING":
@@ -215,6 +251,14 @@ export function scoreCollegeWithListProfile(
   let score = base.score, requirementMismatches = 0;
   const comparisons: ListFitComparison[] = [], excludedReasons: string[] = [];
   for (const a of Object.values(list.answers)) {
+    if (a.unsure) continue;
+    if (a.questionKey === "LIST_DEALBREAKERS" && a.text.trim()) {
+      // Never infer a filter from free text, or copy private text into every card.
+      comparisons.push({ questionKey: a.questionKey, answerId: a.answerId, revision: a.revision, version: a.version,
+        criterion: "dealbreakers", importance: "requirement", status: "verify", points: 0,
+        reason: "Review the written deal-breakers from stage 1 with your counselor." });
+      continue;
+    }
     if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
     const verdict =
       a.questionKey === "LIST_ACTIVITIES"
@@ -259,7 +303,25 @@ export function scoreCollegeWithListProfile(
     factors: base.factors,
     fitComparisons: comparisons,
     requirementMismatches,
+    unverifiedRequirements: comparisons
+      .filter((c) => c.importance === "requirement" && (c.status === "unknown" || c.status === "verify"))
+      .map((c) => c.reason),
     excludedReasons,
     namedByStudent: list.likedCollegeIds.includes(college.id),
   };
+}
+
+
+/** Keep named schools in their correct group. Unverified requirements never
+ * count as a match, a negative score, or a reason to hide a search result. */
+export function selectRecommendations<T extends Pick<ListFitResult, "excludedReasons" | "namedByStudent" | "score" | "unverifiedRequirements">>(
+  candidates: readonly T[], limit: number,
+) {
+  const eligible = candidates.filter((c) => !c.excludedReasons.length).sort((a, b) =>
+    a.unverifiedRequirements.length - b.unverifiedRequirements.length ||
+    Number(b.namedByStudent) - Number(a.namedByStudent) ||
+    b.score - a.score
+  );
+  let count = 0;
+  return eligible.filter((c) => c.namedByStudent || ++count <= limit);
 }

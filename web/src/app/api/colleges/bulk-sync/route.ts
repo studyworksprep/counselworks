@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { isStaffRole, resolveUserAndFirm } from "@/lib/auth/resolve";
 import { createServerClient } from "@/lib/db/client";
 import {
   searchScorecard,
   getScorecardById,
   scorecardToColumns,
+  scorecardLocationFill,
+  SCORECARD_SYNC_SELECT,
 } from "@/lib/scorecard/client";
 
 const BATCH_SIZE = 5;
@@ -20,9 +22,12 @@ const DELAY_BETWEEN_COLLEGES_MS = 4000;
  * Body: { mode: "unsynced" | "stale" | "all" }
  */
 export async function POST(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isStaffRole(ctx.role)) {
+    return NextResponse.json({ error: "Staff access required" }, { status: 403 });
   }
 
   const body = await req.json();
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest) {
   // Fetch a batch of colleges that need syncing
   let query = db
     .from("colleges")
-    .select("id, name, scorecard_id")
+    .select(SCORECARD_SYNC_SELECT)
     .order("name")
     .limit(BATCH_SIZE);
 
@@ -56,7 +61,7 @@ export async function POST(req: NextRequest) {
   if (mode === "all") {
     query = db
       .from("colleges")
-      .select("id, name, scorecard_id")
+      .select(SCORECARD_SYNC_SELECT)
       .order("scorecard_synced_at", { ascending: true, nullsFirst: true })
       .limit(BATCH_SIZE);
   }
@@ -141,15 +146,18 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      const columns = scorecardToColumns(result);
-      const { error } = await db
+      const columns = { ...scorecardToColumns(result), ...scorecardLocationFill(college, result) };
+      const { data: saved, error } = await db
         .from("colleges")
         .update(columns)
-        .eq("id", college.id);
+        .eq("id", college.id)
+        .eq("updated_at", college.updated_at)
+        .select("id")
+        .maybeSingle();
 
-      if (error) {
+      if (error || !saved) {
         failed++;
-        errors.push({ name: college.name, error: error.message });
+        errors.push({ name: college.name, error: error?.message ?? "College changed during sync. Reload and try again." });
       } else {
         synced++;
       }

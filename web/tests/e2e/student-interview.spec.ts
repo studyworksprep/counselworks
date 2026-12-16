@@ -293,14 +293,20 @@ test.describe.serial("Student interview and narrative bank",()=>{
   const sourceCard=page.locator('details[data-question="LIST_SIZE"]');await sourceCard.locator("summary").click();await expect(sourceCard).not.toHaveAttribute("open","");
   const currentSummary=page.locator("details").filter({has:page.getByRole("heading",{name:"Priorities and counseling summary",exact:true})});await currentSummary.getByRole("button",{name:/LIST_SIZE ·/}).click();await expect(sourceCard).toHaveAttribute("open","");
  });
- test("finishing stage 1 unlocks Explore colleges, and the counselor adds a suggested college",async({page,browser})=>{
+ test("finishing stage 1 unlocks personalized recommendations, and the counselor adds a suggested college",async({page,browser})=>{
   // Marking stage 1 reviewed earlier was the first finish: the counselor was told once.
   const notices=async()=> (await db.from("notifications").select("id").eq("firm_id",firm).eq("user_id",counselor).eq("kind","interview_list_stage_complete").eq("href",`/college-planning/recommend?student_id=${student}`)).data?.length;
   await expect.poll(notices).toBe(1);
   // Reset the milestone to walk through it from the last stage 1 question.
   await done(await db.from("student_interview_checkpoints").delete().eq("firm_id",firm).eq("student_id",student).eq("respondent_user_id",studentUser).eq("stage",1));
   await signInAs(page,emails.student,"/student-explore");
-  await expect(page.getByText("Finish stage 1 of your interview to unlock this page",{exact:true})).toBeVisible();
+  await expect(page.getByText("Finish stage 1 for recommendations",{exact:true})).toBeVisible();
+  const catalog=page.getByRole("region",{name:"Search all colleges"});
+  await catalog.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);
+  await catalog.getByRole("button",{name:"Search",exact:true}).click();
+  await expect(catalog.locator(`article[data-college="${matchCatalog}"]`)).toBeVisible();
+  await expect(page.getByRole("button",{name:"Suggest to my counselor",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:/^My suggestions/})).toHaveCount(0);
   await page.goto("/student-interview");await stage(page,1);
   const last=await openQuestion(page,"LIST_DEALBREAKERS",false);await last.getByLabel("Your response",{exact:true}).fill("Schools without a robotics club");
   await last.getByRole("button",{name:"Save and continue",exact:true}).click();
@@ -309,6 +315,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await milestone.getByRole("button",{name:"Finish stage 1 and explore colleges",exact:true}).click();
   await expect(page).toHaveURL(/\/student-explore$/);
   await expect.poll(notices).toBe(2);
+  await expect(page.getByRole("region",{name:/Schools to verify/})).toContainText("written deal-breakers");
   // Search, see the fit from the student's own answers, and suggest.
   const search=page.getByRole("region",{name:"Search all colleges"});
   await search.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);await search.getByRole("button",{name:"Search",exact:true}).click();
