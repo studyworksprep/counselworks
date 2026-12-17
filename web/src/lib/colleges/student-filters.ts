@@ -80,6 +80,9 @@ export function filterParams(filters: StudentFilters): Record<string, string> {
 // Match historical field labels only. A broader label can suggest a school
 // worth checking, but must never clear an interview requirement.
 const aliases = new Map<string, string>([
+  ["arts", "art"],
+  ["communications", "communication"],
+  ["theater", "theatre"],
   ["cs", "computer science"],
   ["comp sci", "computer science"],
   ["compsci", "computer science"],
@@ -93,6 +96,16 @@ const aliases = new Map<string, string>([
   ["entrepreneurship", "entrepreneurial"],
 ]);
 
+// Some common searches occur as stray words in very different disciplines.
+// Use the NCES code groups for these terms and show the exact reported title.
+const groups = new Map<string, string[]>([
+  ["art", ["5007", "5001", "5004"]],
+  ["communication", ["0901", "0907", "0909", "0904", "0999"]],
+  ["computer science", ["1107", "1101", "3008", "3016"]],
+  ["nursing", ["5138", "5116"]],
+  ["law", ["2200", "2201", "2202", "2299"]],
+]);
+
 function normalize(title: string) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
@@ -102,6 +115,8 @@ export function matchedField(c: Pick<Campus, "scorecard_id">, filters: StudentFi
   const raw = normalize(filters.field);
   if (!raw) return null;
   const query = aliases.get(raw) ?? raw;
+  const group = groups.get(query);
+  if (group) return fieldsFor(c.scorecard_id, group)[0] ?? null;
   const terms = query.split(" ");
   let related: string | null = null;
   for (const title of fieldsFor(c.scorecard_id)) {

@@ -13,7 +13,9 @@ export default async function CollegeComparisonPage({ searchParams }: Props) {
   const ids = comparisonIds(query.ids);
   const back = researchBackLink(query.from, false);
   const research = ids.length ? await getStudentResearch(ids) : null;
-  const initial = new URL(back, "https://counselworks.io").searchParams.get("field");
+  const origin = "https://counselworks.io";
+  const selection = new URL(back, origin).searchParams;
+  const initial = selection.get("field") ?? new URL(selection.get("from") || "/", origin).searchParams.get("field");
   const field = parseFilters({ field: query.field ?? initial ?? undefined }).field;
   const params = new URLSearchParams({ ids: ids.join(","), from: back, field: field ?? "" });
   const from = `/student-explore/compare?${params}`;

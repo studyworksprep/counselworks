@@ -1,4 +1,8 @@
-// Public research snapshot, keyed by the institution's federal UNITID.
+// Public snapshot by UNITID. IPEDS 2024–25 C2025_A first majors with
+// bachelor's completions (AWLEVEL 5, CTOTALT > 0, excluding summary 99),
+// grouped under their four-digit CIP 2020 titles. Only UNITID 455257 uses
+// a 2023–24 IPEDS field (3802). IPEDS HD2025 NPRICURL
+// supplies the screened calculator links. See PR #112 for pinned sources.
 // Keep this module on the server. No raw catalog or student data is sent
 // to the comparison picker. Historical fields cannot establish direct entry.
 import snapshot from "./college-research-data.json";
@@ -7,9 +11,11 @@ const fields: Record<string, string> = snapshot.fields;
 const bySchool: Record<string, string[]> = snapshot.bySchool;
 const calculators: Record<string, string> = snapshot.calculators;
 
-export function fieldsFor(scorecardId: number | null): string[] {
+export function fieldsFor(scorecardId: number | null, priority?: readonly string[]): string[] {
   if (!scorecardId) return [];
-  return (bySchool[scorecardId] ?? []).map((code) => fields[code]).filter(Boolean);
+  const codes = bySchool[scorecardId] ?? [];
+  const selected = priority ? priority.filter((code) => codes.includes(code)) : codes;
+  return selected.map((code) => fields[code]).filter(Boolean);
 }
 
 export function websiteFor(value: string | null): string | null {

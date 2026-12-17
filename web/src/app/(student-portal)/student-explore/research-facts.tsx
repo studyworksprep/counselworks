@@ -64,7 +64,7 @@ export function FitEvidence({ college, compact = false }: { college: ExploreColl
 }
 
 export function StudyFields({ college, compact = false }: { college: ExploreCollege; compact?: boolean }) {
-  const fields = fieldsFor(college.scorecard_id).sort((a, b) => a.localeCompare(b));
+  const fields = [...new Set(fieldsFor(college.scorecard_id))].sort((a, b) => a.localeCompare(b));
   if (!fields.length) return <p className="meta">No field records here. Check current majors with the college.</p>;
   const list = (titles: string[]) => (
     <ul className={compact ? "space-y-2 py-2" : "mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2"}>
@@ -97,7 +97,7 @@ export function DataNotes() {
     <div className="space-y-2 text-sm leading-relaxed text-gray-700">
       <p><strong>Reading the costs.</strong> Tuition covers instruction. Average annual net price reflects costs after grants and scholarships.
         Public colleges report an in-state average. Use the college’s calculator or contact financial aid for your own estimate.</p>
-      <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. The 2025 field records describe past bachelor’s degrees.
+      <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. Fields reflect bachelor’s degrees awarded in 2024–25, or 2023–24 where newer records were unavailable.
         Confirm current programs, direct admission and prices on the college website. Admissions and earnings are historical group figures.</p>
     </div>
   );

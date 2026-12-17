@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparisonIds, researchBackLink, resultsHref } from "@/lib/colleges/research-links";
+import { comparisonIds, profileHref, researchBackLink, resultsHref } from "@/lib/colleges/research-links";
 import { calculatorFor, fieldsFor, websiteFor } from "@/lib/colleges/research";
 import snapshot from "@/lib/colleges/college-research-data.json";
 
@@ -24,6 +24,10 @@ describe("student college research", () => {
     }
     const compare = "/student-explore/compare?ids=" + ids.slice(0, 2).join(",") + "&from=" + encodeURIComponent(url) + "&field=biology";
     expect(researchBackLink(compare)).toBe(compare);
+    const profile = profileHref(ids[0], url);
+    expect(researchBackLink(profile, false)).toBe(profile);
+    expect(researchBackLink(profileHref(ids[0], "//bad.invalid"))).toBe(profileHref(ids[0]));
+    expect(researchBackLink(profileHref(ids[0], profile))).toBe(profileHref(ids[0]));
   });
 
   it("keeps school records distinct, reports gaps honestly and only links to HTTPS resources", () => {
@@ -33,6 +37,12 @@ describe("student college research", () => {
       expect(labels.length).toBeGreaterThan(0);
       expect(labels).toHaveLength(codes.length);
       expect(new Set(codes).size).toBe(codes.length);
+    }
+    for (const code of ["3201", "3301", "3401", "3601", "5301", "5302"]) {
+      expect(snapshot.fields).not.toHaveProperty(code);
+    }
+    for (const id of Object.keys(snapshot.calculators)) {
+      expect(calculatorFor(Number(id))).toMatch(/^https:\/\//);
     }
     expect(fieldsFor(null)).toEqual([]);
     expect(calculatorFor(null)).toBeNull();

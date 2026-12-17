@@ -37,6 +37,16 @@ describe("student college filters", () => {
     expect(matchesFilters({ ...school, scorecard_id: null }, { field: "biology" })).toBe(false);
   });
 
+  it("does not confuse art with liberal arts or communications with electrical engineering", () => {
+    const campus = { scorecard_id: 134097 };
+    for (const field of ["art", "arts"]) {
+      expect(matchedField(campus, { field })).toBe("Fine and Studio Arts");
+    }
+    for (const field of ["communication", "communications"]) {
+      expect(matchedField(campus, { field })).toBe("Radio, Television, and Digital Communication");
+    }
+  });
+
   it("combines all dimensions and includes the threshold itself", () => {
     const filters = parseFilters({
       field: "biology", region: "south", setting: "city", size: "medium",

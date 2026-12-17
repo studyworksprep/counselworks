@@ -21,7 +21,7 @@ export function profileHref(id: string, from = "/student-explore") {
 
 // Rebuild an internal destination from a closed set of pages and parameters.
 // Never forward an arbitrary return URL or unlimited chains of nested URLs.
-export function researchBackLink(from?: string | string[], allowComparison = true): string {
+export function researchBackLink(from?: string | string[], allowComparison = true, allowProfile = true): string {
   const fallback = "/student-explore";
   if (typeof from !== "string" || from.length > 4096 || !from.startsWith("/student-")) return fallback;
   const [path, query] = from.split("#")[0].split("?", 2);
@@ -46,8 +46,12 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
     }
   }
   const [, section, id, ...rest] = path.split("/");
-  if (!rest.length && ["student-colleges", "student-explore"].includes(section) && uuid.test(id)) {
-    return path;
+  if (!rest.length && uuid.test(id)) {
+    if (section === "student-colleges") return path;
+    if (section === "student-explore" && allowProfile) {
+      const parent = params.get("from");
+      return parent ? profileHref(id, researchBackLink(parent, false, false)) : path;
+    }
   }
   return fallback;
 }
