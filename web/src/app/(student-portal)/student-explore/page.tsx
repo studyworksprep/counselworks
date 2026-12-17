@@ -35,13 +35,13 @@ function size(v: number | null) {
 function CollegeCard({
   college,
   suggestion,
-  listId,
+  entry,
   saved,
   canSuggest,
 }: {
   college: ExploreCollege;
   suggestion?: StudentCollegeSuggestion;
-  listId?: string;
+  entry?: { id: string; removed: boolean };
   saved: boolean;
   canSuggest: boolean;
 }) {
@@ -120,9 +120,11 @@ function CollegeCard({
         {college.website_url?.startsWith("https://") && (
           <ArrowLink external href={college.website_url} aria-label={`Visit ${college.name} website (opens in a new tab)`}>College website</ArrowLink>
         )}
-        {!listId && <SaveCollegeButton collegeId={college.id} saved={saved} />}
-        {listId ? (
-          <ArrowLink href={`/student-colleges/${listId}`}>On your list</ArrowLink>
+        {!entry && <SaveCollegeButton collegeId={college.id} saved={saved} />}
+        {entry ? (
+          <ArrowLink href={`/student-colleges/${entry.id}`}>
+            {entry.removed ? "Removed from your list" : "On your list"}
+          </ArrowLink>
         ) : answered ? (
           <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[suggestion.status]}>
             Suggested · {COLLEGE_SUGGESTION_STATUS_LABELS[suggestion.status]}
@@ -154,7 +156,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
           key={college.id}
           college={college}
           suggestion={byCollege.get(college.id)}
-          listId={data.listedByCollege[college.id]}
+          entry={data.listedByCollege[college.id]}
           saved={saved.has(college.id)}
           canSuggest={data.unlocked}
         />

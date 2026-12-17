@@ -9,7 +9,7 @@ CREATE TABLE public.student_saved_colleges (
   note text NOT NULL DEFAULT '' CHECK (length(note) <= 2000),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (firm_id, student_id, college_id)
+  UNIQUE (firm_id, student_id, user_id, college_id)
 );
 
 ALTER TABLE public.student_saved_colleges ENABLE ROW LEVEL SECURITY;
@@ -140,3 +140,44 @@ REVOKE ALL ON FUNCTION private.stamp_college_submission() FROM PUBLIC, anon, aut
 -- PostgreSQL runs BEFORE triggers in name order, after guard_college_suggestion.
 CREATE TRIGGER stamp_college_submission BEFORE INSERT OR UPDATE ON public.student_college_suggestions
   FOR EACH ROW EXECUTE FUNCTION private.stamp_college_submission();
+
+-- Lock the exact submission the counselor reviewed. A withdrawal, repeat
+-- request, or competing decision must not leave an orphaned list entry or
+-- any of the writing assignments created by its normal insert trigger.
+CREATE FUNCTION public.accept_college_suggestion(
+  p_firm uuid, p_actor uuid, p_student uuid, p_suggestion uuid,
+  p_submitted_at timestamptz, p_category text, p_decision_note text
+) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  catalog_id uuid;
+  entry_id uuid;
+BEGIN
+  IF public.work_actor(p_firm, p_actor, p_student) NOT IN ('firm_owner', 'firm_admin', 'counselor') THEN
+    RAISE EXCEPTION 'Not authorized to decide this suggestion';
+  END IF;
+  IF p_category IS NULL OR p_category NOT IN ('safety', 'likely', 'target', 'reach', 'far_reach') THEN
+    RAISE EXCEPTION 'Choose a list category';
+  END IF;
+
+  SELECT college_id INTO catalog_id FROM public.student_college_suggestions
+    WHERE firm_id = p_firm AND student_id = p_student AND id = p_suggestion
+      AND submitted_at = p_submitted_at AND status = 'pending'
+    FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Suggestion changed'; END IF;
+
+  INSERT INTO public.student_colleges
+    (firm_id, student_id, college_id, category, round_type, intended_major, status,
+     created_by_user_id, updated_by_user_id)
+  VALUES (p_firm, p_student, catalog_id, p_category, NULL, NULL, 'researching', p_actor, p_actor)
+  RETURNING id INTO entry_id;
+
+  UPDATE public.student_college_suggestions
+    SET status = 'added', student_college_id = entry_id, decision_note = coalesce(p_decision_note, ''),
+        decided_by_user_id = p_actor, decided_at = clock_timestamp()
+    WHERE firm_id = p_firm AND student_id = p_student AND id = p_suggestion
+      AND submitted_at = p_submitted_at AND status = 'pending';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Suggestion changed'; END IF;
+  RETURN entry_id;
+END $$;
+REVOKE ALL ON FUNCTION public.accept_college_suggestion(uuid,uuid,uuid,uuid,timestamptz,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.accept_college_suggestion(uuid,uuid,uuid,uuid,timestamptz,text,text) TO authenticated, service_role;

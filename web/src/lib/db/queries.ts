@@ -219,7 +219,7 @@ export async function getStudentPortalData() {
     ]);
 
   const schools = await db.from("student_colleges").select("id", { count: "exact", head: true })
-    .eq("firm_id", ctx.firmId).eq("student_id", student.id);
+    .eq("firm_id", ctx.firmId).eq("student_id", student.id).neq("status", "removed");
   const activeApplications = await db.from("applications").select("id", { count: "exact", head: true })
     .eq("firm_id", ctx.firmId).eq("student_id", student.id).neq("stage", "decision_received").neq("stage", "withdrawn");
   for (const result of [tasks, overdueTasks, applications, upcomingMeetings, waitingTasks, schools, activeApplications]) {
@@ -2033,7 +2033,7 @@ export async function getStudentExplore(search?: string, page = 1) {
     .eq("firm_id", ctx.firmId).eq("id", studentId).maybeSingle();
   const [studentRow, listed, suggestions, catalog, bookmarks] = await Promise.all([
     unlocked ? studentProfile() : null,
-    db.from("student_colleges").select("id, college_id").eq("firm_id", ctx.firmId).eq("student_id", studentId),
+    db.from("student_colleges").select("id, college_id, status").eq("firm_id", ctx.firmId).eq("student_id", studentId),
     unlocked ? db.from("student_college_suggestions")
       .select(SUGGESTION_COLUMNS)
       .eq("firm_id", ctx.firmId)
@@ -2082,7 +2082,9 @@ export async function getStudentExplore(search?: string, page = 1) {
     results: matches.results.map(card),
     suggestions: requests,
     collegeNames: Object.fromEntries(catalog.filter((c) => requestedIds.has(c.id)).map((c) => [c.id, c.name])),
-    listedByCollege: Object.fromEntries((listed.data ?? []).map((row) => [row.college_id, row.id as string])),
+    listedByCollege: Object.fromEntries((listed.data ?? []).map((row) => [
+      row.college_id, { id: row.id as string, removed: row.status === "removed" },
+    ])),
     savedCollegeIds: bookmarks.map((row) => row.college_id as string),
   };
 }

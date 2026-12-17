@@ -177,7 +177,7 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
         category: p.category,
         roundType: null,
         intendedMajor: null,
-        suggestionNote: p.note,
+        suggestion: { id: p.id, submittedAt: submittedAt.data, note: p.note },
       });
       if (added.error !== undefined) return { error: added.error };
     } else {

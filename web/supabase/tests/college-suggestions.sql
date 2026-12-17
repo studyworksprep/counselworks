@@ -225,6 +225,82 @@ DO $$ BEGIN
   THEN RAISE EXCEPTION 'Counselor should see submission history only'; END IF;
 END $$;
 
+-- An approval must identify the exact pending submission. Save the old
+-- timestamp to simulate an open counselor tab across a resubmission.
+DO $$
+DECLARE request student_college_suggestions;
+BEGIN
+  SELECT * INTO STRICT request FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002';
+  PERFORM set_config('test.old_submission',request.submitted_at::text,true);
+  BEGIN
+    PERFORM accept_college_suggestion(request.firm_id,public.current_user_id(),request.student_id,request.id,
+      request.submitted_at,'target','Too late');
+    RAISE EXCEPTION 'Approved a withdrawn request';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Suggestion changed' THEN RAISE; END IF;
+  END;
+END $$;
+RESET ROLE;
+INSERT INTO colleges(id,name,slug) VALUES
+  ('c7500000-0000-4000-8000-0000000000c3','Service Fixture College','service-fixture-college');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_student"}',true);
+UPDATE student_college_suggestions SET status='pending',note='Please consider this again'
+  WHERE id='c7500000-0000-4000-8000-000000000002';
+INSERT INTO student_college_suggestions(id,firm_id,student_id,college_id,suggested_by_user_id)
+ VALUES ('c7500000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000001',
+         'a0000000-0000-4000-8000-000000000041','c7500000-0000-4000-8000-0000000000c3','a0000000-0000-4000-8000-000000000015');
+SELECT pg_temp.must_fail($q$SELECT accept_college_suggestion(firm_id,public.current_user_id(),student_id,id,
+  submitted_at,'reach','Student decision') FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002'$q$);
+SELECT pg_temp.must_fail($q$SELECT accept_college_suggestion(firm_id,'a0000000-0000-4000-8000-000000000012',student_id,id,
+  submitted_at,'reach','Impersonated counselor') FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002'$q$);
+
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
+SELECT pg_temp.must_fail($q$SELECT accept_college_suggestion(firm_id,public.current_user_id(),student_id,id,
+  submitted_at,'invalid','Bad category') FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002'$q$);
+-- Force a failure on the suggestion update after the list insert.
+SELECT pg_temp.must_fail($q$SELECT accept_college_suggestion(firm_id,public.current_user_id(),student_id,id,
+  submitted_at,'target',repeat('x',1001)) FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002'$q$);
+DO $$
+DECLARE request student_college_suggestions; entry uuid;
+BEGIN
+  SELECT * INTO STRICT request FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002';
+  BEGIN
+    PERFORM accept_college_suggestion(request.firm_id,public.current_user_id(),request.student_id,request.id,
+      current_setting('test.old_submission')::timestamptz,'target','Old version');
+    RAISE EXCEPTION 'Approved a superseded request';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Suggestion changed' THEN RAISE; END IF;
+  END;
+  IF EXISTS (SELECT 1 FROM student_colleges WHERE student_id=request.student_id AND college_id=request.college_id)
+    THEN RAISE EXCEPTION 'Failed approval left a list entry'; END IF;
+  entry := accept_college_suggestion(request.firm_id,public.current_user_id(),request.student_id,request.id,
+    request.submitted_at,'likely','Approved after visit');
+  IF NOT EXISTS (
+    SELECT 1 FROM student_college_suggestions s JOIN student_colleges c ON c.id=s.student_college_id
+    WHERE s.id=request.id AND s.status='added' AND s.decision_note='Approved after visit'
+      AND s.decided_by_user_id=public.current_user_id() AND s.decided_at IS NOT NULL
+      AND s.submitted_at=request.submitted_at AND c.id=entry AND c.student_id=request.student_id
+      AND c.college_id=request.college_id AND c.category='likely' AND c.status='researching'
+      AND c.created_by_user_id=public.current_user_id() AND c.updated_by_user_id=public.current_user_id()
+      AND c.intended_major IS NULL AND c.round_type IS NULL
+  ) THEN RAISE EXCEPTION 'Approval did not link the correct list entry'; END IF;
+END $$;
+
+SET LOCAL ROLE service_role;
+SELECT pg_temp.must_fail($q$SELECT accept_college_suggestion(firm_id,'b0000000-0000-4000-8000-000000000011',student_id,id,
+  submitted_at,'target','Other firm') FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000003'$q$);
+SELECT pg_temp.must_fail($q$SELECT accept_college_suggestion(firm_id,suggested_by_user_id,student_id,id,
+  submitted_at,'target','Wrong role') FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000003'$q$);
+SELECT accept_college_suggestion(firm_id,'a0000000-0000-4000-8000-000000000011',student_id,id,
+  submitted_at,'target','Approved by owner') FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000003';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000003'
+      AND status='added' AND decision_note='Approved by owner' AND student_college_id IS NOT NULL
+      AND decided_by_user_id='a0000000-0000-4000-8000-000000000011' AND decided_at IS NOT NULL)
+  THEN RAISE EXCEPTION 'Service client lost the decision'; END IF;
+END $$;
+
 RESET ROLE;
 DELETE FROM student_staff_assignments WHERE student_id='a0000000-0000-4000-8000-000000000041'
   AND user_id='a0000000-0000-4000-8000-000000000012';
@@ -242,4 +318,29 @@ BEGIN
   END LOOP;
 END $$;
 RESET ROLE;
+
+-- A new account linked to the same student can independently save the same
+-- college. It cannot see the previous account's note or collide with its key.
+INSERT INTO users (id,auth_provider_user_id,email,first_name,last_name)
+ VALUES ('c7700000-0000-4000-8000-000000000015','test_clerk_alpha_relinked','relinked@alpha.test','Second','Account');
+INSERT INTO firm_memberships(firm_id,user_id,role,status)
+ VALUES ('a0000000-0000-4000-8000-000000000001','c7700000-0000-4000-8000-000000000015','student','active');
+UPDATE students SET user_id='c7700000-0000-4000-8000-000000000015' WHERE id='a0000000-0000-4000-8000-000000000041';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_relinked"}',true);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM student_saved_colleges) THEN RAISE EXCEPTION 'Inherited an earlier account save'; END IF;
+  INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id,note)
+    VALUES ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000041',
+            'c7700000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c2','New account note');
+  IF (SELECT count(*) FROM student_saved_colleges) <> 1 OR
+     NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE note='New account note')
+  THEN RAISE EXCEPTION 'Independent save failed'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE user_id='a0000000-0000-4000-8000-000000000015'
+      AND college_id='c7500000-0000-4000-8000-0000000000c2' AND note='Private idea')
+  THEN RAISE EXCEPTION 'Relinking overwrote a private note'; END IF;
+END $$;
 ROLLBACK;

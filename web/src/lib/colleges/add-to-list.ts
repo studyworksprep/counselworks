@@ -13,8 +13,33 @@ import { canDecideCollegeSuggestions } from "../auth/college-suggestions";
 export async function insertStudentCollege(
   db: SupabaseClient,
   ctx: ActorContext,
-  input: { studentId: string; collegeId: string; category: string; roundType: string | null; intendedMajor: string | null; suggestionNote?: string },
+  input: {
+    studentId: string;
+    collegeId: string;
+    category: string;
+    roundType: string | null;
+    intendedMajor: string | null;
+    suggestion?: { id: string; submittedAt: string; note: string };
+  },
 ): Promise<{ id: string; error?: undefined } | { id?: undefined; error: string }> {
+  if (input.suggestion) {
+    // A withdrawal or a resubmission can happen between the original read
+    // and this decision. Lock that exact request and add the school together.
+    const { data: id, error } = await db.rpc("accept_college_suggestion", {
+      p_firm: ctx.firmId,
+      p_actor: ctx.dbUserId,
+      p_student: input.studentId,
+      p_suggestion: input.suggestion.id,
+      p_submitted_at: input.suggestion.submittedAt,
+      p_category: input.category,
+      p_decision_note: input.suggestion.note,
+    });
+    if (error?.code === "23505") return { error: "This college is already on the student's list" };
+    if (error?.message.includes("Suggestion changed")) return { error: "This suggestion changed. Reload to see the latest message." };
+    if (error || !id) return { error: "Unable to accept this suggestion. Reload and try again." };
+    refreshCollegeList(input.studentId);
+    return { id: id as string };
+  }
   const { data, error } = await db
     .from("student_colleges")
     .insert({
@@ -45,7 +70,7 @@ export async function insertStudentCollege(
       .update({
         status: "added",
         student_college_id: data.id,
-        decision_note: input.suggestionNote ?? "",
+        decision_note: "",
         decided_by_user_id: ctx.dbUserId,
         decided_at: new Date().toISOString(),
       })
@@ -55,6 +80,11 @@ export async function insertStudentCollege(
       .eq("status", "pending");
     if (resolved.error) console.error("Failed to mark the student's suggestion added:", resolved.error.message);
   }
+  refreshCollegeList(input.studentId);
+  return { id: data.id as string };
+}
+
+function refreshCollegeList(studentId: string) {
   revalidateCollegeWorkspaces();
   revalidatePath("/college-planning");
   // Portal college-list views (rule 2).
@@ -62,9 +92,8 @@ export async function insertStudentCollege(
   revalidatePath("/family-colleges");
   revalidatePath("/student-explore");
   revalidatePath("/applications");
-  revalidatePath(`/students/${input.studentId}/colleges`);
+  revalidatePath(`/students/${studentId}/colleges`);
   revalidatePath("/essays");
   revalidatePath("/student-essays");
-  revalidatePath(`/students/${input.studentId}/essays`);
-  return { id: data.id as string };
+  revalidatePath(`/students/${studentId}/essays`);
 }
