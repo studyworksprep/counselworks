@@ -105,7 +105,7 @@ export async function getScorecardById(
   if (!res.ok) return null;
 
   const json: ScorecardResponse = await res.json();
-  return json.results?.[0] ?? null;
+  return json.results?.find((school) => school.id === scorecardId) ?? null;
 }
 
 /** Map Scorecard ownership code to human-readable type */
@@ -248,4 +248,50 @@ export function scorecardToColumns(result: ScorecardResult) {
     locale_type: localeLabel(result["school.locale"]),
     scorecard_synced_at: new Date().toISOString(),
   };
+}
+
+/** Snapshot for the two manual sync paths. Automated ingest proposes changes separately. */
+export const SCORECARD_SYNC_SELECT =
+  "id, name, scorecard_id, city, state_region, website_url, updated_at, college_discrepancy_flags(status)";
+
+type CatalogLocation = {
+  city: string | null;
+  state_region: string | null;
+  website_url: string | null;
+};
+
+type SyncCollege = CatalogLocation & {
+  name: string;
+  scorecard_id: number | null;
+  college_discrepancy_flags: { status: string }[];
+};
+
+/** Preserve existing values. A name search alone cannot confirm the campus. */
+export function scorecardLocationFill(
+  college: SyncCollege,
+  result: ScorecardResult,
+): Partial<CatalogLocation> {
+  const comparable = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const city = result["school.city"]?.trim();
+  const state = result["school.state"]?.trim().toUpperCase();
+  if (
+    college.scorecard_id !== result.id ||
+    !comparable(college.name) ||
+    comparable(college.name) !== comparable(result["school.name"]) ||
+    (college.city?.trim() && comparable(college.city) !== comparable(city ?? "")) ||
+    (college.state_region?.trim() && college.state_region.trim().toUpperCase() !== state) ||
+    college.college_discrepancy_flags.some((flag) => flag.status === "pending")
+  ) return {};
+
+  const fill: Partial<CatalogLocation> = {};
+  if (!college.city?.trim() && city) fill.city = city;
+  if (!college.state_region?.trim() && state && /^[A-Z]{2}$/.test(state)) fill.state_region = state;
+  const site = result["school.school_url"]?.trim().replace(/^https?:\/\//i, "");
+  // Scorecard includes bare domains. Only promote ordinary public hostnames
+  // and paths to HTTPS, never credentials, ports or alternative schemes.
+  if (!college.website_url?.trim() && site &&
+      /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s\\]*)?$/i.test(site)) {
+    fill.website_url = `https://${site}`;
+  }
+  return fill;
 }

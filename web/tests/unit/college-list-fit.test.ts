@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readableResponse, validateStructuredResponse } from "@/lib/interview/conversation";
 import { listProfile, parentListConflicts } from "@/lib/interview/list-profile";
-import { priorityFactor, scoreCollegeWithListProfile } from "@/lib/colleges/list-fit";
+import { priorityFactor, scoreCollegeWithListProfile, selectRecommendations } from "@/lib/colleges/list-fit";
 import { questionFor, type InterviewAnswer, type StructuredResponse } from "@/lib/interview/template";
 
 const id = (n: number) => `b7300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -168,5 +168,81 @@ describe("parent and student differences", () => {
     expect(parentListConflicts([answer("LIST_PRIORITIES", ["cost"]), oldText])).toEqual([]);
     expect(parentListConflicts([v4("J7", [], ), parent("R7", ["every_draft"])].map((a, i) => (i ? a : { ...a, state: "deferred" as const })))).toEqual([]);
     expect(parentListConflicts([parent("R7", ["every_draft"])])).toEqual([]);
+  });
+});
+
+
+describe("student and counselor requirement handling", () => {
+  it("separates missing data from conflicts and keeps confirmed schools first", () => {
+    const list = listProfile([
+      answer("LIST_TYPE", ["in_state"], "requirement"),
+      answer("LIST_COLLEGES_LIKED", [id(3), id(4)]),
+    ]);
+    const score = (n: number, state: string | null, type: string | null) =>
+      scoreCollegeWithListProfile(null, college(n, { state_region: state, institution_type: type }), list, " Florida ");
+    const confirmed = score(1, "FL", "Public");
+    const missing = { ...score(2, null, "Public"), score: 900 };
+    const named = score(3, "FL", null);
+    const conflict = score(4, null, "Private nonprofit");
+    expect(confirmed.unverifiedRequirements).toEqual([]);
+    expect(missing.unverifiedRequirements).toHaveLength(1);
+    expect(named.unverifiedRequirements).toHaveLength(1);
+    expect(conflict.excludedReasons).toHaveLength(1);
+    expect(score(5, "GA", null).excludedReasons).toHaveLength(1);
+    expect(selectRecommendations([missing, conflict, named, confirmed], 1)).toEqual([confirmed, named]);
+    expect(selectRecommendations([missing, conflict, named, confirmed], 2)).toEqual([confirmed, named, missing]);
+  });
+
+  it("treats Scorecard's Unknown labels as missing data, even for in-state requirements", () => {
+    const list = listProfile([
+      answer("LIST_TYPE", ["in_state"], "requirement"),
+      answer("LIST_SETTING", ["suburb"], "requirement"),
+    ]);
+    const school = college(1, { state_region: "FL", institution_type: "Unknown", locale_type: "Unknown" });
+    const result = scoreCollegeWithListProfile(null, school, list, "FL");
+    expect(result.excludedReasons).toEqual([]);
+    expect(result.unverifiedRequirements).toHaveLength(2);
+    expect(scoreCollegeWithListProfile(null, school, list, "GA").excludedReasons).toHaveLength(1);
+  });
+
+  it("names a custom field in the check even when it is the only choice", () => {
+    const list = listProfile([
+      answer("LIST_MAJOR_STATUS", ["set"]),
+      answer("LIST_FIELDS", ["other"], "requirement", {
+        structured_response: { version: 2, optionIds: ["other"], text: "Oceanography", importance: "requirement" },
+      }),
+    ]);
+    const result = scoreCollegeWithListProfile(null, college(1), list, null);
+    expect(result.unverifiedRequirements.join(" ")).toContain("offers Oceanography.");
+  });
+
+  it("never silently assumes a postal code or a missing avoided region", () => {
+    const list = listProfile([answer("LIST_TYPE", ["in_state"], "requirement")]);
+    const ma = college(1, { institution_type: "Public", state_region: "MA" });
+    expect(scoreCollegeWithListProfile(null, ma, list, "Maine").excludedReasons).toHaveLength(1);
+    expect(scoreCollegeWithListProfile(null, ma, list, "Massachusetts").unverifiedRequirements).toEqual([]);
+    expect(scoreCollegeWithListProfile(null, ma, list, "Mary").unverifiedRequirements).toHaveLength(1);
+    const avoid = listProfile([answer("LIST_REGIONS_AVOID", ["mid_atlantic"], "requirement")]);
+    expect(scoreCollegeWithListProfile(null, college(2, {state_region:null}), avoid, null).unverifiedRequirements).toHaveLength(1);
+  });
+
+  it("surfaces every unresolved requirement, with no guessed major, direct entry or free-text exclusions", () => {
+    const list = listProfile([
+      answer("LIST_MAJOR_STATUS", ["set"]),
+      answer("LIST_FIELDS", ["nursing"], "requirement"),
+      answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
+      answer("LIST_DISTANCE", ["drive"], "requirement"),
+      answer("LIST_COST", ["need_aid"], "requirement"),
+      answer("LIST_DEALBREAKERS", [], "preference", {
+        structured_response: { version: 2, optionIds: [], text: "Robotics", importance: "preference" },
+      }),
+      answer("LIST_SUPPORT", ["flexible"], "requirement"),
+      answer("LIST_WEATHER", [], "requirement", {state:"unsure"}),
+    ]);
+    const result = scoreCollegeWithListProfile(null, college(6), list, "FL");
+    expect(result.excludedReasons).toEqual([]);
+    expect(result.unverifiedRequirements).toHaveLength(5);
+    expect(result.unverifiedRequirements.join(" ")).toMatch(/Nursing.*directly.*travel.*net price.*written deal-breakers/);
+    expect(result.unverifiedRequirements.join(" ")).not.toContain("Robotics");
   });
 });

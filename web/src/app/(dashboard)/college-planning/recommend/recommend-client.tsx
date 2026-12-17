@@ -36,6 +36,7 @@ const FIT_GROUPS = [
 interface Recommendation {
   fitComparisons: FitComparison[];
   requirementMismatches: number;
+  unverifiedRequirements?: string[];
   namedByStudent?: boolean;
   id: string;
   name: string;
@@ -131,7 +132,7 @@ export function RecommendClient({
       </Card>
 
       {selectedStudentId&&(interviewVersion===3
-        ?<p className="mb-4 text-sm text-gray-600">Ranked from the student’s college-list interview. Size, setting, region, weather, public or private, cost and academic intensity are compared with catalog data, weighted by the student’s top three priorities. A deal-breaker removes a college only when catalog data shows a mismatch. Majors, Greek life, sports, housing, support and activities are listed as checks for each college until that data is in the catalog. Colleges the student named always appear. Average net price is not a personal aid offer.</p>
+        ?<p className="mb-4 text-sm text-gray-600">Ranked by the student’s interview, academic profile and college data. Known conflicts with deal-breakers are excluded. Check any flagged requirements before recommending a school. Average net price is a general guide to cost.</p>
         :<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
       {!selectedStudentId ? (
         <EmptyState
@@ -176,6 +177,11 @@ export function RecommendClient({
                         {rec.namedByStudent && (
                           <Badge variant="primary" className="mt-1 mr-1">
                             Named by the student
+                          </Badge>
+                        )}
+                        {!!rec.unverifiedRequirements?.length && (
+                          <Badge variant="warning" className="mt-1 mr-1">
+                            {rec.unverifiedRequirements.length} {rec.unverifiedRequirements.length === 1 ? "requirement" : "requirements"} to verify
                           </Badge>
                         )}
                         {rec.odds && (

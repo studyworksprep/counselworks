@@ -88,13 +88,24 @@ student's stage-1 checkpoint. For a student's stage 1 that action now:
 "Mark this stage reviewed" on stage 1 goes through the same action, so it is the
 same milestone. Stage 2 is not required.
 
-The checkpoint unlocks **Explore colleges** (`/student-explore`, in the student
-nav under Colleges, and a dashboard banner). It scores the catalog against the
-student's own current stage 1 answers with the same rules as Recommend
-(`scoreCollegeWithListProfile`). It never uses parent answers, counselor notes
-or admission odds. It shows "Suggested for you" (top matches, deal-breaker
-misses and listed colleges left out), a catalog search that shows deal-breaker
-misses, and "My suggestions".
+Students can search or browse **Explore colleges** (`/student-explore`) before
+the checkpoint. Finishing stage 1 adds personalized recommendations, notes and
+the option to suggest a school to the counselor. The server checks the milestone
+again on submission. Parent and staff routes do not expose this student view.
+
+Explore, the interview picker, and staff recommendations read all pages of
+the catalog with a unique ordering. Search includes unsynced schools and uses
+the same aliases in Explore and the interview. Explore pages results 20 at a
+time after sorting. Both recommendation views rank synced colleges using the
+student's academic profile, stage 1 choices, and the existing score and ranking
+bonuses. Parent responses, staff notes and admission odds do not affect fit.
+
+A known requirement conflict or explicit rule-out removes a school from the
+suggestions but remains visible on direct search. Missing data, unverifiable
+requirements (including program and direct entry), and written deal-breakers
+are flagged for review. Explore separates schools that still need checks and
+lists every unresolved requirement. No filters are inferred from written text.
+Named schools are retained within their group unless excluded or already listed.
 
 From a college card the student can suggest the college to their counselor with
 an optional note. Suggestions live in `student_college_suggestions`:

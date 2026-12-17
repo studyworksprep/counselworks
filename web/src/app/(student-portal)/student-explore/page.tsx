@@ -3,6 +3,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { FeatureBanner } from "@/components/cards/feature-banner";
 import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { StatusChip } from "@/components/ui/status-chip";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
 import { Button } from "@/components/ui/button";
 import { getStudentExplore, type ExploreCollege, type StudentCollegeSuggestion } from "@/lib/db/queries";
@@ -14,7 +15,7 @@ import { formatDate, humanizeToken } from "@/lib/utils";
 import { SuggestCollegeButton, WithdrawSuggestionButton } from "./explore-actions";
 
 interface Props {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>;
 }
 
 function pct(v: number | null) {
@@ -34,16 +35,16 @@ function CollegeCard({
   college,
   suggestion,
   onList,
-  showExclusions,
+  canSuggest,
 }: {
   college: ExploreCollege;
   suggestion?: StudentCollegeSuggestion;
   onList: boolean;
-  showExclusions: boolean;
+  canSuggest: boolean;
 }) {
   const fits = college.fitComparisons.filter((c) => c.status === "match").slice(0, 3);
   const misses = college.fitComparisons.filter((c) => c.status === "mismatch" && !college.excludedReasons.includes(c.reason)).slice(0, 2);
-  const checks = college.fitComparisons.filter((c) => c.status === "verify").slice(0, 2);
+  const checks = college.fitComparisons.filter((c) => c.importance !== "requirement" && c.status === "verify").slice(0, 2);
   const facts = [
     size(college.undergraduate_size),
     college.locale_type ? humanizeToken(college.locale_type) : null,
@@ -53,7 +54,7 @@ function CollegeCard({
   ].filter(Boolean);
   const answered = suggestion && suggestion.status !== "withdrawn" && suggestion.status !== "declined";
   return (
-    <article className="tile-box flex flex-col gap-3 p-4" data-college={college.id}>
+    <article className="tile-box flex min-w-0 flex-col gap-3 p-4 [overflow-wrap:anywhere]" data-college={college.id}>
       <div>
         <h3 className="subsection-title">{college.name}</h3>
         <p className="meta">{[college.city, college.state_region].filter(Boolean).join(", ") || "Location not listed"}</p>
@@ -64,29 +65,37 @@ function CollegeCard({
         )}
       </div>
       {facts.length > 0 && <p className="text-sm text-gray-700">{facts.join(" · ")}</p>}
-      {showExclusions && college.excludedReasons.length > 0 && (
+      {college.excludedReasons.length > 0 && (
         <div className="inset text-sm">
-          <p className="eyebrow">Misses a deal-breaker</p>
+          <StatusChip tone="problem">Outside your requirements</StatusChip>
           <ul className="mt-1 space-y-1 text-gray-700">
-            {college.excludedReasons.map((r) => (
-              <li key={r}>{r}</li>
+            {college.excludedReasons.map((r, i) => (
+              <li key={i}>{r}</li>
             ))}
+          </ul>
+        </div>
+      )}
+      {college.unverifiedRequirements.length > 0 && (
+        <div className="inset text-sm">
+          <StatusChip tone="attention">Requirements to check</StatusChip>
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-gray-700">
+            {college.unverifiedRequirements.map((reason, i) => <li key={i}>{reason}</li>)}
           </ul>
         </div>
       )}
       {fits.length > 0 && (
         <div className="text-sm">
-          <p className="eyebrow">Why it fits</p>
+          <p className="eyebrow">What matches</p>
           <ul className="mt-1 space-y-1 text-gray-700">
-            {fits.map((c) => (
-              <li key={c.questionKey}>{c.reason}</li>
+            {fits.map((c, i) => (
+              <li key={i}>{c.reason}</li>
             ))}
           </ul>
         </div>
       )}
       {misses.length > 0 && (
         <div className="text-sm">
-          <p className="eyebrow">Not a perfect match</p>
+          <p className="eyebrow">Other differences</p>
           <ul className="mt-1 space-y-1 text-gray-700">
             {misses.map((c) => (
               <li key={c.questionKey}>{c.reason}</li>
@@ -105,52 +114,52 @@ function CollegeCard({
         </div>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+        {college.website_url?.startsWith("https://") && (
+          <ArrowLink external href={college.website_url} aria-label={`Visit ${college.name} website (opens in a new tab)`}>College website</ArrowLink>
+        )}
         {onList ? (
           <StatusChip tone="done">On your list</StatusChip>
         ) : answered ? (
           <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[suggestion.status]}>
             Suggested · {COLLEGE_SUGGESTION_STATUS_LABELS[suggestion.status]}
           </StatusChip>
-        ) : (
+        ) : canSuggest ? (
           <SuggestCollegeButton collegeId={college.id} collegeName={college.name} />
-        )}
+        ) : null}
       </div>
     </article>
   );
 }
 
 export default async function StudentExplorePage({ searchParams }: Props) {
-  const { q } = await searchParams;
-  const data = await getStudentExplore(q ?? "");
+  const { q, page } = await searchParams;
+  const data = await getStudentExplore(Array.isArray(q) ? q[0] : q, Number(Array.isArray(page) ? page[0] : page));
   if (!data) redirect("/sign-in");
-
-  if (!data.unlocked) {
-    return (
-      <PageShell title="Explore colleges" description="Colleges matched to your interview answers" icon="colleges">
-        <div className="space-y-6">
-          <FeatureBanner
-            icon="interview"
-            title="Finish stage 1 of your interview to unlock this page"
-            description={`You have answered ${data.answeredCount} of ${data.totalCount} college-list questions. When you finish stage 1, you will see colleges matched to your answers, search the whole catalog and suggest schools for your list.`}
-            href="/student-interview"
-            action="Continue stage 1"
-          />
-          <p className="inset text-sm text-gray-700">
-            Stage 1 is about what you want from college: academics, place, campus life and cost. Every question is optional, and you can change any answer later.
-          </p>
-        </div>
-      </PageShell>
-    );
-  }
 
   const byCollege = new Map(data.suggestions.map((s) => [s.college_id, s]));
   const listed = new Set(data.listedCollegeIds);
   const visibleSuggestions = data.suggestions.filter((s) => s.status !== "withdrawn");
+  const cards = (colleges: ExploreCollege[]) => (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {colleges.map((college) => (
+        <CollegeCard
+          key={college.id}
+          college={college}
+          suggestion={byCollege.get(college.id)}
+          onList={listed.has(college.id)}
+          canSuggest={data.unlocked}
+        />
+      ))}
+    </div>
+  );
+  const pageLink = (n: number) => `/student-explore?q=${encodeURIComponent(data.search)}&page=${n}#search-colleges`;
 
   return (
     <PageShell
       title="Explore colleges"
-      description="Colleges matched to your stage 1 answers. Suggest any of them for your list, and your counselor decides with you."
+      description={data.unlocked
+        ? "Find schools to research and suggest them to your counselor."
+        : "Search the catalog or browse schools while you work on your interview."}
       icon="colleges"
       actions={
         <LinkButton href="/student-colleges" variant="outline" icon="colleges">
@@ -159,82 +168,118 @@ export default async function StudentExplorePage({ searchParams }: Props) {
       }
     >
       <div className="space-y-6">
-        {!data.hasListAnswers && (
+        {!data.unlocked ? (
+          <FeatureBanner
+            icon="interview"
+            title="Finish stage 1 for recommendations"
+            description={`You’ve answered ${data.answeredCount} of ${data.totalCount} questions. Finish stage 1 to see how schools fit your preferences and send suggestions to your counselor. You can skip questions and change your answers later.`}
+            href="/student-interview"
+            action="Continue stage 1"
+          />
+        ) : !data.hasListAnswers && (
           <FeatureBanner
             icon="interview"
             title="Update your stage 1 answers to see matches"
-            description="Your college-list answers are from an earlier version of the interview, so there is nothing to match yet. Search the catalog below in the meantime."
+            description="Answer current college-list questions to personalize your results."
             href="/student-interview"
             action="Update stage 1"
           />
         )}
 
-        {data.hasListAnswers && (
-          <SectionCard title="Suggested for you" icon="colleges" count={data.suggested.length} headingId="suggested-for-you">
-            <p className="meta mb-4">
-              Ranked by your stage 1 answers. Colleges that miss one of your deal-breakers, or are already on your list, are left out. Change an answer in your interview and this list updates.
-            </p>
-            {data.suggested.length ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {data.suggested.map((c) => (
-                  <CollegeCard key={c.id} college={c} suggestion={byCollege.get(c.id)} onList={listed.has(c.id)} showExclusions={false} />
+        <SectionCard title="Search all colleges" icon="search" tone="violet" headingId="search-colleges"
+          action={data.browsing && <ArrowLink back href="/student-explore" prefetch={false}>
+            {data.hasListAnswers ? "Back to recommendations" : "Clear search"}
+          </ArrowLink>}
+        >
+          <form method="get" action="/student-explore#search-colleges" className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1 basis-60">
+              <label htmlFor="explore-search" className="field-label">College name</label>
+              <input key={data.search} id="explore-search" name="q" type="search" defaultValue={data.search}
+                minLength={2} maxLength={150} className="field" placeholder="Try UF, Miami or Tufts" />
+            </div>
+            <Button type="submit" icon="search">Search</Button>
+            {(!data.browsing || data.search) && (
+              <LinkButton variant="outline" prefetch={false} href="/student-explore?q=#search-colleges">
+                Browse all
+              </LinkButton>
+            )}
+          </form>
+          {data.browsing && (
+            <div className="mt-4 space-y-4">
+              {data.total ? (
+                <>
+                  <p className="meta">
+                    Showing {data.offset + 1}–{data.offset + data.results.length} of {data.total.toLocaleString("en-US")} {data.total === 1 ? "college" : "colleges"}
+                    {data.search && <> for “{data.search}”</>}
+                  </p>
+                  {cards(data.results)}
+                  {data.pages > 1 && (
+                    <nav aria-label="College search pages" className="flex flex-wrap items-center justify-center gap-4">
+                      {data.page > 1 && <LinkButton size="sm" variant="outline" prefetch={false} href={pageLink(data.page - 1)}>Previous</LinkButton>}
+                      <span className="meta">Page {data.page} of {data.pages}</span>
+                      {data.page < data.pages && <LinkButton size="sm" variant="outline" prefetch={false} href={pageLink(data.page + 1)}>Next</LinkButton>}
+                    </nav>
+                  )}
+                </>
+              ) : (
+                <SectionEmpty>No colleges found. Try a different spelling or ask your counselor about a missing school.</SectionEmpty>
+              )}
+            </div>
+          )}
+        </SectionCard>
+
+        {data.hasListAnswers && !data.browsing && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="meta max-w-2xl">
+                Your interview preferences, academic profile, graduation rates and rankings help order these schools.
+                We leave out schools on your list, schools you ruled out and known deal-breaker conflicts.
+              </p>
+              <ArrowLink href="/student-interview" icon="interview">Update preferences</ArrowLink>
+            </div>
+            {data.suggested.length > 0 && (
+              <SectionCard title="Suggested for you" icon="colleges" count={data.suggested.length} headingId="suggested-for-you">
+                {cards(data.suggested)}
+              </SectionCard>
+            )}
+            {data.toVerify.length > 0 && (
+              <SectionCard title="Schools to verify" icon="search" tone="violet" count={data.toVerify.length} headingId="schools-to-verify">
+                <p className="meta mb-4">
+                  These schools have at least one requirement we can’t confirm. Check the college website or ask your counselor before counting on a match.
+                </p>
+                {cards(data.toVerify)}
+              </SectionCard>
+            )}
+            {!data.suggested.length && !data.toVerify.length && (
+              <SectionEmpty>No additional schools to suggest right now. Browse the catalog to see how other schools compare with your preferences.</SectionEmpty>
+            )}
+          </>
+        )}
+
+        {data.unlocked && (
+          <SectionCard title="My suggestions" icon="send" tone="violet" count={visibleSuggestions.length} headingId="my-suggestions">
+            {visibleSuggestions.length ? (
+              <ul className="row-list">
+                {visibleSuggestions.map((s) => (
+                  <li key={s.id} className="list-row flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-ink-900">{data.collegeNames[s.college_id] ?? "A college"}</p>
+                      <p className="meta">Suggested {formatDate(s.created_at)}{s.decided_at ? ` · Answered ${formatDate(s.decided_at)}` : ""}</p>
+                      {s.note && <p className="mt-1 text-sm text-gray-700">Your note: {s.note}</p>}
+                      {s.decision_note && <p className="mt-1 text-sm text-gray-700">Your counselor: {s.decision_note}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[s.status]}>{COLLEGE_SUGGESTION_STATUS_LABELS[s.status]}</StatusChip>
+                      {s.status === "pending" && <WithdrawSuggestionButton id={s.id} />}
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <SectionEmpty>No catalog college matches every deal-breaker yet. Try loosening one in your interview, or search below.</SectionEmpty>
+              <SectionEmpty>Colleges you suggest appear here with your counselor’s answer.</SectionEmpty>
             )}
           </SectionCard>
         )}
-
-        <SectionCard title="Search all colleges" icon="search" tone="violet" headingId="search-colleges">
-          <form method="get" action="/student-explore#search-colleges" className="mb-4 flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1 basis-60">
-              <label htmlFor="explore-search" className="field-label">
-                College name
-              </label>
-              <input id="explore-search" name="q" defaultValue={data.search} minLength={2} className="field" placeholder="For example, Tufts" />
-            </div>
-            <Button type="submit" icon="search">
-              Search
-            </Button>
-          </form>
-          {data.search.length >= 2 ? (
-            data.results.length ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {data.results.map((c) => (
-                  <CollegeCard key={c.id} college={c} suggestion={byCollege.get(c.id)} onList={listed.has(c.id)} showExclusions />
-                ))}
-              </div>
-            ) : (
-              <SectionEmpty>No college in the catalog matches “{data.search}”. Ask your counselor if a school is missing.</SectionEmpty>
-            )
-          ) : (
-            <SectionEmpty>Search by name to see how any college compares with your answers.</SectionEmpty>
-          )}
-        </SectionCard>
-
-        <SectionCard title="My suggestions" icon="send" tone="violet" count={visibleSuggestions.length} headingId="my-suggestions">
-          {visibleSuggestions.length ? (
-            <ul className="row-list">
-              {visibleSuggestions.map((s) => (
-                <li key={s.id} className="list-row flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-ink-900">{data.collegeNames[s.college_id] ?? "A college"}</p>
-                    <p className="meta">Suggested {formatDate(s.created_at)}{s.decided_at ? ` · Answered ${formatDate(s.decided_at)}` : ""}</p>
-                    {s.note && <p className="mt-1 text-sm text-gray-700">Your note: {s.note}</p>}
-                    {s.decision_note && <p className="mt-1 text-sm text-gray-700">Your counselor: {s.decision_note}</p>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[s.status]}>{COLLEGE_SUGGESTION_STATUS_LABELS[s.status]}</StatusChip>
-                    {s.status === "pending" && <WithdrawSuggestionButton id={s.id} />}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <SectionEmpty>Colleges you suggest appear here with your counselor’s answer.</SectionEmpty>
-          )}
-        </SectionCard>
       </div>
     </PageShell>
   );

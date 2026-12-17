@@ -3,6 +3,29 @@
 -- stage-1 checkpoint, decided by the counseling team, hidden from parents and
 -- other firms.
 BEGIN;
+
+-- The seeded discovery catalog must include both corrected CSU campuses.
+-- Reapplying the repair must preserve subsequent editorial changes.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM colleges WHERE scorecard_id = 110565 AND slug = 'csu-fullerton'
+                 AND city = 'Fullerton' AND website_url = 'https://www.fullerton.edu/')
+    OR NOT EXISTS (SELECT 1 FROM colleges WHERE scorecard_id = 110583 AND slug = 'csu-long-beach'
+                    AND city = 'Long Beach' AND website_url = 'https://www.csulb.edu/') THEN
+    RAISE EXCEPTION 'Missing or reversed Cal State campus identity';
+ END IF;
+END $$;
+UPDATE colleges SET city = 'Curated city', state_region = ' ', website_url = 'https://example.edu/'
+ WHERE scorecard_id = 134130;
+\ir ../migrations/00076_college_catalog_locations.sql
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM colleges WHERE scorecard_id = 134130 AND city = 'Curated city'
+                 AND state_region = 'FL' AND website_url = 'https://example.edu/') THEN
+   RAISE EXCEPTION 'Location backfill must preserve curated fields and fill blanks';
+ END IF;
+END $$;
+
 CREATE FUNCTION pg_temp.must_fail(statement text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE blocked boolean:=false;
 BEGIN

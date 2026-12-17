@@ -99,7 +99,7 @@ export default async function StudentCollegesPage() {
         <EmptyState
           icon={<Icon name="colleges" />}
           title="No colleges on your list yet"
-          description="Your counselor will help you build your college list. You can also explore colleges and suggest ones you like."
+          description="Browse schools now. After stage 1 of your interview, you can send suggestions to your counselor."
           actionLabel="Explore colleges"
           actionHref="/student-explore"
         />

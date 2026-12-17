@@ -1,0 +1,113 @@
+import { createClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { catalogPage, readCollegeCatalog } from "@/lib/colleges/catalog";
+import { getCollegesForSelect, getStudentExplore } from "@/lib/db/queries";
+
+const fixture = vi.hoisted(() => ({
+  db: vi.fn(),
+  role: "student",
+  finished: true,
+}));
+vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
+vi.mock("@/lib/auth/resolve", () => ({
+  resolveUserAndFirm: async () => ({ firmId: "firm", dbUserId: "user", role: fixture.role }),
+  isStaffRole: () => false,
+  STAFF_ROLE_LIST: [],
+}));
+
+// Use the real Supabase query builder against a fake paged transport. Keep
+// the relevant school beyond the first thousand and enforce an even lower cap.
+const catalog = Array.from({ length: 1400 }, (_, index) => ({
+  id: String(index),
+  name: index === 1399 ? "University of Florida" : "College " + String(index).padStart(4, "0"),
+  state_region: index === 1399 ? "FL" : index === 1398 ? null : "GA",
+  institution_type: "Public", scorecard_synced_at: "2026-12-01",
+}));
+const offsets: number[] = [];
+const requests: string[] = [];
+
+beforeEach(() => {
+  offsets.length = 0;
+  requests.length = 0;
+  fixture.role = "student";
+  fixture.finished = true;
+  const client = createClient("https://mock.invalid", "test", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        const table = url.pathname.split("/").at(-1)!;
+        const query = url.searchParams;
+        requests.push(table);
+        if (table === "colleges") {
+          const from = Number(query.get("offset"));
+          offsets.push(from);
+          expect(query.get("order")).toBe("name.asc,id.asc");
+          const records = catalog.slice(from, from + Math.min(500, Number(query.get("limit"))));
+          const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
+          return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
+        }
+        expect(query.get("firm_id")).toBe("eq.firm");
+        if (table === "students") return Response.json([{ id: "student", family_id: "family", student_profiles: null }]);
+        if (table === "families") return Response.json([{state_region:"Florida"}]);
+        if (table === "student_interview_checkpoints") return Response.json(fixture.finished ? [{stage:1}] : []);
+        if (table === "student_interview_answers") {
+          expect(query.get("respondent_user_id")).toBe("eq.user");
+          expect(query.get("respondent_kind")).toBe("eq.student");
+          return Response.json([{
+            id: "answer", question_key: "LIST_TYPE", respondent_kind: "student", state: "answered",
+            template_version: 3, revision: 1,
+            structured_response: { version: 2, text: "", optionIds: ["in_state"], importance: "requirement" },
+          }]);
+        }
+        return Response.json([]);
+      },
+    },
+  });
+  fixture.db.mockReturnValue(client);
+});
+
+describe("full college catalog", () => {
+  it("searches and ranks across the complete catalog", async () => {
+    const page = await getStudentExplore();
+    expect(offsets).toEqual([0, 500, 1000]);
+    expect(page?.suggested.map((c) => c.name)).toEqual(["University of Florida"]);
+    expect(page?.toVerify.map((c) => c.id)).toEqual(["1398"]);
+    expect((await getStudentExplore("UF"))?.results[0].id).toBe("1399");
+    expect((await getStudentExplore("College 0123"))?.results[0].excludedReasons).toHaveLength(1);
+    expect((await getCollegesForSelect()).length).toBe(1400);
+  });
+
+  it("browses before the checkpoint without fit or counselor suggestions", async () => {
+    fixture.finished = false;
+    const page = await getStudentExplore("", 70);
+    expect(page?.unlocked).toBe(false);
+    expect(page?.results).toHaveLength(20);
+    expect(page?.results.at(-1)).toMatchObject({ id:"1399", fitComparisons: [] });
+    expect(requests).not.toContain("student_college_suggestions");
+    expect(requests).not.toContain("families");
+    expect(page?.suggested).toEqual([]);
+  });
+
+  it("does not allow other portal roles to enter Explore", async () => {
+    fixture.role = "parent_guardian";
+    expect(await getStudentExplore("UF")).toBeNull();
+    expect(requests).toEqual([]);
+  });
+
+  it("clamps malformed and out-of-range pages", () => {
+    expect(catalogPage(catalog, NaN).page).toBe(1);
+    expect(catalogPage(catalog, -7).page).toBe(1);
+    expect(catalogPage(catalog, 90).page).toBe(70);
+    expect(catalogPage([], 2)).toMatchObject({total:0, page:1, results:[]});
+  });
+
+  it("never returns a silently truncated catalog on a later failure", async () => {
+    for (const error of [null, { message: "failed" }]) {
+      await expect(readCollegeCatalog(async (from) => from
+        ? { data: [], count: null, error }
+        : { data: ["first"], count: 2, error: null },
+      )).rejects.toThrow(/complete college catalog/);
+    }
+  });
+});
