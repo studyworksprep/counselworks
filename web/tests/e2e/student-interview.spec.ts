@@ -302,6 +302,12 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await signInAs(page,emails.student,"/student-explore");
   await expect(page.getByText("Finish stage 1 for recommendations",{exact:true})).toBeVisible();
   const catalog=page.getByRole("region",{name:"Search all colleges"});
+  await catalog.getByRole("link",{name:"Browse all",exact:true}).click();
+  await expect(catalog.getByText(/^Showing 1–20 of /)).toBeVisible();
+  await catalog.getByRole("link",{name:"Next",exact:true}).click();
+  await expect(catalog.getByText(/^Showing 21–40 of /)).toBeVisible();
+  await page.reload();
+  await expect(catalog.getByText(/^Showing 21–40 of /)).toBeVisible();
   await catalog.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);
   await catalog.getByRole("button",{name:"Search",exact:true}).click();
   await expect(catalog.locator(`article[data-college="${matchCatalog}"]`)).toBeVisible();
