@@ -6,7 +6,11 @@ import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { CompareToggle } from "@/components/colleges/comparison-picker";
+import { StudentSearchForm } from "./search-form";
+import { filterParams, matchedField, parseFilters } from "@/lib/colleges/student-filters";
+import { profileHref, resultsHref } from "@/lib/colleges/research-links";
 import { getStudentExplore, type ExploreCollege, type StudentCollegeSuggestion } from "@/lib/db/queries";
 import {
   COLLEGE_SUGGESTION_STATUS_LABELS,
@@ -16,7 +20,7 @@ import { formatDate, humanizeToken } from "@/lib/utils";
 import { SuggestCollegeButton, WithdrawSuggestionButton } from "./explore-actions";
 
 interface Props {
-  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 function pct(v: number | null) {
@@ -38,7 +42,11 @@ function CollegeCard({
   entry,
   saved,
   canSuggest,
+  from,
+  field,
 }: {
+  from: string;
+  field: string | null;
   college: ExploreCollege;
   suggestion?: StudentCollegeSuggestion;
   entry?: { id: string; removed: boolean };
@@ -59,7 +67,11 @@ function CollegeCard({
   return (
     <article className="tile-box flex min-w-0 flex-col gap-3 p-4 [overflow-wrap:anywhere]" data-college={college.id}>
       <div>
-        <h3 className="subsection-title">{college.name}</h3>
+        <h3 className="subsection-title">
+          <Link prefetch={false} href={profileHref(college.id, from)} className="text-primary-700 underline decoration-primary-200 underline-offset-4 hover:decoration-current">
+            {college.name}
+          </Link>
+        </h3>
         <p className="meta">{[college.city, college.state_region].filter(Boolean).join(", ") || "Location not listed"}</p>
         {college.namedByStudent && (
           <StatusChip tone="active" className="mt-2">
@@ -67,6 +79,7 @@ function CollegeCard({
           </StatusChip>
         )}
       </div>
+      {field && <p className="inset text-sm"><strong>Reported field</strong> · {field}</p>}
       {facts.length > 0 && <p className="text-sm text-gray-700">{facts.join(" · ")}</p>}
       {college.excludedReasons.length > 0 && (
         <div className="inset text-sm">
@@ -117,6 +130,7 @@ function CollegeCard({
         </div>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+        <CompareToggle collegeId={college.id} collegeName={college.name} />
         {college.website_url?.startsWith("https://") && (
           <ArrowLink external href={college.website_url} aria-label={`Visit ${college.name} website (opens in a new tab)`}>College website</ArrowLink>
         )}
@@ -138,23 +152,30 @@ function CollegeCard({
 }
 
 export default async function StudentExplorePage({ searchParams }: Props) {
-  const { q, page } = await searchParams;
+  const params = await searchParams;
+  const { q, page } = params;
+  const filters = parseFilters(params);
+  const filtered = Object.keys(filterParams(filters)).length > 0;
   // An empty query can disappear during navigation. A page number also
   // distinguishes browsing the full catalog from the recommendations view.
   const term = Array.isArray(q) ? q[0] : q;
-  const search = term ?? (page === undefined ? undefined : "");
-  const data = await getStudentExplore(search, Number(Array.isArray(page) ? page[0] : page));
+  const search = term ?? (page === undefined && !filtered ? undefined : "");
+  const data = await getStudentExplore(search, Number(Array.isArray(page) ? page[0] : page), filters);
   if (!data) redirect("/sign-in");
 
   const byCollege = new Map(data.suggestions.map((s) => [s.college_id, s]));
   const saved = new Set(data.savedCollegeIds);
   const visibleSuggestions = data.suggestions.filter((s) => s.status !== "withdrawn");
+  const pageLink = (n: number) => resultsHref(data.search, n, filters);
+  const from = data.browsing ? pageLink(data.page) : "/student-explore";
   const cards = (colleges: ExploreCollege[]) => (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {colleges.map((college) => (
         <CollegeCard
           key={college.id}
           college={college}
+          from={from}
+          field={matchedField(college, filters)}
           suggestion={byCollege.get(college.id)}
           entry={data.listedByCollege[college.id]}
           saved={saved.has(college.id)}
@@ -163,11 +184,6 @@ export default async function StudentExplorePage({ searchParams }: Props) {
       ))}
     </div>
   );
-  const pageLink = (n: number) => {
-    const params = new URLSearchParams({ page: String(n) });
-    if (data.search) params.set("q", data.search);
-    return `/student-explore?${params}#search-colleges`;
-  };
 
   return (
     <PageShell
@@ -207,20 +223,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
             {data.hasListAnswers ? "Back to recommendations" : "Clear search"}
           </ArrowLink>}
         >
-          <form method="get" action="/student-explore#search-colleges" className="flex flex-wrap items-end gap-2">
-            <input type="hidden" name="page" value="1" />
-            <div className="min-w-0 flex-1 basis-60">
-              <label htmlFor="explore-search" className="field-label">College name</label>
-              <input key={data.search} id="explore-search" name="q" type="search" defaultValue={data.search}
-                minLength={2} maxLength={150} className="field" placeholder="Try UF, Miami or Tufts" />
-            </div>
-            <Button type="submit" icon="search">Search</Button>
-            {(!data.browsing || data.search) && (
-              <LinkButton variant="outline" prefetch={false} href="/student-explore?page=1#search-colleges">
-                Browse all
-              </LinkButton>
-            )}
-          </form>
+          <StudentSearchForm search={data.search} browsing={data.browsing} filters={filters} />
           {data.browsing && (
             <div className="mt-4 space-y-4">
               {data.total ? (
@@ -239,7 +242,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
                   )}
                 </>
               ) : (
-                <SectionEmpty>No colleges found. Try a different spelling or ask your counselor about a missing school.</SectionEmpty>
+                <SectionEmpty>{filtered ? "No colleges match all of these filters. Try a broader field or remove a filter. Schools with missing data can drop out of filtered results." : "No colleges found. Try a different spelling or ask your counselor about a missing school."}</SectionEmpty>
               )}
             </div>
           )}
@@ -282,7 +285,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
                 {visibleSuggestions.map((s) => (
                   <li key={s.id} className="list-row flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium text-ink-900">{data.collegeNames[s.college_id] ?? "A college"}</p>
+                      <p className="font-medium text-ink-900"><Link prefetch={false} className="hover:underline" href={profileHref(s.college_id, from)}>{data.collegeNames[s.college_id] ?? "A college"}</Link></p>
                       <p className="meta">Suggested {formatDate(s.submitted_at)}{s.decided_at ? ` · Answered ${formatDate(s.decided_at)}` : ""}</p>
                       {s.note && <p className="mt-1 text-sm text-gray-700">Your note: {s.note}</p>}
                       {s.decision_note && <p className="mt-1 text-sm text-gray-700">Your counselor: {s.decision_note}</p>}

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { ComparisonProvider } from "@/components/colleges/comparison-picker";
 import { AppShell } from "@/components/layout/app-shell";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { getUnreadMessageCount, getFirmBranding } from "@/lib/db/queries";
@@ -31,7 +32,9 @@ export default async function StudentPortalLayout({
   return (
     <FirmTheme primaryColor={branding.primaryColor}>
       <AppShell variant="student" unreadCount={unreadCount} branding={branding}>
-        {children}
+        <ComparisonProvider owner={`${ctx.firmId}:${ctx.dbUserId}`}>
+          {children}
+        </ComparisonProvider>
       </AppShell>
     </FirmTheme>
   );

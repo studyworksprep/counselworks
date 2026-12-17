@@ -106,7 +106,9 @@ export function CollegeCategoryHeading({
 export interface CollegeCardStats {
   acceptance_rate: number | null;
   sat_avg: number | null;
+  tuition_in_state?: number | null;
   tuition_out_state: number | null;
+  net_price_avg?: number | null;
   graduation_rate: number | null;
 }
 
@@ -172,8 +174,8 @@ export function PortalCollegeCard({
             <dd>{stats.sat_avg ?? "—"}</dd>
           </div>
           <div>
-            <dt>Tuition</dt>
-            <dd>{usd(stats.tuition_out_state)}</dd>
+            <dt>Avg. net price</dt>
+            <dd>{usd(stats.net_price_avg)}</dd>
           </div>
           <div>
             <dt>Grad rate</dt>
@@ -181,6 +183,10 @@ export function PortalCollegeCard({
           </div>
         </dl>
 
+        <p className="meta mt-3">
+          Tuition · {stats.tuition_in_state !== undefined && <>In-state {usd(stats.tuition_in_state)} · </>}
+          Out-of-state {usd(stats.tuition_out_state)}
+        </p>
         {rank && (
           <p className="meta mt-3">
             US News rank: <span className="font-semibold text-gray-800">{rank}</span>

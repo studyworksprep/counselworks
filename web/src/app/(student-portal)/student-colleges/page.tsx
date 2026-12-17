@@ -1,3 +1,6 @@
+import { CompareToggle } from "@/components/colleges/comparison-picker";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { profileHref } from "@/lib/colleges/research-links";
 import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
 import { CollegeListTabs, CounselorRequests, SavedColleges } from "./college-research";
 import { redirect } from "next/navigation";
@@ -182,6 +185,10 @@ async function OfficialList({ data, removed, notes }: {
                           </>
                         }
                       >
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <ArrowLink prefetch={false} href={profileHref(c.id, "/student-colleges?tab=list")}>Research profile</ArrowLink>
+                          <CompareToggle collegeId={c.id} collegeName={c.name} />
+                        </div>
                         <div className="mt-3 border-t border-gray-100 pt-2">
                           <PrivateCollegeNoteEditor collegeId={c.id} collegeName={c.name} saved={byCollege.get(c.id)} />
                         </div>

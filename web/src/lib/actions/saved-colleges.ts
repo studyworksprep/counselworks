@@ -67,6 +67,8 @@ async function changeSavedCollege(kind: z.infer<typeof mutation>["kind"], form: 
 
     revalidatePath("/student-colleges");
     revalidatePath("/student-explore");
+    revalidatePath("/student-explore/[collegeId]", "page");
+    revalidatePath("/student-explore/compare");
     revalidatePath("/student-colleges/[id]", "page");
     return { success: true };
   } catch (error) {

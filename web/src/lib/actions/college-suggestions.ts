@@ -19,6 +19,8 @@ function text(form: FormData, key: string) {
 
 function refresh(studentId: string) {
   revalidatePath("/student-explore");
+  revalidatePath("/student-explore/[collegeId]", "page");
+  revalidatePath("/student-explore/compare");
   revalidatePath("/student-colleges");
   revalidatePath(`/students/${studentId}/colleges`);
 }

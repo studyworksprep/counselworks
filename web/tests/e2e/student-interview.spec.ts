@@ -293,6 +293,44 @@ test.describe.serial("Student interview and narrative bank",()=>{
   const sourceCard=page.locator('details[data-question="LIST_SIZE"]');await sourceCard.locator("summary").click();await expect(sourceCard).not.toHaveAttribute("open","");
   const currentSummary=page.locator("details").filter({has:page.getByRole("heading",{name:"Priorities and counseling summary",exact:true})});await currentSummary.getByRole("button",{name:/LIST_SIZE ·/}).click();await expect(sourceCard).toHaveAttribute("open","");
  });
+ test("research filters, a profile and a comparison work before stage 1",async({page})=>{
+  await done(await db.from("student_interview_checkpoints").delete().eq("firm_id",firm).eq("student_id",student).eq("respondent_user_id",studentUser).eq("stage",1));
+  await signInAs(page,emails.student,"/student-explore?page=1");
+  const catalog=page.getByRole("region",{name:"Search all colleges"});
+  const cards=catalog.locator("article[data-college]");
+  await expect(cards.nth(1)).toBeVisible();
+  const first=cards.first().getByRole("checkbox");
+  const tray=page.getByRole("region",{name:"College comparison",exact:true});
+  await first.check();
+  await expect(tray.getByRole("button",{name:"Compare",exact:true})).toBeDisabled();
+  await catalog.getByRole("link",{name:"Next",exact:true}).click();
+  await expect(catalog.getByText(/^Showing 21–40 of /)).toBeVisible();
+  await cards.first().getByRole("checkbox").check();
+  await page.reload();
+  await tray.getByRole("link",{name:"Compare",exact:true}).click();
+  const table=page.getByRole("table",{name:"Selected colleges and their reported data"});
+  await expect(table.getByRole("columnheader")).toHaveCount(3);
+  await expect(table.getByRole("rowheader",{name:"In-state tuition",exact:true})).toBeVisible();
+  await expect(table.getByRole("rowheader",{name:"Out-of-state tuition",exact:true})).toBeVisible();
+  await table.getByRole("columnheader").nth(1).locator("a").first().click();
+  await expect(page.getByRole("heading",{name:"College facts",exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Back to comparison"}).click();
+  await expect(table).toBeVisible();
+  await page.getByRole("link",{name:"Back to selection"}).click();
+  await expect(catalog.getByText(/^Showing 21–40 of /)).toBeVisible();
+  await tray.getByRole("button",{name:"Clear",exact:true}).click();
+  await catalog.locator("summary").filter({hasText:"Filters"}).click();
+  await catalog.getByLabel("Campus setting",{exact:true}).selectOption("town");
+  await catalog.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);
+  await catalog.getByRole("button",{name:"Apply filters"}).click();
+  await expect(catalog.locator(`article[data-college="${matchCatalog}"]`)).toBeVisible();
+  await catalog.getByRole("link",{name:`Interview Match ${suffix}`,exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Fields of study"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Suggest to my counselor"})).toHaveCount(0);
+  await page.getByRole("link",{name:"Back to results"}).click();
+  await expect(catalog.getByLabel("Campus setting",{exact:true})).toHaveValue("town");
+  await expect(catalog.getByLabel("College name",{exact:true})).toHaveValue(`Interview Match ${suffix}`);
+ });
  test("finishing stage 1 unlocks personalized recommendations, and the counselor adds a suggested college",async({page,browser})=>{
   // Marking stage 1 reviewed earlier was the first finish: the counselor was told once.
   const notices=async()=> (await db.from("notifications").select("id").eq("firm_id",firm).eq("user_id",counselor).eq("kind","interview_list_stage_complete").eq("href",`/college-planning/recommend?student_id=${student}`)).data?.length;
@@ -327,6 +365,9 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await expect(savedCard.getByText(privateNote,{exact:true})).toBeVisible();
   await page.reload();
   await expect(savedCard).toContainText(privateNote);
+  await savedCard.getByRole("link",{name:schoolName,exact:true}).click();
+  await expect(page.getByRole("region",{name:"Private research"})).toContainText(privateNote);
+  await expect(page.getByRole("button",{name:"Suggest to my counselor"})).toHaveCount(0);
   for (const table of ["student_colleges","student_college_suggestions"]) {
     const result = await db.from(table).select("id").eq("firm_id",firm).eq("student_id",student).eq("college_id",matchCatalog);
     expect(result.error).toBeNull();

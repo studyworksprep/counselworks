@@ -1,0 +1,178 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { StatusChip } from "@/components/ui/status-chip";
+import { SaveCollegeButton } from "@/components/colleges/private-college-note";
+import { pct, usd } from "@/components/colleges/portal-college-card";
+import { calculatorFor, fieldsFor, websiteFor } from "@/lib/colleges/research";
+import { profileHref, resultsHref } from "@/lib/colleges/research-links";
+import { matchedField } from "@/lib/colleges/student-filters";
+import type { ExploreCollege, getStudentResearch } from "@/lib/db/queries";
+import { formatDate, humanizeToken } from "@/lib/utils";
+
+type School = NonNullable<Awaited<ReturnType<typeof getStudentResearch>>>["schools"][number];
+
+export function ResearchLinks({ college }: { college: ExploreCollege }) {
+  const site = websiteFor(college.website_url);
+  const calculator = calculatorFor(college.scorecard_id);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {site && <ArrowLink external href={site} aria-label={`College website for ${college.name} (new tab)`}>College website</ArrowLink>}
+      {calculator && <ArrowLink external href={calculator} aria-label={`Net price calculator for ${college.name} (new tab)`}>Net price calculator</ArrowLink>}
+      {college.scorecard_id && <ArrowLink external href={`https://collegescorecard.ed.gov/school/?${college.scorecard_id}`}
+        aria-label={`College Scorecard for ${college.name} (new tab)`}>College Scorecard</ArrowLink>}
+      {!site && !college.scorecard_id && <span className="meta">No website on file</span>}
+    </div>
+  );
+}
+
+export function FitEvidence({ college, compact = false }: { college: ExploreCollege; compact?: boolean }) {
+  const rows = college.fitComparisons.filter((item) => item.status !== "flexible");
+  const required = rows.filter((item) => item.importance === "requirement");
+  const others = rows.filter((item) => item.importance !== "requirement");
+  function evidence(items: typeof rows) {
+    return (
+      <ul className="divide-y divide-gray-100">
+        {items.map(({ questionKey, reason, status }, index) => (
+          <li key={questionKey + index} className="space-y-1 py-2 text-sm text-gray-700">
+            {status === "match" ? <StatusChip tone="active">Matches</StatusChip>
+              : status === "mismatch" ? <StatusChip tone="problem">Differs</StatusChip>
+              : <StatusChip tone="attention">Check with the college</StatusChip>}
+            <p>{reason}</p>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      {required.length > 0 ? (
+        <div>
+          {!compact && <p className="eyebrow">Your requirements</p>}
+          {evidence(required)}
+        </div>
+      ) : <p className="meta">No must-haves to compare yet.</p>}
+      {others.length > 0 && (
+        <details open={!compact && !required.length}>
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink-900">Other preferences ({others.length})</summary>
+          {evidence(others)}
+        </details>
+      )}
+      {!compact && <ArrowLink href="/student-interview">Review interview answers</ArrowLink>}
+    </div>
+  );
+}
+
+export function StudyFields({ college, compact = false }: { college: ExploreCollege; compact?: boolean }) {
+  const fields = fieldsFor(college.scorecard_id).sort((a, b) => a.localeCompare(b));
+  if (!fields.length) return <p className="meta">No field records here. Check current majors with the college.</p>;
+  const list = (titles: string[]) => (
+    <ul className={compact ? "space-y-2 py-2" : "mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2"}>
+      {titles.map((title) => (
+        <li key={title} className="text-sm">
+          <Link prefetch={false} href={resultsHref("", 1, { field: title.slice(0, 100) })}
+            className="text-primary-700 underline underline-offset-2 hover:text-primary-900">{title}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+  const visible = compact ? 0 : 8;
+  return (
+    <>
+      {visible > 0 && list(fields.slice(0, visible))}
+      {fields.length > visible && (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer py-1 font-semibold text-ink-900">
+            {compact ? `View ${fields.length} fields` : `Show ${fields.length - visible} more`}
+          </summary>
+          {list(fields.slice(visible))}
+        </details>
+      )}
+    </>
+  );
+}
+
+export function DataNotes() {
+  return (
+    <div className="space-y-2 text-sm leading-relaxed text-gray-700">
+      <p><strong>Reading the costs.</strong> Tuition covers instruction. Average annual net price reflects costs after grants and scholarships.
+        Public colleges report an in-state average. Use the college’s calculator or contact financial aid for your own estimate.</p>
+      <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. The 2025 field records describe past bachelor’s degrees.
+        Confirm current programs, direct admission and prices on the college website. Admissions and earnings are historical group figures.</p>
+    </div>
+  );
+}
+
+type Row = [string, (c: ExploreCollege) => ReactNode];
+
+const facts: Row[] = [
+  ["Location", (c) => [c.city, c.state_region].filter(Boolean).join(", ") || "—"],
+  ["Setting", (c) => c.locale_type ? humanizeToken(c.locale_type) : "—"],
+  ["Institution", (c) => c.institution_type ? humanizeToken(c.institution_type) : "—"],
+  ["Undergraduates", (c) => c.undergraduate_size?.toLocaleString("en-US") ?? "—"],
+  ["Average annual net price", (c) => usd(c.net_price_avg)],
+  ["In-state tuition", (c) => usd(c.tuition_in_state)],
+  ["Out-of-state tuition", (c) => usd(c.tuition_out_state)],
+  ["Graduation rate", (c) => pct(c.graduation_rate)],
+  ["Median earnings 10 years after entry", (c) => usd(c.earnings_median_10yr)],
+  ["Admit rate", (c) => pct(c.acceptance_rate)],
+  ["Average SAT", (c) => c.sat_avg ?? "—"],
+  ["Average ACT", (c) => c.act_avg ?? "—"],
+  ["Scorecard last synced", (c) => c.scorecard_synced_at ? formatDate(c.scorecard_synced_at) : "—"],
+];
+
+export function CampusFacts({ college }: { college: ExploreCollege }) {
+  return (
+    <dl className="divide-y divide-gray-100 text-sm">
+      {facts.map(([label, value]) => (
+        <div key={label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+          <dt className="text-gray-600">{label}</dt>
+          <dd className="font-semibold tabular-nums text-ink-900">{value(college)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function ComparisonTable({ schools, from, field }: { schools: School[]; from: string; field?: string }) {
+  const rows: Row[] = [
+    ...(field ? [["Field matching “" + field + "”", (c: ExploreCollege) => matchedField(c, { field }) ?? "Check with the college"] as Row] : []),
+    ...facts.slice(0, 4),
+    ["Bachelor’s fields", (c) => <StudyFields college={c} compact />],
+    ...facts.slice(4, -1),
+    ["Your requirements", (c) => <FitEvidence college={c} compact />],
+    ["Official resources", (c) => <ResearchLinks college={c} />],
+    facts[facts.length - 1],
+  ];
+  return (
+    <div className="surface max-h-[72dvh] overflow-auto" tabIndex={0} role="region" aria-label="College comparison table">
+      <table className="w-full table-fixed border-separate border-spacing-0 text-left text-sm [overflow-wrap:anywhere]"
+        style={{ minWidth: `${8 + schools.length * 13}rem` }}>
+        <caption className="sr-only">Selected colleges and their reported data</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="sticky left-0 top-0 z-30 w-32 bg-ink-900 p-3 text-white">Compare</th>
+            {schools.map(({ college, saved, entry }) => (
+              <th scope="col" key={college.id} className="sticky top-0 z-20 space-y-2 border-b border-gray-200 bg-white p-3 align-top">
+                <Link prefetch={false} className="block text-base font-semibold text-primary-700 underline underline-offset-2"
+                  href={profileHref(college.id, from)}>{college.name}</Link>
+                {entry ? <ArrowLink prefetch={false} href={`/student-colleges/${entry.id}`}>{entry.removed ? "Removed" : "On your list"}</ArrowLink>
+                  : <SaveCollegeButton collegeId={college.id} saved={saved} />}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label} className="odd:bg-gray-50">
+              <th scope="row" className="sticky left-0 z-10 w-32 border-b border-gray-100 bg-gray-100 p-3 align-top font-medium text-ink-900">{label}</th>
+              {schools.map(({ college }) => (
+                <td key={college.id} className="border-b border-gray-100 p-3 align-top tabular-nums text-ink-900">{value(college)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoun
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
 import { catalogPage, readCollegeCatalog } from "../colleges/catalog";
 import { searchColleges } from "../colleges/catalog-search";
+import { matchesFilters, type StudentFilters } from "../colleges/student-filters";
 import { canDecideCollegeSuggestions, hasFinishedListStage, requireOwnStudent } from "../auth/college-suggestions";
 import { LIST_STAGE_KEYS } from "../notifications/interview-milestones";
 import { scoreCollegeWithInterview } from "../colleges/recommendation";
@@ -1954,12 +1955,14 @@ export async function getCollegeRecommendations(studentId: string) {
 // ---------------------------------------------------------------------------
 
 const CATALOG_COLUMNS =
-  "id, name, city, state_region, website_url, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, tuition_out_state, graduation_rate, earnings_median_10yr, usnews_national_rank, usnews_liberal_arts_rank, scorecard_synced_at";
+  "id, name, city, state_region, website_url, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, tuition_in_state, tuition_out_state, graduation_rate, earnings_median_10yr, usnews_national_rank, usnews_liberal_arts_rank, scorecard_synced_at, scorecard_id";
 
-function getCollegeCatalog(db: SupabaseClient) {
-  return readCollegeCatalog((from, to, options) =>
-    db.from("colleges").select(CATALOG_COLUMNS, options).order("name").order("id").range(from, to)
-  );
+function getCollegeCatalog(db: SupabaseClient, ids?: string[]) {
+  return readCollegeCatalog((from, to, options) => {
+    const query = db.from("colleges").select(CATALOG_COLUMNS, options);
+    if (ids) query.in("id", ids);
+    return query.order("name").order("id").range(from, to);
+  });
 }
 
 type CatalogCollege = Awaited<ReturnType<typeof getCollegeCatalog>>[number];
@@ -1977,6 +1980,14 @@ function exploreCard(college: CatalogCollege, fit?: CollegeFit) {
     institution_type: college.institution_type as string | null,
     acceptance_rate: college.acceptance_rate as number | null,
     net_price_avg: college.net_price_avg as number | null,
+    tuition_in_state: college.tuition_in_state as number | null,
+    tuition_out_state: college.tuition_out_state as number | null,
+    sat_avg: college.sat_avg as number | null,
+    act_avg: college.act_avg as number | null,
+    graduation_rate: college.graduation_rate as number | null,
+    earnings_median_10yr: college.earnings_median_10yr as number | null,
+    scorecard_id: college.scorecard_id as number | null,
+    scorecard_synced_at: college.scorecard_synced_at as string | null,
     score: fit?.score ?? 0,
     namedByStudent: fit?.namedByStudent ?? false,
     excludedReasons: fit?.excludedReasons ?? [],
@@ -2005,7 +2016,32 @@ const SUGGESTION_COLUMNS = "id, college_id, status, note, decision_note, decided
 
 /** A signed-in student can browse before finishing stage 1. Only completed
  * profiles get personal fit analysis and the ability to suggest a school. */
-export async function getStudentExplore(search?: string, page = 1) {
+export async function getStudentExplore(search?: string, page = 1, filters: StudentFilters = {}) {
+  return loadStudentExplore(search, page, filters);
+}
+
+/** Direct profiles and comparisons share Explore's role and fit checks.
+ * Only fetch the requested schools, in the order the student picked them. */
+export async function getStudentResearch(ids: string[]) {
+  if (!ids.length || ids.length > 4 || !ids.every((id) => UUID_RE.test(id))) return null;
+  const normalized = ids.map((id) => id.toLowerCase());
+  if (new Set(normalized).size !== ids.length) return null;
+  const data = await loadStudentExplore("", 1, {}, normalized);
+  if (!data || data.results.length !== ids.length) return null;
+  const schools = new Map(data.results.map((c) => [c.id, c]));
+  if (!normalized.every((id) => schools.has(id))) return null;
+  return {
+    unlocked: data.unlocked,
+    schools: normalized.map((id) => ({
+      college: schools.get(id)!,
+      entry: data.listedByCollege[id],
+      saved: data.savedCollegeIds.includes(id),
+      suggestion: data.suggestions.find((s) => s.college_id === id),
+    })),
+  };
+}
+
+async function loadStudentExplore(search: string | undefined, page: number, filters: StudentFilters, ids?: string[]) {
   const ctx = await resolveUserAndFirm();
   if (!ctx || ctx.role !== "student") return null;
   const db = getDb();
@@ -2039,7 +2075,7 @@ export async function getStudentExplore(search?: string, page = 1) {
       .eq("firm_id", ctx.firmId)
       .eq("student_id", studentId)
       .order("submitted_at", { ascending: false }) : null,
-    unlocked || browsing ? getCollegeCatalog(db) : [],
+    unlocked || browsing ? getCollegeCatalog(db, ids) : [],
     // Explore only needs the saved state. Never prefill a shared message from a private note.
     readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
       .select("college_id", options)
@@ -2065,7 +2101,9 @@ export async function getStudentExplore(search?: string, page = 1) {
   );
   // Search pages score only visible rows. Recommendations must consider every
   // eligible campus before selecting the first twelve.
-  const matches = catalogPage(browsing ? searchColleges(catalog, term) : [], page);
+  const matches = catalogPage(browsing
+    ? searchColleges(catalog, term).filter((college) => matchesFilters(college, filters))
+    : [], page);
   const picks = list.hasAny && !browsing
     ? selectRecommendations(catalog.filter((c) => c.scorecard_synced_at && !listedIds.has(c.id)).map(card), 12)
     : [];
