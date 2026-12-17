@@ -88,7 +88,9 @@ describe("student private college saves", () => {
     expect(requests.map((r) => r.table)).toEqual(["students", "student_saved_colleges"]);
     expect(requests[1]).toMatchObject({ method: "POST", body: { ...owner, college_id: collegeId, note: "" } });
     expect(fixture.revalidate.mock.calls).toEqual([
-      ["/student-colleges"], ["/student-explore"], ["/student-colleges/[id]", "page"],
+      ["/student-colleges"], ["/student-explore"],
+      ["/student-explore/[collegeId]", "page"], ["/student-explore/compare"],
+      ["/student-colleges/[id]", "page"],
     ]);
   });
 

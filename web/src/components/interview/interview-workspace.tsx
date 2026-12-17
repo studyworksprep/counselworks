@@ -4,6 +4,7 @@ import { LinkButton } from "@/components/ui/link-button";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,7 +18,7 @@ import { essayPlanningPath } from "@/lib/essays/planning";
 import type { StrategyReference } from "@/lib/interview/strategy";
 import { Modal } from "@/components/modals/modal";
 import { ANSWER_LABELS, SECTION_LABELS, STAGES, questionFor, questionsFor, type BankEntry, type InterviewAnswer, type InterviewQuestion, type InterviewWorkspace } from "@/lib/interview/template";
-import { createInterviewFollowup, linkStoryToEssay, reviewInterviewStage, saveStoryEntry, updateInterviewFollowup } from "@/lib/actions/interview";
+import { createInterviewFollowup, linkStoryToEssay, saveStoryEntry, updateInterviewFollowup } from "@/lib/actions/interview";
 
 function audienceOptions(parent=false) {return [
  {value:"counselor",label:"You and your counseling team"},
@@ -158,58 +159,58 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
   const question=questionFor(answer.question_key,answer.respondent_kind);if(!question)return;
   setRespondent(answer.respondent_user_id);setStage(question.stage);setSection(question.section);setQuestionTarget(question.key);setSourceTarget(`interview-answer-${answer.id}`);
  }
- const quietNavigation = view==="interview" && data.kind!=="staff";
- const inactiveVariant = quietNavigation ? "ghost" : "outline";
- // Beside the question the current view is a quiet outline, not a filled chip.
- const activeVariant = quietNavigation ? "outline" : "primary";
+ const respondentView = data.kind!=="staff";
+ const planningHref = essayPlanningPath(data.student.id,data.kind==="parent"?"family":data.kind==="student"?"student":"staff");
+ const fitSummary = <FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>;
+ const followups = <Followups data={data} source={followupSource} onCloseSource={()=>setFollowupSource(undefined)}/>;
+ // Students and parents: the workspace's views are tabs across the top of the
+ // page, above whatever the current view shows. They stay buttons (not links):
+ // a view is client state, and unsaved work must be able to hold the switch.
+ const viewTabs = (<div className="tab-bar flex items-end gap-1 overflow-x-auto" role="group" aria-label="Interview workspace views">
+   {([["interview","interview","Interview"],["bank","essays",data.kind==="parent"?"Shared story bank":"Story and narrative bank"],["strategy","finalReview","Strategy brief"],["assistance","ai","AI interview assistance"]] as const).map(([key,icon,label])=><button key={key} type="button" className="tab disabled:pointer-events-none disabled:opacity-50" aria-current={view===key?"page":undefined} disabled={dirty} onClick={()=>navigate(()=>{if(key==="interview")setQuestionTarget(undefined);setView(key);})}><Icon name={icon}/>{label}</button>)}
+   {!dirty&&<Link className="tab ml-auto" href={planningHref}><Icon name="essayPlanning"/>Essay planning board<Icon name="next"/></Link>}
+  </div>);
  const viewNavigation = (<div className="flex flex-wrap gap-2" role="group" aria-label="Interview workspace views">
-   <Button size={quietNavigation?"sm":undefined} icon="interview" variant={view==="interview"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>{setQuestionTarget(undefined);setView("interview");})}>Interview</Button>
-   <Button size={quietNavigation?"sm":undefined} icon="essays" variant={view==="bank"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("bank"))}>{data.kind==="parent"?"Shared story bank":"Story and narrative bank"}</Button>
-   <Button size={quietNavigation?"sm":undefined} icon="finalReview" variant={view==="strategy"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("strategy"))}>Strategy brief</Button>
-   {(data.kind!=="staff"||data.canCounsel)&&<Button size={quietNavigation?"sm":undefined} icon="ai" variant={view==="assistance"?activeVariant:inactiveVariant} disabled={dirty} onClick={()=>navigate(()=>setView("assistance"))}>AI interview assistance</Button>}
-   {!dirty&&<LinkButton size="sm" variant={inactiveVariant} icon="essayPlanning" href={essayPlanningPath(data.student.id,data.kind==="parent"?"family":data.kind==="student"?"student":"staff")}>Essay planning board</LinkButton>}
+   <Button icon="interview" variant={view==="interview"?"primary":"outline"} disabled={dirty} onClick={()=>navigate(()=>{setQuestionTarget(undefined);setView("interview");})}>Interview</Button>
+   <Button icon="essays" variant={view==="bank"?"primary":"outline"} disabled={dirty} onClick={()=>navigate(()=>setView("bank"))}>Story and narrative bank</Button>
+   <Button icon="finalReview" variant={view==="strategy"?"primary":"outline"} disabled={dirty} onClick={()=>navigate(()=>setView("strategy"))}>Strategy brief</Button>
+   {data.canCounsel&&<Button icon="ai" variant={view==="assistance"?"primary":"outline"} disabled={dirty} onClick={()=>navigate(()=>setView("assistance"))}>AI interview assistance</Button>}
+   {!dirty&&<LinkButton size="sm" variant="outline" icon="essayPlanning" href={planningHref}>Essay planning board</LinkButton>}
   </div>);
  const stageNavigation = (<nav aria-label="Interview stages" className="grid grid-cols-3 gap-2 sm:gap-3">{STAGES.map(s=><button key={s.id} type="button" disabled={dirty} aria-current={stage===s.id?"step":undefined} onClick={()=>navigate(()=>setStage(s.id))} className={`rounded-xl border p-3 text-left disabled:opacity-50 sm:p-4 ${stage===s.id?"border-primary-500 bg-primary-50":"border-gray-200 bg-white"}`}>
-    <span className="text-xs font-medium text-primary-700">Stage {s.id}</span><span className="mt-1 block text-sm font-semibold sm:text-base">{s.title}</span><span className={quietNavigation?"sr-only":"mt-1 hidden text-xs text-gray-600 sm:block"}>{data.checkpoints.some(c=>c.respondent_user_id===respondent&&c.stage===s.id)?"Reviewed before · revisit anytime":s.description}</span>
+    <span className="text-xs font-medium text-primary-700">Stage {s.id}</span><span className="mt-1 block text-sm font-semibold sm:text-base">{s.title}</span><span className="mt-1 hidden text-xs text-gray-600 sm:block">{data.checkpoints.some(c=>c.respondent_user_id===respondent&&c.stage===s.id)?"Reviewed before · revisit anytime":s.description}</span>
    </button>)}</nav>);
- // The respondent's focused view: a slim stage stepper above the question.
- // Names keep the "Stage N" prefix for screen readers and tests.
- const stageStepper = (<nav aria-label="Interview stages"><ol className="grid grid-cols-3 gap-2 sm:gap-3">{STAGES.map(s=>{const active=stage===s.id,visited=data.checkpoints.some(c=>c.respondent_user_id===respondent&&c.stage===s.id);return <li key={s.id}><button type="button" disabled={dirty} aria-current={active?"step":undefined} onClick={()=>navigate(()=>setStage(s.id))} className="group block w-full rounded-md pb-1 text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-500">
-   <span aria-hidden className={`block h-1 rounded-full transition-colors ${active?"bg-primary-600":visited?"bg-primary-200":"bg-gray-200 group-hover:bg-gray-300"}`}/>
-   <span className="mt-2 flex items-baseline gap-1.5 text-xs sm:text-sm"><span className={`font-semibold tabular-nums ${active?"text-primary-700":"text-gray-500"}`}><span className="sr-only">Stage </span>{s.id}</span>{" "}<span className={active?"font-medium text-gray-900":"text-gray-500 group-hover:text-gray-700"}>{s.title}</span></span>
-  </button></li>;})}</ol></nav>);
- return <div className={quietNavigation?"mx-auto max-w-2xl space-y-4 sm:space-y-6":"space-y-7"}>
-  {(view!=="interview"||data.kind==="staff")&&view!=="strategy"&&view!=="assistance"&&<div className="rounded-xl border border-primary-100 bg-primary-50 p-5">
+ const openFollowups = data.followups.filter(f=>f.recipient_user_id===data.actorId&&f.status==="open").length;
+ return <div className={respondentView?"space-y-5 sm:space-y-6":"space-y-7"}>
+  {respondentView && viewTabs}
+  {!respondentView&&(view==="bank"||view==="interview")&&<div className="rounded-xl border border-primary-100 bg-primary-50 p-5">
    <p className="text-sm font-medium text-primary-900">{data.kind==="parent"?"Your perspective matters. Your student's voice stays their own.":"You do not need an impressive story or a settled plan."}</p>
    <p className="mt-2 max-w-4xl text-sm leading-6 text-gray-700">Take one question at a time. Notes, choices and uncertainty are welcome. New student responses start shared with parents or guardians; uncheck parent access for any answer. Earlier sharing choices and parent interview defaults stay as you set them.</p>
    <p className="mt-2 text-xs text-gray-600">Known information: {data.student.name} · {data.student.school??"School not set"} · Class of {data.student.graduationYear}. {data.kind==="student"&&<Link href="/student-profile" className="link">Update scores, activities and profile details</Link>}</p>
   </div>}
-  {!quietNavigation && viewNavigation}
+  {!respondentView && viewNavigation}
   {view==="strategy"&&dirty&&<p role="status" className="text-sm text-warning-800">Save your review before switching views or opening sources.</p>}
-  {view==="assistance"?<InterviewAiAssistance data={data} recipientId={respondent} onRecipient={setRespondent} stage={stage} hasUnsaved={dirty} onDirty={changeDirty} onView={setView} onQuestion={(key,prompt)=>{setAiQuestion({key,prompt});const q=questionFor(key,selectedKind);if(!q)return;setStage(q.stage);setSection(q.section);setView("interview");setQuestionTarget(key);setQuestionNavigation(n=>n+1);const answer=ownAnswers.find(a=>a.question_key===key);setSourceTarget(answer?`interview-answer-${answer.id}`:`interview-question-${key}`);}}/>:view==="strategy"?<StrategyBrief data={data} onSource={openStrategySource} onDirty={changeDirty} hasUnsaved={dirty}/>:view==="interview"?<>
-   {data.kind==="staff"&&<Select id="interview-respondent" label="Whose interview?" value={respondent} disabled={dirty} onChange={e=>setRespondent(e.target.value)} options={data.respondents.map(r=>({value:r.id,label:`${r.name} — ${r.kind==="student"?"Student interview":"Parent interview"}`}))}/>}
-   {!quietNavigation && stageNavigation}
-   {quietNavigation && stageStepper}
-   {data.kind!=="staff"?<Conversation aiQuestion={aiQuestion} data={data} stage={stage} onStage={setStage} targetKey={questionTarget} targetRevision={questionNavigation} onDirty={changeDirty} onStory={a=>setEditor({kind:"story",source:a})}/>:<>
+  {view==="assistance"?<InterviewAiAssistance data={data} recipientId={respondent} onRecipient={setRespondent} stage={stage} hasUnsaved={dirty} onDirty={changeDirty} onView={setView} onQuestion={(key,prompt)=>{setAiQuestion({key,prompt});const q=questionFor(key,selectedKind);if(!q)return;setStage(q.stage);setSection(q.section);setView("interview");setQuestionTarget(key);setQuestionNavigation(n=>n+1);const answer=ownAnswers.find(a=>a.question_key===key);setSourceTarget(answer?`interview-answer-${answer.id}`:`interview-question-${key}`);}}/>:view==="strategy"?<StrategyBrief data={data} onSource={openStrategySource} onDirty={changeDirty} hasUnsaved={dirty}/>:view==="interview"?(respondentView?
+   <Conversation aiQuestion={aiQuestion} data={data} stage={stage} onStage={setStage} targetKey={questionTarget} targetRevision={questionNavigation} onDirty={changeDirty} onStory={a=>setEditor({kind:"story",source:a})} onView={setView} planningHref={planningHref}
+    notice={openFollowups>0&&<a href="#interview-followups" className="callout callout-info flex items-center gap-3 font-medium"><Icon name="messages" className="text-primary-600"/><span className="flex-1">Your counselor asked {openFollowups===1?"a follow-up question":`${openFollowups} follow-up questions`}.</span><span className="link">See {openFollowups===1?"it":"them"}</span></a>}>
+    {/* Secondary material shares the question's column, below it. An empty
+        follow-up list would only add noise there. */}
+    {data.followups.length>0&&followups}
+    {fitSummary}
+    {data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
+   </Conversation>:<>
+   <Select id="interview-respondent" label="Whose interview?" value={respondent} disabled={dirty} onChange={e=>setRespondent(e.target.value)} options={data.respondents.map(r=>({value:r.id,label:`${r.name} — ${r.kind==="student"?"Student interview":"Parent interview"}`}))}/>
+   {stageNavigation}
    <section className="space-y-4" aria-labelledby="interview-stage-title">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="interview-stage-title" className="section-title">{STAGES[stage-1].title}</h2><p className="mt-1 text-sm text-gray-500">{ownAnswers.filter(a=>stageQuestions.some(q=>q.key===a.question_key)).length} of {stageQuestions.length} questions visited · All questions are optional</p></div>{checkpoint&&<p className="text-xs text-gray-500">{reviewed?"Reviewed":"Updated since your review"} · {new Date(checkpoint.reviewed_at).toLocaleDateString()}</p>}</div>
     {stage===2&&<Select id="interview-section" label="Explore a section" value={currentSection} disabled={dirty} onChange={e=>setSection(e.target.value)} options={sections.map(s=>({value:s,label:SECTION_LABELS[s]??"Your observations"}))}/>}
     {stage===3&&selectedKind==="student"&&<Card><CardContent><h3 className="mb-3 font-semibold">Your priorities so far</h3><dl className="grid gap-4 sm:grid-cols-2">{[["LIST_PRIORITIES","Top priorities"],["LIST_FIELDS","Fields of study"],["LIST_COST","Cost"],["LIST_DEALBREAKERS","Deal-breakers"]].map(([key,label])=><div key={key}><dt className="text-xs font-medium text-gray-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap text-sm">{ownAnswers.find(a=>a.question_key===key)?.answer||"Still exploring"}</dd></div>)}</dl><p className="mt-4 text-xs text-gray-500">These are the student’s saved words. Update the original response to correct them. Stories and possible narratives are reviewed separately in the bank.</p></CardContent></Card>}
     {shownQuestions.map(q=><AnswerCard key={`${respondent}:${q.key}`} question={q} answer={ownAnswers.find(a=>a.question_key===q.key)} data={data} onStory={a=>setEditor({kind:"story",source:a})} onFollowup={a=>setFollowupSource(a)} hasUnsaved={dirtyKeys.includes(q.key)}/>)}
-    {data.kind!=="staff"&&!dirty&&<ActionForm action={reviewInterviewStage} label={stage===3?"Finish my interview review":"Mark this stage reviewed"}>
-     <Hidden name="student_id" value={data.student.id}/><Hidden name="stage" value={stage}/><p className="text-xs text-gray-500">You can return to any response later. Reviewing a stage does not share answers or confirm stories automatically.</p>
-    </ActionForm>}
-   </section></>}
-   {quietNavigation?<section aria-labelledby="interview-more" className="space-y-4 border-t border-gray-200 pt-6">
-    <h2 id="interview-more" className="eyebrow font-sans">More in your interview</h2>
-    {viewNavigation}
-    <FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>
-    {data.kind!=="staff"&&data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
-    {!dirty&&<div><ActionForm action={reviewInterviewStage} variant="outline" label={stage===3?"Finish my interview review":"Mark this stage reviewed"}><Hidden name="student_id" value={data.student.id}/><Hidden name="stage" value={stage}/><p className="text-sm text-gray-600">Done with {STAGES[stage-1].title.toLowerCase()} for now? Reviewing does not share answers or confirm stories, and you can come back anytime.</p></ActionForm></div>}
-   </section>:<FitSummary data={data} onQuestion={a=>openStrategySource({kind:"answer",id:a.id,revision:a.revision})} onFollowup={setFollowupSource}/>}
-  </>:<StoryBank data={data} onEdit={(kind,entry)=>setEditor({kind,entry})}/>}
-  {/* An empty follow-up list only adds noise beside the current question. */}
-  {(!quietNavigation||data.followups.length>0)&&<Followups data={data} source={followupSource} onCloseSource={()=>setFollowupSource(undefined)}/>}
+   </section>
+   {fitSummary}
+  </>):<StoryBank data={data} onEdit={(kind,entry)=>setEditor({kind,entry})}/>}
+  {/* Beside the question the follow-ups sit in its column (above). */}
+  {(!respondentView||(view!=="interview"&&data.followups.length>0))&&followups}
   {editor&&<BankEditor data={data} entry={editor.entry} source={editor.source} kind={editor.kind} onClose={()=>setEditor(null)}/>}
  </div>;
 }
