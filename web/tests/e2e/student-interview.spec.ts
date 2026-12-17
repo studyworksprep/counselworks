@@ -313,6 +313,25 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await expect(catalog.locator(`article[data-college="${matchCatalog}"]`)).toBeVisible();
   await expect(page.getByRole("button",{name:"Suggest to my counselor",exact:true})).toHaveCount(0);
   await expect(page.getByRole("region",{name:/^My suggestions/})).toHaveCount(0);
+  // Saving is available before the checkpoint, without contacting anyone.
+  const privateNote = "Ask about weekend robotics before deciding.";
+  const schoolName = `Interview Match ${suffix}`;
+  const matchCard = catalog.locator(`article[data-college="${matchCatalog}"]`);
+  await matchCard.getByRole("button",{name:"Save privately",exact:true}).click();
+  await matchCard.getByRole("link",{name:"Saved",exact:true}).click();
+  const savedCard = page.getByRole("article",{name:schoolName,exact:true});
+  await expect(savedCard.getByRole("button",{name:"Suggest to my counselor"})).toHaveCount(0);
+  await savedCard.getByRole("button",{name:"Add private note"}).click();
+  await savedCard.getByLabel(`Private note for ${schoolName}`).fill(privateNote);
+  await savedCard.getByRole("button",{name:"Save note",exact:true}).click();
+  await expect(savedCard.getByText(privateNote,{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(savedCard).toContainText(privateNote);
+  for (const table of ["student_colleges","student_college_suggestions"]) {
+    const result = await db.from(table).select("id").eq("firm_id",firm).eq("student_id",student).eq("college_id",matchCatalog);
+    expect(result.error).toBeNull();
+    expect(result.data).toHaveLength(0);
+  }
   await page.goto("/student-interview");await stage(page,1);
   const last=await openQuestion(page,"LIST_DEALBREAKERS",false);await last.getByLabel("Your response",{exact:true}).fill("Schools without a robotics club");
   await last.getByRole("button",{name:"Save and continue",exact:true}).click();
@@ -327,16 +346,23 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await search.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);await search.getByRole("button",{name:"Search",exact:true}).click();
   const card=search.locator(`article[data-college="${matchCatalog}"]`);await expect(card).toContainText("3,200 undergraduates");
   await card.getByRole("button",{name:"Suggest to my counselor",exact:true}).click();
-  await card.getByLabel(`Why Interview Match ${suffix}? (optional)`,{exact:true}).fill("Small and close to home");
+  const message = card.getByLabel(`Why Interview Match ${suffix}? (optional)`,{exact:true});
+  await expect(message).toHaveValue("");
+  await message.fill("Small and close to home");
   await card.getByRole("button",{name:"Send suggestion",exact:true}).click();
   await expect(card).toContainText("Suggested · Waiting for your counselor");
   await expect(page.getByRole("region",{name:/^My suggestions/})).toContainText(`Interview Match ${suffix}`);
   expect((await new AxeBuilder({page}).include("main").analyze()).violations).toEqual([]);
-  // Parents never see suggestions; the counselor adds it from the student's college list.
+  await page.getByRole("link",{name:"With my counselor",exact:true}).click();
+  const request = page.getByRole("article",{name:schoolName,exact:true});
+  await expect(request).toContainText("Small and close to home");
+  await expect(request.getByRole("button",{name:"Withdraw",exact:true})).toBeVisible();
+  // The counselor can read the sent message, never the private note.
   const ctx=await browser.newContext();const staff=await ctx.newPage();
   await signInAs(staff,env!.counselorEmail,`/students/${student}/colleges`);
   const pending=staff.getByRole("region",{name:/^Suggested by the student/});
   await expect(pending).toContainText("Small and close to home");
+  await expect(staff.locator("main")).not.toContainText(privateNote);
   await pending.getByLabel("List category",{exact:true}).selectOption("target");
   await pending.getByLabel("Note to the student (optional)",{exact:true}).fill("Added as a target");
   await pending.getByRole("button",{name:"Add to list",exact:true}).click();
@@ -344,6 +370,13 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await expect.poll(async()=> (await db.from("student_colleges").select("category").eq("firm_id",firm).eq("student_id",student).eq("college_id",matchCatalog)).data).toEqual([{category:"target"}]);
   await ctx.close();
   await page.reload();
+  await expect(request).toContainText("Added to your list");
+  await expect(request).toContainText("Added as a target");
+  await page.getByRole("navigation",{name:"College list views"}).getByRole("link",{name:/On my list/}).click();
+  await expect(page.getByText(privateNote,{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:schoolName,exact:true}).click();
+  await expect(page.getByTestId("college-workspace")).toContainText(privateNote);
+  await page.goto("/student-explore");
   await expect(page.getByRole("region",{name:/^My suggestions/})).toContainText("Added to your list");
   await expect(page.getByRole("region",{name:/^My suggestions/})).toContainText("Your counselor: Added as a target");
  });

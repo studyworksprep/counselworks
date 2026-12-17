@@ -24,7 +24,7 @@ import { COLLEGE_LIST_CATEGORY_LABELS, COLLEGE_LIST_STATUS_LABELS } from "@/lib/
 
 const linkClass = "text-sm font-medium text-primary-700 underline underline-offset-2";
 
-export function CollegeWorkspace({ data }: { data: CollegeWorkspaceData }) {
+export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceData; children?: React.ReactNode }) {
   const { student, college, list, application, promptSet, essays, tasks, surface, canManage, canReviewPrompts } = data;
   const staff = surface === "staff";
   const parent = surface === "family";
@@ -46,6 +46,7 @@ export function CollegeWorkspace({ data }: { data: CollegeWorkspaceData }) {
         {([["application", "Application", "applications"], ["writing", "Writing requirements", "essays"], ["essays", parent ? "Shared essays" : "Essays", "documents"], ["tasks", "Tasks", "tasks"], ["visits", "Visits & interviews", "calendar"]] as const).map(([id, label, icon]) =>
           <a key={id} href={`#${id}`} className={buttonClasses({ variant: "ghost", size: "sm", className: "text-gray-700" })}><Icon name={icon} className="h-4 w-4 text-primary-600" />{label}</a>)}
       </nav>
+      {surface === "student" && children}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card><CardHeader><SectionHeading id="application" className="font-semibold">Application</SectionHeading></CardHeader><CardContent>
           {application ? <div className="space-y-3">

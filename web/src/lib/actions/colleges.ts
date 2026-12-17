@@ -143,6 +143,7 @@ export async function removeStudentCollege(studentCollegeId: string) {
   // Portal college-list views (rule 2).
   revalidatePath("/student-colleges");
   revalidatePath("/family-colleges");
+  revalidatePath("/student-explore");
   if (sc) revalidatePath(`/students/${sc.student_id}/colleges`);
   return { success: true };
 }

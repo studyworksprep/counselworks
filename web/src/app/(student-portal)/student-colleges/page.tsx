@@ -1,3 +1,5 @@
+import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
+import { CollegeListTabs, CounselorRequests, SavedColleges } from "./college-research";
 import { redirect } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
@@ -51,23 +53,54 @@ const statusBadgeVariant: Record<string, "default" | "primary" | "success"> = {
 
 const categoryOrder: string[] = COLLEGE_LIST_CATEGORIES.map((c) => c.value);
 
-export default async function StudentCollegesPage() {
-  const data = await getStudentCollegeList();
+type Props = { searchParams: Promise<{ tab?: string | string[] }> };
+type CollegeList = NonNullable<Awaited<ReturnType<typeof getStudentCollegeList>>>;
 
-  if (!data) {
-    redirect("/sign-in");
-  }
+export default async function StudentCollegesPage({ searchParams }: Props) {
+  const [{ tab }, data] = await Promise.all([searchParams, getStudentCollegeList()]);
+  if (!data) redirect("/sign-in");
 
+  const { listed, suggestions, saved, unlocked } = data;
+  const listIds = new Map(listed.map((row) => [row.college_id as string, row.id as string]));
+  const researching = saved.filter((row) => !listIds.has(row.college_id));
+  const active = listed.filter((row) => row.status !== "removed");
+  const removed = listed.filter((row) => row.status === "removed");
+  const counts = { saved: researching.length, counselor: suggestions.length, list: active.length };
+  // Preserve existing links to an established list. A student just starting
+  // out lands on their work in progress instead of an empty official list.
+  const selected = tab === "saved" || tab === "counselor" || tab === "list" ? tab
+    : active.length ? "list"
+    : suggestions.some((s) => s.status === "pending") ? "counselor"
+    : researching.length ? "saved" : suggestions.length ? "counselor" : removed.length ? "list" : "saved";
+
+  return (
+    <PageShell
+      title="My College List"
+      actions={<LinkButton href="/student-explore" icon="search" variant="outline">Explore colleges</LinkButton>}
+    >
+      <div className="space-y-5">
+        <CollegeListTabs active={selected} counts={counts} />
+        {selected === "saved" ? (
+          <SavedColleges saved={researching} suggestions={suggestions} unlocked={unlocked} />
+        ) : selected === "counselor" ? (
+          <CounselorRequests suggestions={suggestions} listIds={listIds} unlocked={unlocked}
+            savedIds={new Set(researching.map((s) => s.college_id))} />
+        ) : (
+          <OfficialList data={active} removed={removed} notes={saved} />
+        )}
+      </div>
+    </PageShell>
+  );
+}
+
+async function OfficialList({ data, removed, notes }: {
+  data: CollegeList["listed"];
+  removed: CollegeList["listed"];
+  notes: CollegeList["saved"];
+}) {
+  const byCollege = new Map(notes.map((note) => [note.college_id, note]));
   // Anonymized firm history at each listed college (fix plan 13.2).
-  const collegeIds = data
-    .map((item) => {
-      const c = (item as Record<string, unknown>).colleges as
-        | { id: string }
-        | { id: string }[]
-        | null;
-      return Array.isArray(c) ? c[0]?.id : c?.id;
-    })
-    .filter((id): id is string => Boolean(id));
+  const collegeIds = data.map((item) => item.college_id as string);
   const outcomes = await getStudentCollegeOutcomes(collegeIds);
   const selfMarker = Object.values(outcomes.self)[0] ?? null;
 
@@ -86,20 +119,12 @@ export default async function StudentCollegesPage() {
   );
 
   return (
-    <PageShell
-      title="My College List"
-      description="Research and track your college options"
-      actions={
-        <LinkButton href="/student-explore" icon="search" variant="outline">
-          Explore colleges
-        </LinkButton>
-      }
-    >
+    <div className="space-y-6">
       {data.length === 0 ? (
         <EmptyState
           icon={<Icon name="colleges" />}
           title="No colleges on your list yet"
-          description="Browse schools now. After stage 1 of your interview, you can send suggestions to your counselor."
+          description="Schools appear here when your counselor adds them. You can keep researching colleges in Saved."
           actionLabel="Explore colleges"
           actionHref="/student-explore"
         />
@@ -157,6 +182,9 @@ export default async function StudentCollegesPage() {
                           </>
                         }
                       >
+                        <div className="mt-3 border-t border-gray-100 pt-2">
+                          <PrivateCollegeNoteEditor collegeId={c.id} collegeName={c.name} saved={byCollege.get(c.id)} />
+                        </div>
                         {/* Engagement (fix plan 10.9): interview + visits */}
                         {(item.interview_status || engagement.length > 0) && (
                           <div className="mt-3 border-t border-gray-100 pt-2 text-xs text-gray-600">
@@ -193,6 +221,24 @@ export default async function StudentCollegesPage() {
           })}
         </div>
       )}
-    </PageShell>
+      {removed.length > 0 && (
+        <details className="surface p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-gray-700">Removed schools ({removed.length})</summary>
+          <ul className="row-list mt-3">
+            {removed.map((row) => {
+              const college = Array.isArray(row.colleges) ? row.colleges[0] : row.colleges;
+              return (
+                <li key={row.id} className="list-row block">
+                  <LinkButton variant="ghost" href={`/student-colleges/${row.id}`}>{college?.name}</LinkButton>
+                  {byCollege.has(row.college_id) && (
+                    <PrivateCollegeNoteEditor collegeId={row.college_id} collegeName={college?.name ?? "this college"} saved={byCollege.get(row.college_id)} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

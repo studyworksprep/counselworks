@@ -90,4 +90,156 @@ SELECT set_config('request.jwt.claims','{"sub":"test_clerk_beta_counselor"}',tru
 UPDATE student_college_suggestions SET status='declined' WHERE id='c7500000-0000-4000-8000-000000000002';
 RESET ROLE;
 DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002' AND status='withdrawn') THEN RAISE EXCEPTION 'Cross-firm decision applied'; END IF; END $$;
+
+-- 00077. Beta has not completed the interview. Saving must be independent of
+-- that checkpoint and cannot create any student or counselor work.
+CREATE TEMP TABLE notice_count AS SELECT count(*) AS n FROM notifications;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_beta_student"}',true);
+INSERT INTO student_saved_colleges (firm_id,student_id,user_id,college_id,note)
+VALUES ('b0000000-0000-4000-8000-000000000001','b0000000-0000-4000-8000-000000000041',
+        'b0000000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c1','First impression');
+DO $$
+DECLARE saved student_saved_colleges;
+BEGIN
+  SELECT * INTO STRICT saved FROM student_saved_colleges WHERE college_id='c7500000-0000-4000-8000-0000000000c1';
+  UPDATE student_saved_colleges SET note=repeat('x',2000) WHERE id=saved.id AND updated_at=saved.updated_at;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE id=saved.id AND updated_at>saved.updated_at
+      AND created_at=saved.created_at AND length(note)=2000) THEN RAISE EXCEPTION 'Save did not advance revision'; END IF;
+  DELETE FROM student_saved_colleges WHERE id=saved.id AND updated_at=saved.updated_at;
+  IF FOUND THEN RAISE EXCEPTION 'Stale removal succeeded'; END IF;
+END $$;
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET note=repeat('x',2001)$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET college_id='c7500000-0000-4000-8000-0000000000c2'$q$);
+SELECT pg_temp.must_fail($q$INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id)
+ SELECT firm_id,student_id,user_id,college_id FROM student_saved_colleges$q$);
+SELECT pg_temp.must_fail($q$INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id)
+ VALUES ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000041',
+         'a0000000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c2')$q$);
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM student_interview_checkpoints WHERE student_id='b0000000-0000-4000-8000-000000000041' AND stage=1)
+     OR EXISTS (SELECT 1 FROM student_college_suggestions WHERE student_id='b0000000-0000-4000-8000-000000000041' AND college_id='c7500000-0000-4000-8000-0000000000c1')
+     OR EXISTS (SELECT 1 FROM student_colleges WHERE student_id='b0000000-0000-4000-8000-000000000041' AND college_id='c7500000-0000-4000-8000-0000000000c1')
+     OR (SELECT count(*) FROM notifications) <> (SELECT n FROM notice_count)
+  THEN RAISE EXCEPTION 'A private save triggered a separate workflow'; END IF;
+END $$;
+
+-- Cross-firm and same-firm staff (even the assigned counselor), parents and
+-- students other than the owner cannot read, edit or remove a private note.
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE actor text;
+BEGIN
+  FOREACH actor IN ARRAY ARRAY['test_clerk_beta_parent1','test_clerk_beta_counselor','test_clerk_beta_owner',
+                                'test_clerk_alpha_student','test_clerk_alpha_owner'] LOOP
+    PERFORM set_config('request.jwt.claims',json_build_object('sub',actor)::text,true);
+    IF EXISTS (SELECT 1 FROM student_saved_colleges) THEN RAISE EXCEPTION 'Private save visible to %',actor; END IF;
+    UPDATE student_saved_colleges SET note='Overwritten';
+    IF FOUND THEN RAISE EXCEPTION 'Private save editable by %',actor; END IF;
+    DELETE FROM student_saved_colleges;
+    IF FOUND THEN RAISE EXCEPTION 'Private save removable by %',actor; END IF;
+  END LOOP;
+END $$;
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_beta_counselor"}',true);
+SELECT pg_temp.must_fail($q$INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id)
+ VALUES ('b0000000-0000-4000-8000-000000000001','b0000000-0000-4000-8000-000000000041',
+         'b0000000-0000-4000-8000-000000000012','c7500000-0000-4000-8000-0000000000c2')$q$);
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_beta_student"}',true);
+DO $$ BEGIN
+  DELETE FROM student_saved_colleges WHERE college_id='c7500000-0000-4000-8000-0000000000c1' AND length(note)=2000;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Student could not remove their own save'; END IF;
+END $$;
+
+-- The earlier decline is still readable after a new submission and approval.
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_student"}',true);
+DO $$
+DECLARE previous student_college_suggestions;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM student_college_suggestion_history h JOIN student_college_suggestions s ON s.id=h.suggestion_id
+    WHERE s.id='c7500000-0000-4000-8000-000000000001' AND s.status='added' AND s.note='Visited and loved it'
+      AND h.note='Great robotics' AND h.decision_note='Too far from home' AND h.status='declined'
+      AND h.decided_at IS NOT NULL AND h.submitted_at < s.submitted_at AND h.archived_at=s.submitted_at
+  ) THEN RAISE EXCEPTION 'Earlier decline or submission date was lost'; END IF;
+
+  SELECT * INTO STRICT previous FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002';
+  UPDATE student_college_suggestions SET status='pending', note='Visit again', submitted_at='2000-01-01'
+    WHERE id=previous.id;
+  IF NOT EXISTS (SELECT 1 FROM student_college_suggestion_history WHERE suggestion_id=previous.id
+        AND status='withdrawn' AND submitted_at=previous.submitted_at AND resolved_at=previous.updated_at
+        AND decided_at IS NULL AND note=previous.note)
+    THEN RAISE EXCEPTION 'Withdrawal did not archive correctly'; END IF;
+  SELECT * INTO STRICT previous FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000002';
+  IF previous.submitted_at <= previous.created_at THEN RAISE EXCEPTION 'Resubmission date was forged'; END IF;
+  PERFORM pg_temp.must_fail($q$UPDATE student_college_suggestions SET status='withdrawn',note='Forged'
+    WHERE id='c7500000-0000-4000-8000-000000000002'$q$);
+  UPDATE student_college_suggestions SET status='withdrawn',submitted_at='2000-01-01' WHERE id=previous.id;
+  IF NOT EXISTS (SELECT 1 FROM student_college_suggestions WHERE id=previous.id AND submitted_at=previous.submitted_at
+      AND note='Visit again' AND status='withdrawn') THEN RAISE EXCEPTION 'Withdrawal changed the submission'; END IF;
+END $$;
+SELECT pg_temp.must_fail($q$INSERT INTO student_college_suggestion_history
+ (firm_id,student_id,college_id,suggestion_id,note,status,decision_note,submitted_at,decided_at,resolved_at)
+ SELECT firm_id,student_id,college_id,suggestion_id,'Forged',status,decision_note,submitted_at,decided_at,resolved_at
+ FROM student_college_suggestion_history LIMIT 1$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_college_suggestion_history SET note='Forged'$q$);
+SELECT pg_temp.must_fail($q$DELETE FROM student_college_suggestion_history$q$);
+
+-- Saving and removing a college that was already approved leaves its official entry alone.
+INSERT INTO student_saved_colleges (firm_id,student_id,user_id,college_id)
+ SELECT firm_id,student_id,suggested_by_user_id,college_id FROM student_college_suggestions
+ WHERE id='c7500000-0000-4000-8000-000000000001';
+DELETE FROM student_saved_colleges WHERE college_id='c7500000-0000-4000-8000-0000000000c1';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM student_colleges WHERE id='c7500000-0000-4000-8000-000000000011')
+     OR NOT EXISTS (SELECT 1 FROM student_college_suggestions WHERE id='c7500000-0000-4000-8000-000000000001' AND status='added')
+  THEN RAISE EXCEPTION 'Removing a private save changed an official list entry'; END IF;
+END $$;
+
+-- The service client bypasses RLS, but cannot author history or redirect a
+-- saved record. Its resubmission triggers exactly the same immutable snapshot.
+SET LOCAL ROLE service_role;
+INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id,note)
+ VALUES ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000041',
+         'a0000000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c2','Private idea');
+SELECT pg_temp.must_fail($q$INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id)
+ VALUES ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000041',
+         'b0000000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c1')$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET student_id='b0000000-0000-4000-8000-000000000041'$q$);
+SELECT pg_temp.must_fail($q$DELETE FROM student_college_suggestion_history$q$);
+UPDATE student_college_suggestions SET status='pending',note='New visit',submitted_at='2000-01-01'
+ WHERE id='c7500000-0000-4000-8000-000000000002';
+SELECT pg_temp.must_fail($q$UPDATE student_college_suggestions SET status='withdrawn',note='Forged'
+ WHERE id='c7500000-0000-4000-8000-000000000002'$q$);
+UPDATE student_college_suggestions SET status='withdrawn',submitted_at='2000-01-01'
+ WHERE id='c7500000-0000-4000-8000-000000000002';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"test_clerk_alpha_counselor"}',true);
+DO $$ BEGIN
+  IF (SELECT count(*) FROM student_college_suggestion_history WHERE suggestion_id='c7500000-0000-4000-8000-000000000002') <> 2
+     OR NOT EXISTS (SELECT 1 FROM student_college_suggestion_history h JOIN student_college_suggestions s ON s.id=h.suggestion_id
+          WHERE s.id='c7500000-0000-4000-8000-000000000002' AND h.note='Visit again' AND h.archived_at=s.submitted_at
+          AND s.note='New visit' AND s.status='withdrawn' AND s.submitted_at>h.submitted_at)
+     OR EXISTS (SELECT 1 FROM student_saved_colleges)
+  THEN RAISE EXCEPTION 'Counselor should see submission history only'; END IF;
+END $$;
+
+RESET ROLE;
+DELETE FROM student_staff_assignments WHERE student_id='a0000000-0000-4000-8000-000000000041'
+  AND user_id='a0000000-0000-4000-8000-000000000012';
+UPDATE students SET user_id=NULL WHERE id='a0000000-0000-4000-8000-000000000041';
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE actor text;
+BEGIN
+  FOREACH actor IN ARRAY ARRAY['test_clerk_alpha_counselor','test_clerk_alpha_parent1','test_clerk_alpha_student',
+                                'test_clerk_beta_owner','test_clerk_beta_student'] LOOP
+    PERFORM set_config('request.jwt.claims',json_build_object('sub',actor)::text,true);
+    IF EXISTS (SELECT 1 FROM student_college_suggestion_history WHERE suggestion_id::text LIKE 'c750%')
+       OR EXISTS (SELECT 1 FROM student_saved_colleges WHERE college_id::text LIKE 'c750%')
+    THEN RAISE EXCEPTION 'History or private save visible to % after access check',actor; END IF;
+  END LOOP;
+END $$;
+RESET ROLE;
 ROLLBACK;
