@@ -451,6 +451,58 @@
     @apply border-primary-600 bg-primary-600 text-white;
   }
 
+  /* A pickable answer: a whole-row label around its checkbox or radio.
+     The row itself shows the choice, so the page never restates it. */
+  .option-card {
+    @apply flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-ink-800 transition-colors;
+  }
+  .option-card:hover {
+    @apply border-primary-300 bg-primary-50/40;
+  }
+  .option-card:has(:checked) {
+    @apply border-primary-500 bg-primary-50 font-medium text-primary-900 ring-1 ring-primary-500;
+  }
+  .option-card:has(:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-primary-500;
+  }
+  .option-card input {
+    @apply h-4 w-4 shrink-0;
+  }
+
+  /* A slim progress bar: the track, with one child as the fill. Color
+     comes from TONE_TRACK / TONE_BAR (area-tones.ts) or the primary. */
+  .meter {
+    @apply block h-1.5 overflow-hidden rounded-full bg-gray-200;
+  }
+  .meter > * {
+    @apply block h-full rounded-full transition-[width] duration-300;
+  }
+
+  /* A numbered step marker: a small round badge. */
+  .step-badge {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ring-1 ring-inset;
+  }
+
+  /* A white card with a colored top edge (pair with TONE_EDGE). */
+  .accent-card {
+    @apply rounded-xl border border-t-[3px] border-gray-200 bg-white shadow-card;
+  }
+
+  /* A row in an outline or step list that is itself a button. The current
+     one carries aria-current; its tint comes from TONE_ACTIVE. */
+  .outline-row {
+    @apply flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-gray-700 transition-colors;
+  }
+  .outline-row:hover:not([aria-current]) {
+    @apply bg-gray-50 text-ink-900;
+  }
+  .outline-row[aria-current] {
+    @apply font-semibold;
+  }
+  .outline-row:disabled {
+    @apply pointer-events-none opacity-50;
+  }
+
   /* Pill tabs and filters */
   .pill-tabs {
     @apply inline-flex flex-wrap gap-1 rounded-full bg-gray-100 p-1;

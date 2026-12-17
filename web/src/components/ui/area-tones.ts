@@ -124,6 +124,54 @@ export const TONE_BAR: Record<AreaTone, string> = {
   slate: "bg-slate-500",
 };
 
+/** The unfilled part of a meter or ring, behind a TONE_BAR / TONE_STROKE fill. */
+export const TONE_TRACK: Record<AreaTone, string> = {
+  indigo: "bg-primary-100",
+  sky: "bg-sky-100",
+  violet: "bg-violet-100",
+  rose: "bg-rose-100",
+  amber: "bg-amber-100",
+  teal: "bg-teal-100",
+  emerald: "bg-emerald-100",
+  slate: "bg-slate-200",
+};
+
+/** SVG strokes (progress rings), matching TONE_BAR. */
+export const TONE_STROKE: Record<AreaTone, string> = {
+  indigo: "stroke-primary-600",
+  sky: "stroke-sky-600",
+  violet: "stroke-violet-600",
+  rose: "stroke-rose-600",
+  amber: "stroke-amber-500",
+  teal: "stroke-teal-600",
+  emerald: "stroke-emerald-600",
+  slate: "stroke-slate-500",
+};
+
+/** The colored top edge of an `accent-card` (a white card, unlike TONE_PANEL). */
+export const TONE_EDGE: Record<AreaTone, string> = {
+  indigo: "border-t-primary-600",
+  sky: "border-t-sky-600",
+  violet: "border-t-violet-600",
+  rose: "border-t-rose-600",
+  amber: "border-t-amber-500",
+  teal: "border-t-teal-600",
+  emerald: "border-t-emerald-600",
+  slate: "border-t-slate-500",
+};
+
+/** A solid badge with white content (a finished step): 4.5:1 or better. */
+export const TONE_SOLID: Record<AreaTone, string> = {
+  indigo: "bg-primary-600 text-white",
+  sky: "bg-sky-700 text-white",
+  violet: "bg-violet-600 text-white",
+  rose: "bg-rose-600 text-white",
+  amber: "bg-amber-700 text-white",
+  teal: "bg-teal-700 text-white",
+  emerald: "bg-emerald-700 text-white",
+  slate: "bg-slate-600 text-white",
+};
+
 const AVATAR_TONES: AreaTone[] = ["indigo", "teal", "violet", "rose", "amber", "sky", "emerald"];
 
 /** A stable color for a person, picked from their name, so avatars vary. */

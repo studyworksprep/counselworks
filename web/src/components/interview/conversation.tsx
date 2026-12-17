@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { ChevronRightIcon } from "@/components/icons";
+import { IconTile } from "@/components/ui/icon-tile";
+import { TONE_ACTIVE, TONE_BAR, TONE_EDGE, TONE_SOLID, TONE_STROKE, TONE_TEXT, TONE_TILE, TONE_TRACK, type AreaTone } from "@/components/ui/area-tones";
+import { stageLook } from "./stage-tones";
 import { ActionForm, Hidden } from "./action-form";
 import { interviewProgress, resumeIn, type InterviewProgress } from "@/lib/interview/progress";
 import { Select } from "@/components/ui/select";
@@ -166,6 +169,7 @@ export function Conversation({
   const categoryIndex = category.findIndex((q) => q.key === question?.key);
   const intro = TOPIC_INTROS[question?.section ?? ""];
   const asking = started && !review && !wrap && milestone === false;
+  const tone = stageLook(question?.stage).tone;
   return (
     <div className="@container">
       <div className="grid items-start gap-4 @4xl:grid-cols-[minmax(0,44rem)_minmax(0,19rem)] @4xl:gap-8">
@@ -214,11 +218,14 @@ export function Conversation({
         <div className="mx-auto w-full min-w-0 max-w-2xl space-y-5 @4xl:order-first @4xl:mx-0 @4xl:max-w-none">
           {notice}
           {!started ? (
-            <section className="surface p-6 sm:p-8">
-              <p className="eyebrow font-sans text-primary-700">
-                A conversation, at your pace
-              </p>
-              <h2 className="mt-3 text-2xl font-semibold">
+            <section className={`accent-card p-6 sm:p-8 ${TONE_EDGE.rose}`}>
+              <div className="flex items-center gap-3">
+                <IconTile icon="interview" size="lg" />
+                <p className={`eyebrow font-sans ${TONE_TEXT.rose}`}>
+                  A conversation, at your pace
+                </p>
+              </div>
+              <h2 className="mt-4 text-2xl font-semibold sm:text-[1.75rem]">
                 Let’s get to know what matters to you.
               </h2>
               <p className="mt-3 text-sm leading-6 text-gray-600">
@@ -231,8 +238,26 @@ export function Conversation({
                   ? "Your parents or guardians and counseling team can see new responses. Open Response options on any question to change who sees that answer."
                   : "New responses are visible to you and your counseling team. Open Response options to share an answer with your student and family."}
               </p>
+              <ol className="mt-5 grid gap-2 sm:grid-cols-3">
+                {progress.stages.map((s) => {
+                  const look = stageLook(s.id);
+                  return (
+                    <li key={s.id} className="inset flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2">
+                      <IconTile icon={look.icon} tone={look.tone} size="sm" />
+                      <span className="min-w-0">
+                        <span className={`eyebrow block ${TONE_TEXT[look.tone]}`}>Part {s.id}</span>
+                        <span className="block text-sm font-semibold text-ink-900">{s.title}</span>
+                        <span className="meta block">
+                          {s.total} questions{s.topics.length > 1 ? ` · ${s.topics.length} topics` : ""}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
               <Button
-                className="mt-5 min-h-11"
+                className="mt-6 min-h-11"
+                trailingIcon="next"
                 onClick={() => {
                   moved.current = true;
                   setStarted(true);
@@ -346,13 +371,14 @@ export function Conversation({
             />
           ) : (
             question && (
-              <section className="surface overflow-hidden">
-                <div className="space-y-2.5 px-5 pt-4 sm:px-8 sm:pt-7">
-                  <div className="flex items-baseline justify-between gap-3">
+              <section className={`accent-card overflow-hidden ${TONE_EDGE[tone]}`}>
+                <div className="space-y-3 px-5 pt-4 sm:px-8 sm:pt-6">
+                  <div className="flex items-center gap-2.5">
+                    <IconTile icon={stageLook(question.stage).icon} tone={tone} size="sm" />
                     {/* Focused programmatically on each new question so screen
                         readers announce it; the card itself shows where focus is. */}
-                    <h2 tabIndex={-1} ref={heading} className="eyebrow scroll-mt-24 font-sans text-primary-700 outline-none">{intro?.title ?? "Interview"}</h2>
-                    <span className="text-xs tabular-nums text-gray-500">Question {categoryIndex + 1} of {category.length}</span>
+                    <h2 tabIndex={-1} ref={heading} className={`eyebrow min-w-0 flex-1 scroll-mt-24 font-sans outline-none ${TONE_TEXT[tone]}`}>{intro?.title ?? "Interview"}</h2>
+                    <span className="shrink-0 text-xs font-medium tabular-nums text-gray-600">Question {categoryIndex + 1} of {category.length}</span>
                   </div>
                   <div
                     role="progressbar"
@@ -360,10 +386,10 @@ export function Conversation({
                     aria-valuemin={1}
                     aria-valuemax={category.length}
                     aria-valuenow={categoryIndex + 1}
-                    className="h-1 overflow-hidden rounded-full bg-gray-100"
+                    className={`meter ${TONE_TRACK[tone]}`}
                   >
-                    <div
-                      className="h-full rounded-full bg-primary-600 transition-[width] duration-300"
+                    <span
+                      className={TONE_BAR[tone]}
                       style={{ width: `${((categoryIndex + 1) / Math.max(category.length, 1)) * 100}%` }}
                     />
                   </div>
@@ -462,10 +488,10 @@ export function Conversation({
 }
 
 /** A 16px ring that fills with the share of a topic's questions settled. */
-function TopicRing({ done, total, later }: { done: number; total: number; later: number }) {
+function TopicRing({ done, total, later, tone }: { done: number; total: number; later: number; tone: AreaTone }) {
   if (total > 0 && done === total)
     return (
-      <span aria-hidden className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white">
+      <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${TONE_SOLID[tone]}`}>
         <Icon name="check" className="h-2.5 w-2.5" />
       </span>
     );
@@ -475,7 +501,7 @@ function TopicRing({ done, total, later }: { done: number; total: number; later:
     <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 shrink-0 -rotate-90">
       <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" className={later && !done ? "stroke-warning-200" : "stroke-gray-200"} />
       {done > 0 && (
-        <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${(done / total) * c} ${c}`} className="stroke-primary-600" />
+        <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${(done / total) * c} ${c}`} className={TONE_STROKE[tone]} />
       )}
     </svg>
   );
@@ -535,7 +561,7 @@ function InterviewMap({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="eyebrow">
-            <span className="@4xl:hidden">
+            <span className={`@4xl:hidden ${currentStage ? TONE_TEXT[stageLook(currentStage.id).tone] : ""}`}>
               {currentStage ? `Stage ${currentStage.id} of ${progress.stages.length} · ${currentStage.title}` : "Your progress"}
             </span>
             <span className="hidden @4xl:inline">Your progress</span>
@@ -546,8 +572,9 @@ function InterviewMap({
             </p>
           )}
           <p className="mt-0.5 text-xs text-gray-600 @4xl:mt-1.5 @4xl:text-sm">
-            <span className="font-semibold tabular-nums text-ink-900 @4xl:text-base">
-              {progress.done} of {progress.total}
+            <span className="font-semibold tabular-nums text-ink-900 @4xl:text-2xl @4xl:font-bold">
+              {progress.done}
+              <span className="@4xl:text-base @4xl:font-semibold @4xl:text-gray-600"> of {progress.total}</span>
             </span>{" "}
             questions answered
             {progress.later > 0 && (
@@ -584,10 +611,10 @@ function InterviewMap({
             {s.topics.map((t) => (
               <span
                 key={t.section}
-                className={`h-2 overflow-hidden rounded-full ${t === currentTopic ? "bg-primary-200" : "bg-gray-200"}`}
+                className={`meter h-2 ${TONE_TRACK[stageLook(s.id).tone]}`}
                 style={{ flexGrow: t.total, flexBasis: 0 }}
               >
-                <span className="block h-full rounded-full bg-primary-600 transition-[width] duration-300" style={{ width: `${(t.done / t.total) * 100}%` }} />
+                <span className={TONE_BAR[stageLook(s.id).tone]} style={{ width: `${(t.done / t.total) * 100}%` }} />
               </span>
             ))}
           </div>
@@ -596,6 +623,7 @@ function InterviewMap({
       <div id={id} className={`${open ? "block" : "hidden"} @4xl:block`}>
         <ol className="mt-4 space-y-3">
           {progress.stages.map((s) => {
+            const stageTone = stageLook(s.id).tone;
             const solo = s.topics.length <= 1,
               here = stage === s.id && !!currentKey,
               finished = s.total > 0 && s.done === s.total;
@@ -614,9 +642,9 @@ function InterviewMap({
                   disabled={disabled}
                   aria-current={here && solo ? "step" : undefined}
                   onClick={() => pick(s.topics.flatMap((t) => t.questions))}
-                  className={`group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left disabled:opacity-50 ${here && solo ? "bg-primary-50" : "hover:bg-gray-50"}`}
+                  className={`outline-row ${here && solo ? TONE_ACTIVE[stageTone] : ""}`}
                 >
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${finished ? "bg-primary-600 text-white" : here ? "bg-primary-100 text-primary-800" : "bg-gray-100 text-gray-600"}`}>
+                  <span className={`step-badge ${finished ? `${TONE_SOLID[stageTone]} ring-transparent` : TONE_TILE[stageTone]}`}>
                     <span className="sr-only">Stage </span>
                     {finished ? <><span className="sr-only">{s.id}</span><Icon name="check" className="h-3.5 w-3.5" /></> : s.id}
                   </span>{" "}
@@ -627,7 +655,7 @@ function InterviewMap({
                   <span className="sr-only">{countLabel(s.done, s.total, s.later)}</span>
                 </button>
                 {!solo && (
-                  <ol className="ml-[1.3rem] mt-1 space-y-0.5 border-l border-gray-200 pl-2">
+                  <ol className="ml-[1.375rem] mt-1 space-y-0.5 border-l border-gray-200 pl-2">
                     {s.topics.map((t) => {
                       const active = t === currentTopic;
                       return (
@@ -637,9 +665,9 @@ function InterviewMap({
                             disabled={disabled}
                             aria-current={active ? "step" : undefined}
                             onClick={() => pick(t.questions)}
-                            className={`flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm disabled:opacity-50 ${active ? "bg-primary-50 font-semibold text-primary-900" : "text-gray-700 hover:bg-gray-50 hover:text-ink-900"}`}
+                            className={`outline-row min-h-8 gap-2 py-1 ${active ? TONE_ACTIVE[stageTone] : ""}`}
                           >
-                            <TopicRing done={t.done} total={t.total} later={t.later} />
+                            <TopicRing done={t.done} total={t.total} later={t.later} tone={stageTone} />
                             <span className="min-w-0 flex-1">{t.title}</span>
                             {t.later > 0 && <span aria-hidden title={`${t.later} to come back to`} className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" />}
                             <span aria-hidden className="shrink-0 text-xs font-normal tabular-nums text-gray-500">
@@ -653,7 +681,7 @@ function InterviewMap({
                   </ol>
                 )}
                 {reviewed && checkpoint ? (
-                  <p className="ml-[1.3rem] mt-1 pl-4 text-xs text-gray-500">
+                  <p className="ml-[1.375rem] mt-1 pl-4 text-xs text-gray-500">
                     Marked reviewed {new Date(checkpoint.reviewed_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                   </p>
                 ) : (
@@ -663,7 +691,7 @@ function InterviewMap({
                     <ActionForm
                       action={reviewInterviewStage}
                       variant="outline"
-                      className="ml-[1.3rem] mt-2 pl-4"
+                      className="ml-[1.375rem] mt-2 pl-4"
                       label={s.id === 3 ? "Finish my interview review" : "Mark this stage reviewed"}
                     >
                       <Hidden name="student_id" value={data.student.id} />
@@ -736,12 +764,15 @@ function InterviewWrap({
           { icon: "finalReview", title: "Strategy brief", note: "The counseling team’s plan, once sections are shared with you.", view: "strategy" },
         ];
   return (
-    <section aria-labelledby="interview-wrap" className="surface space-y-5 p-6 sm:p-8">
+    <section aria-labelledby="interview-wrap" className={`accent-card space-y-6 p-6 sm:p-8 ${progress.complete ? TONE_EDGE.emerald : TONE_EDGE.rose}`}>
       <div>
-        <p className="eyebrow font-sans text-primary-700">
-          {progress.complete ? "Interview complete" : "End of the questions"}
-        </p>
-        <h2 id="interview-wrap" tabIndex={-1} ref={headingRef} className="mt-3 scroll-mt-20 text-2xl font-semibold outline-none">
+        <div className="flex items-center gap-3">
+          <IconTile icon={progress.complete ? "check" : "interview"} tone={progress.complete ? "emerald" : "rose"} size="lg" />
+          <p className={`eyebrow font-sans ${progress.complete ? TONE_TEXT.emerald : TONE_TEXT.rose}`}>
+            {progress.complete ? "Interview complete" : "End of the questions"}
+          </p>
+        </div>
+        <h2 id="interview-wrap" tabIndex={-1} ref={headingRef} className="mt-4 scroll-mt-20 text-2xl font-semibold outline-none">
           {progress.complete ? "You’ve answered every question." : "You’ve been through every topic."}
         </h2>
         <p className="mt-3 text-sm leading-6 text-gray-600">
@@ -759,7 +790,7 @@ function InterviewWrap({
             {open.map((t) => (
               <li key={`${t.stage}:${t.section}`}>
                 <button type="button" className={row} onClick={() => onGo(resumeIn(t.questions, answers))}>
-                  <TopicRing done={t.done} total={t.total} later={t.later} />
+                  <TopicRing done={t.done} total={t.total} later={t.later} tone={stageLook(t.stage).tone} />
                   <span className="min-w-0 flex-1 text-sm font-medium text-ink-900">
                     {progress.stages.find((s) => s.id === t.stage)?.topics.length === 1 ? progress.stages.find((s) => s.id === t.stage)?.title : t.title}
                   </span>
@@ -781,7 +812,7 @@ function InterviewWrap({
           {next.map((item) => {
             const body = (
               <>
-                <Icon name={item.icon} className="h-5 w-5 text-primary-600" />
+                <IconTile icon={item.icon} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-ink-900">{item.title}</span>
                   <span className="block text-xs leading-5 text-gray-600">{item.note}</span>
@@ -1135,10 +1166,9 @@ function QuestionEditor({
                 {question.options.map((option) => (
                   <label
                     key={option.id}
-                    className="flex min-h-11 cursor-pointer items-center gap-3 panel px-3 py-2 hover:border-primary-300 text-sm has-checked:border-primary-500 has-checked:bg-primary-50"
+                    className="option-card"
                   >
                     <input
-                      className="shrink-0 accent-primary-600"
                       type={question.format === "multi" ? "checkbox" : "radio"}
                       name={`${id}-choice`}
                       value={option.id}
@@ -1460,8 +1490,11 @@ function ListStageMilestone({
     });
   }
   return (
-    <section aria-labelledby="list-stage-milestone" className="surface mx-auto max-w-2xl space-y-4 p-6 sm:p-8">
-      <p className="eyebrow">Stage 1 complete</p>
+    <section aria-labelledby="list-stage-milestone" className={`accent-card space-y-4 p-6 sm:p-8 ${TONE_EDGE.violet}`}>
+      <div className="flex items-center gap-3">
+        <IconTile icon="colleges" size="lg" />
+        <p className={`eyebrow ${TONE_TEXT.violet}`}>Stage 1 complete</p>
+      </div>
       <h2 id="list-stage-milestone" tabIndex={-1} ref={headingRef} className="scroll-mt-20 text-2xl font-semibold">
         Your college list profile is ready
       </h2>
