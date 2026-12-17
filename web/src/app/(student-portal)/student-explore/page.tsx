@@ -133,7 +133,11 @@ function CollegeCard({
 
 export default async function StudentExplorePage({ searchParams }: Props) {
   const { q, page } = await searchParams;
-  const data = await getStudentExplore(Array.isArray(q) ? q[0] : q, Number(Array.isArray(page) ? page[0] : page));
+  // An empty query can disappear during navigation. A page number also
+  // distinguishes browsing the full catalog from the recommendations view.
+  const term = Array.isArray(q) ? q[0] : q;
+  const search = term ?? (page === undefined ? undefined : "");
+  const data = await getStudentExplore(search, Number(Array.isArray(page) ? page[0] : page));
   if (!data) redirect("/sign-in");
 
   const byCollege = new Map(data.suggestions.map((s) => [s.college_id, s]));
@@ -152,7 +156,11 @@ export default async function StudentExplorePage({ searchParams }: Props) {
       ))}
     </div>
   );
-  const pageLink = (n: number) => `/student-explore?q=${encodeURIComponent(data.search)}&page=${n}#search-colleges`;
+  const pageLink = (n: number) => {
+    const params = new URLSearchParams({ page: String(n) });
+    if (data.search) params.set("q", data.search);
+    return `/student-explore?${params}#search-colleges`;
+  };
 
   return (
     <PageShell
@@ -192,6 +200,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
           </ArrowLink>}
         >
           <form method="get" action="/student-explore#search-colleges" className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="page" value="1" />
             <div className="min-w-0 flex-1 basis-60">
               <label htmlFor="explore-search" className="field-label">College name</label>
               <input key={data.search} id="explore-search" name="q" type="search" defaultValue={data.search}
@@ -199,7 +208,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
             </div>
             <Button type="submit" icon="search">Search</Button>
             {(!data.browsing || data.search) && (
-              <LinkButton variant="outline" prefetch={false} href="/student-explore?q=#search-colleges">
+              <LinkButton variant="outline" prefetch={false} href="/student-explore?page=1#search-colleges">
                 Browse all
               </LinkButton>
             )}
