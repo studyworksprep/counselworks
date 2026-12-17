@@ -7,12 +7,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireStaff, requireStudentAccess } from "../auth/authorize";
 import { getDb, createServerClient } from "../db/client";
+import { canSyncScorecard } from "../constants/roles";
 import { resolveUserAndFirm } from "../auth/resolve";
 import { COLLEGE_LIST_CATEGORY_VALUES } from "../constants/colleges";
 import {
   searchScorecard,
   getScorecardById,
   scorecardToColumns,
+  scorecardLocationFill,
+  SCORECARD_SYNC_SELECT,
 } from "../scorecard/client";
 
 // ---- Student college list management ----
@@ -179,13 +182,15 @@ export async function syncCollegeScorecard(collegeId: string) {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return { error: "Not authenticated" };
 
+  if (!canSyncScorecard(ctx.role)) return { error: "You need staff editing access to sync college data." };
+
   // Service role (allowlisted): writes the global colleges catalog, which
   // deliberately has no client write policies. Gated by staff resolution above.
   const db = createServerClient();
 
   const { data: college } = await db
     .from("colleges")
-    .select("name, scorecard_id")
+    .select(SCORECARD_SYNC_SELECT)
     .eq("id", collegeId)
     .single();
 
@@ -210,17 +215,22 @@ export async function syncCollegeScorecard(collegeId: string) {
     return { error: "No match found in College Scorecard" };
   }
 
-  const columns = scorecardToColumns(result);
+  const columns = { ...scorecardToColumns(result), ...scorecardLocationFill(college, result) };
 
-  const { error } = await db
+  const { data: saved, error } = await db
     .from("colleges")
     .update(columns)
-    .eq("id", collegeId);
+    .eq("id", collegeId)
+    .eq("updated_at", college.updated_at)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     console.error("Failed to save scorecard data:", error);
     return { error: "Failed to save scorecard data" };
   }
+  if (!saved) return { error: "College changed during sync. Reload and try again." };
+  revalidatePath("/student-explore");
 
   revalidateCollegeWorkspaces();
   revalidatePath("/college-planning");

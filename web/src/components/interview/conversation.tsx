@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { searchColleges } from "@/lib/colleges/catalog-search";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -64,7 +65,7 @@ export function Conversation({
   );
   if (archived) stageQuestions.push(archived);
   // Finishing stage 1 (the college-list stage) is a milestone for students:
-  // it unlocks Explore colleges and tells the counselor (reviewInterviewStage).
+  // it unlocks personalized recommendations and tells the counselor (reviewInterviewStage).
   const listStageFinished = data.checkpoints.some(
     (c) => c.respondent_user_id === data.actorId && c.stage === 1,
   );
@@ -732,6 +733,12 @@ function QuestionEditor({
               options.includes("correction") ||
               options.includes("other")) &&
               responseField}
+            {question.key === "LIST_FIELDS" && (
+              <p className="meta">If a field is required, Explore will flag schools for a program check. Confirm availability and direct admission with each college.</p>
+            )}
+            {question.key === "LIST_DEALBREAKERS" && (
+              <p className="meta">Your counselor can review this note with you. Explore won’t automatically filter schools based on written answers.</p>
+            )}
             {question.criterion && (
               <Select
                 id={`${id}-importance`}
@@ -921,8 +928,8 @@ function CollegePicker({
   const term = search.trim().toLowerCase();
   const matches = term.length < 2
     ? []
-    : colleges
-        .filter((c) => !selected.includes(c.id) && c.name.toLowerCase().includes(term))
+    : searchColleges(colleges, term)
+        .filter((c) => !selected.includes(c.id))
         .slice(0, 8);
   const full = selected.length >= MAX_COLLEGE_CHOICES;
   return (
@@ -992,7 +999,7 @@ function CollegePicker({
 
 /**
  * The end of stage 1 for a student: what their answers do next, and the
- * button that records the milestone (unlocking Explore colleges and telling
+ * button that records the milestone (unlocking personalized recommendations and telling
  * the counselor).
  */
 function ListStageMilestone({
@@ -1042,7 +1049,7 @@ function ListStageMilestone({
       </p>
       <ul className="list-disc space-y-2 pl-5 text-sm text-gray-700">
         <li>
-          <strong>Explore colleges opens.</strong> See colleges matched to your answers, search the whole catalog, and suggest schools for your list.
+          <strong>Get personalized recommendations.</strong> See how schools fit your answers and suggest colleges to your counselor.
         </li>
         <li>
           <strong>Your counselor is told.</strong> They see colleges scored against your answers and can add the schools you suggest.
