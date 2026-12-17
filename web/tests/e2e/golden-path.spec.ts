@@ -1377,7 +1377,8 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await student.goto("/student-interview");
     await expect(student.getByRole("heading", { name: "My interview and stories", exact: true })).toBeVisible();
     await student.getByRole("button",{name:"Let’s begin",exact:true}).click();
-    await student.getByText("Topics in this stage",{exact:true}).click();
+    // The outline is a side panel on wide screens and behind "All topics" on narrow ones.
+    if (!(await student.getByLabel("Go to a question",{exact:true}).isVisible())) await student.getByRole("button",{name:"All topics",exact:true}).click();
     await student.getByLabel("Go to a question",{exact:true}).selectOption("LIST_PRIORITIES");
     const priorities = student.locator('form[data-question="LIST_PRIORITIES"]');
     await priorities.locator("summary").filter({hasText:"Response options"}).click();
