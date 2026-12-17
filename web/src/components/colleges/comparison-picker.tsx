@@ -31,27 +31,33 @@ function restore(key: string): PickedCollege[] {
   }
 }
 
-// Hydrate the server's empty selection first, then show this tab's picks.
-// The provider owns all changes within a tab, including when storage is blocked.
+// Only the controls that show picks need a browser snapshot. Updating a
+// provider around the whole page during hydration can interrupt streaming.
 const subscribe = () => () => {};
-const inBrowser = () => true;
-const onServer = () => false;
+const empty: PickedCollege[] = [];
+const onServer = () => empty;
+
+function useComparison() {
+  const selection = useContext(Selection);
+  const picks = useSyncExternalStore(subscribe, () => selection?.picks ?? empty, onServer);
+  return selection ? { picks, change: selection.change } : null;
+}
 
 type ProviderProps = { owner: string; children: ReactNode };
 
 export function ComparisonProvider({ owner, children }: ProviderProps) {
+  const path = usePathname() ?? "";
+  if (!/^\/student-(colleges|explore)(\/|$)/.test(path)) return children;
   return <OwnerSelection key={owner} owner={owner}>{children}</OwnerSelection>;
 }
 
 function OwnerSelection({ owner, children }: ProviderProps) {
   const key = `counselworks:compare:v1:${owner}`;
-  const [stored, setStored] = useState(() => restore(key));
-  const ready = useSyncExternalStore(subscribe, inBrowser, onServer);
-  const picks = ready ? stored : [];
+  const [picks, setPicks] = useState(() => restore(key));
 
   function change(next: PickedCollege[]) {
     if (next.length > LIMIT) return;
-    setStored(next);
+    setPicks(next);
     try {
       if (next.length) window.sessionStorage.setItem(key, JSON.stringify(next));
       else window.sessionStorage.removeItem(key);
@@ -63,17 +69,13 @@ function OwnerSelection({ owner, children }: ProviderProps) {
   return (
     <Selection.Provider value={{ picks, change }}>
       {children}
-      {picks.length > 0 && (
-        <Suspense fallback={null}>
-          <ComparisonTray picks={picks} change={change} />
-        </Suspense>
-      )}
+      <ComparisonTray />
     </Selection.Provider>
   );
 }
 
 export function CompareToggle({ collegeId, collegeName }: { collegeId: string; collegeName: string }) {
-  const selection = useContext(Selection);
+  const selection = useComparison();
   if (!selection) return null;
   const { picks, change } = selection;
   const checked = picks.some(({ id }) => id === collegeId);
@@ -102,10 +104,16 @@ export function CompareToggle({ collegeId, collegeName }: { collegeId: string; c
   );
 }
 
-function ComparisonTray({ picks, change }: Comparison) {
+function ComparisonTray() {
+  const selection = useComparison();
+  if (!selection?.picks.length) return null;
+  return <Suspense fallback={null}><TrayLinks {...selection} /></Suspense>;
+}
+
+function TrayLinks({ picks, change }: Comparison) {
   const path = usePathname() ?? "";
   const search = useSearchParams()?.toString();
-  if (!/^\/student-(colleges|explore)(\/|$)/.test(path) || path === "/student-explore/compare") return null;
+  if (path === "/student-explore/compare") return null;
   const from = search ? `${path}?${search}` : path;
   const ids = picks.map(({ id }) => id).join(",");
   const href = `/student-explore/compare?ids=${ids}&from=${encodeURIComponent(from)}`;
