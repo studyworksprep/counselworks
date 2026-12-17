@@ -115,7 +115,7 @@ export async function reviewInterviewStage(form:FormData) {
     // The milestone itself is saved; a missed bell notice must not undo it.
     if(sent.error)console.error("Stage 1 notice failed",sent.error.message);
    }
-   revalidatePath("/student-explore");revalidatePath("/student-dashboard");revalidatePath("/college-planning/recommend");
+   revalidatePath("/student-explore");revalidatePath("/student-colleges");revalidatePath("/student-dashboard");revalidatePath("/college-planning/recommend");
   }
   refreshInterview(input.data.studentId);return {success:true,listStageFinished:listMilestone};
  }catch(error){return failure(error);}

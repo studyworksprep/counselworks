@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { insertStudentCollege } from "@/lib/colleges/add-to-list";
 import { canDecideCollegeSuggestions, COLLEGE_SUGGESTION_DECIDER_ROLES } from "@/lib/auth/college-suggestions";
 import {
   COLLEGE_SUGGESTION_STATUSES,
@@ -64,5 +66,33 @@ describe("college suggestions", () => {
 
   it("keeps suggestions away from parents", () => {
     expect(MIGRATION).toMatch(/college_suggestions_read[\s\S]*?public\.is_staff\(\) OR public\.current_member_role\(\)='student'/);
+  });
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+describe("reviewing a specific submission", () => {
+  const actor = { dbUserId: "counselor", firmId: "firm", role: "counselor" };
+  const input = {
+    studentId: "student", collegeId: "college", category: "target", roundType: null, intendedMajor: null,
+    suggestion: { id: "suggestion", submittedAt: "2026-12-16T20:46:32.123456+00:00", note: "Great fit." },
+  };
+
+  it("submits the reviewed revision and decision together", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: "list-row", error: null });
+    const db = { rpc } as unknown as SupabaseClient;
+    expect(await insertStudentCollege(db, actor, input)).toEqual({ id: "list-row" });
+    expect(rpc).toHaveBeenCalledWith("accept_college_suggestion", {
+      p_firm: "firm", p_actor: "counselor", p_student: "student", p_suggestion: "suggestion",
+      p_submitted_at: input.suggestion.submittedAt, p_category: "target", p_decision_note: "Great fit.",
+    });
+  });
+
+  it("never falls back to a manual list insert if the student withdrew or resubmitted", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "Suggestion changed" } });
+    const from = vi.fn();
+    const result = await insertStudentCollege({ rpc, from } as unknown as SupabaseClient, actor, input);
+    expect(result.error).toMatch(/reload/i);
+    expect(from).not.toHaveBeenCalled();
   });
 });

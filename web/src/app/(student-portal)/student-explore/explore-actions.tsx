@@ -33,6 +33,7 @@ export function SuggestCollegeButton({ collegeId, collegeName }: { collegeId: st
             setError(result.error);
             return;
           }
+          setNote("");
           setOpen(false);
           router.refresh();
         });
@@ -42,10 +43,12 @@ export function SuggestCollegeButton({ collegeId, collegeName }: { collegeId: st
         id={`suggest-note-${collegeId}`}
         label={`Why ${collegeName}? (optional)`}
         value={note}
+        disabled={pending}
         maxLength={1000}
         rows={2}
         onChange={(e) => setNote(e.target.value)}
       />
+      <p className="meta">Your counselor will see this message. Your private note stays with you.</p>
       {error && (
         <p role="alert" className="text-sm text-danger-700">
           {error}
@@ -64,7 +67,7 @@ export function SuggestCollegeButton({ collegeId, collegeName }: { collegeId: st
 }
 
 /** Withdraw a suggestion the counselor has not answered yet. */
-export function WithdrawSuggestionButton({ id }: { id: string }) {
+export function WithdrawSuggestionButton({ id, submittedAt }: { id: string; submittedAt: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -78,6 +81,7 @@ export function WithdrawSuggestionButton({ id }: { id: string }) {
         onClick={() => {
           const form = new FormData();
           form.set("id", id);
+          form.set("submitted_at", submittedAt);
           startTransition(async () => {
             const result = await withdrawCollegeSuggestion(form);
             if ("error" in result) setError(result.error);

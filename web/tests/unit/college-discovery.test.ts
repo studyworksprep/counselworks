@@ -1,12 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { catalogPage, readCollegeCatalog } from "@/lib/colleges/catalog";
-import { getCollegesForSelect, getStudentExplore } from "@/lib/db/queries";
+import { getCollegesForSelect, getMyCollegeNote, getStudentCollegeList, getStudentExplore } from "@/lib/db/queries";
 
 const fixture = vi.hoisted(() => ({
   db: vi.fn(),
   role: "student",
   finished: true,
+  removed: false,
 }));
 vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
 vi.mock("@/lib/auth/resolve", () => ({
@@ -31,6 +32,7 @@ beforeEach(() => {
   requests.length = 0;
   fixture.role = "student";
   fixture.finished = true;
+  fixture.removed = false;
   const client = createClient("https://mock.invalid", "test", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -48,6 +50,22 @@ beforeEach(() => {
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
         }
         expect(query.get("firm_id")).toBe("eq.firm");
+        if (table === "student_colleges" && fixture.removed)
+          return Response.json([{ id: "official", college_id: "1399", status: "removed" }]);
+        if (table === "student_saved_colleges") {
+          expect(query.get("student_id")).toBe("eq.student");
+          expect(query.get("user_id")).toBe("eq.user");
+          const privateRow = { college_id: "1399", note: "Private research", updated_at: "2026-12-01T00:00:00Z" };
+          const fields = query.get("select");
+          const row = fields === "college_id" ? { college_id: "1399" }
+            : fields?.includes("college:colleges") ? { ...privateRow, college: catalog[1399] } : privateRow;
+          return Response.json([row], { headers: { "Content-Range": "0-0/1" } });
+        }
+        if (table === "student_college_suggestions") {
+          expect(query.get("student_id")).toBe("eq.student");
+          expect(query.get("select")).not.toContain("student_saved_colleges");
+          return Response.json([], { headers: { "Content-Range": "*/0" } });
+        }
         if (table === "students") return Response.json([{ id: "student", family_id: "family", student_profiles: null }]);
         if (table === "families") return Response.json([{state_region:"Florida"}]);
         if (table === "student_interview_checkpoints") return Response.json(fixture.finished ? [{stage:1}] : []);
@@ -83,10 +101,34 @@ describe("full college catalog", () => {
     const page = await getStudentExplore("", 70);
     expect(page?.unlocked).toBe(false);
     expect(page?.results).toHaveLength(20);
+    expect(page?.savedCollegeIds).toEqual(["1399"]);
+    expect(JSON.stringify(page)).not.toContain("Private research");
     expect(page?.results.at(-1)).toMatchObject({ id:"1399", fitComparisons: [] });
     expect(requests).not.toContain("student_college_suggestions");
     expect(requests).not.toContain("families");
     expect(page?.suggested).toEqual([]);
+  });
+
+  it("keeps removed schools out of recommendations and labels them correctly in search", async () => {
+    fixture.removed = true;
+    const page = await getStudentExplore("UF");
+    expect(page?.listedByCollege["1399"]).toEqual({ id: "official", removed: true });
+    expect((await getStudentExplore())?.suggested.map((school) => school.id)).not.toContain("1399");
+  });
+
+  it("loads private notes before the interview on the student's own list and detail", async () => {
+    fixture.finished = false;
+    const home = await getStudentCollegeList();
+    expect(home?.unlocked).toBe(false);
+    expect(home?.saved[0]).toMatchObject({ note: "Private research", college: { name: "University of Florida" } });
+    expect(await getMyCollegeNote("1399")).toMatchObject({ note: "Private research" });
+  });
+
+  it.each(["parent_guardian", "firm_owner", "counselor", "read_only_staff"])("denies private reads for %s", async (role) => {
+    fixture.role = role;
+    expect(await getStudentCollegeList()).toBeNull();
+    expect(await getMyCollegeNote("1399")).toBeNull();
+    expect(requests).toEqual([]);
   });
 
   it("does not allow other portal roles to enter Explore", async () => {

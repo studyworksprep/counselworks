@@ -1,3 +1,4 @@
+import { SaveCollegeButton } from "@/components/colleges/private-college-note";
 import { redirect } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { FeatureBanner } from "@/components/cards/feature-banner";
@@ -34,12 +35,14 @@ function size(v: number | null) {
 function CollegeCard({
   college,
   suggestion,
-  onList,
+  entry,
+  saved,
   canSuggest,
 }: {
   college: ExploreCollege;
   suggestion?: StudentCollegeSuggestion;
-  onList: boolean;
+  entry?: { id: string; removed: boolean };
+  saved: boolean;
   canSuggest: boolean;
 }) {
   const fits = college.fitComparisons.filter((c) => c.status === "match").slice(0, 3);
@@ -117,8 +120,11 @@ function CollegeCard({
         {college.website_url?.startsWith("https://") && (
           <ArrowLink external href={college.website_url} aria-label={`Visit ${college.name} website (opens in a new tab)`}>College website</ArrowLink>
         )}
-        {onList ? (
-          <StatusChip tone="done">On your list</StatusChip>
+        {!entry && <SaveCollegeButton collegeId={college.id} saved={saved} />}
+        {entry ? (
+          <ArrowLink href={`/student-colleges/${entry.id}`}>
+            {entry.removed ? "Removed from your list" : "On your list"}
+          </ArrowLink>
         ) : answered ? (
           <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[suggestion.status]}>
             Suggested · {COLLEGE_SUGGESTION_STATUS_LABELS[suggestion.status]}
@@ -141,7 +147,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
   if (!data) redirect("/sign-in");
 
   const byCollege = new Map(data.suggestions.map((s) => [s.college_id, s]));
-  const listed = new Set(data.listedCollegeIds);
+  const saved = new Set(data.savedCollegeIds);
   const visibleSuggestions = data.suggestions.filter((s) => s.status !== "withdrawn");
   const cards = (colleges: ExploreCollege[]) => (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -150,7 +156,8 @@ export default async function StudentExplorePage({ searchParams }: Props) {
           key={college.id}
           college={college}
           suggestion={byCollege.get(college.id)}
-          onList={listed.has(college.id)}
+          entry={data.listedByCollege[college.id]}
+          saved={saved.has(college.id)}
           canSuggest={data.unlocked}
         />
       ))}
@@ -166,13 +173,14 @@ export default async function StudentExplorePage({ searchParams }: Props) {
     <PageShell
       title="Explore colleges"
       description={data.unlocked
-        ? "Find schools to research and suggest them to your counselor."
-        : "Search the catalog or browse schools while you work on your interview."}
+        ? "Save schools privately or send a suggestion to your counselor."
+        : "Save schools privately while you work on your interview."}
       icon="colleges"
       actions={
-        <LinkButton href="/student-colleges" variant="outline" icon="colleges">
-          My college list
-        </LinkButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <LinkButton href="/student-colleges?tab=saved" variant="outline">Saved</LinkButton>
+          <LinkButton href="/student-colleges" icon="colleges" variant="outline">My college list</LinkButton>
+        </div>
       }
     >
       <div className="space-y-6">
@@ -266,20 +274,22 @@ export default async function StudentExplorePage({ searchParams }: Props) {
         )}
 
         {data.unlocked && (
-          <SectionCard title="My suggestions" icon="send" tone="violet" count={visibleSuggestions.length} headingId="my-suggestions">
+          <SectionCard title="My suggestions" icon="send" tone="violet" count={visibleSuggestions.length} headingId="my-suggestions"
+            action={<ArrowLink href="/student-colleges?tab=counselor">With my counselor</ArrowLink>}
+          >
             {visibleSuggestions.length ? (
               <ul className="row-list">
                 {visibleSuggestions.map((s) => (
                   <li key={s.id} className="list-row flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-ink-900">{data.collegeNames[s.college_id] ?? "A college"}</p>
-                      <p className="meta">Suggested {formatDate(s.created_at)}{s.decided_at ? ` · Answered ${formatDate(s.decided_at)}` : ""}</p>
+                      <p className="meta">Suggested {formatDate(s.submitted_at)}{s.decided_at ? ` · Answered ${formatDate(s.decided_at)}` : ""}</p>
                       {s.note && <p className="mt-1 text-sm text-gray-700">Your note: {s.note}</p>}
                       {s.decision_note && <p className="mt-1 text-sm text-gray-700">Your counselor: {s.decision_note}</p>}
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[s.status]}>{COLLEGE_SUGGESTION_STATUS_LABELS[s.status]}</StatusChip>
-                      {s.status === "pending" && <WithdrawSuggestionButton id={s.id} />}
+                      {s.status === "pending" && <WithdrawSuggestionButton id={s.id} submittedAt={s.submitted_at} />}
                     </div>
                   </li>
                 ))}

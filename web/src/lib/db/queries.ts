@@ -219,7 +219,7 @@ export async function getStudentPortalData() {
     ]);
 
   const schools = await db.from("student_colleges").select("id", { count: "exact", head: true })
-    .eq("firm_id", ctx.firmId).eq("student_id", student.id);
+    .eq("firm_id", ctx.firmId).eq("student_id", student.id).neq("status", "removed");
   const activeApplications = await db.from("applications").select("id", { count: "exact", head: true })
     .eq("firm_id", ctx.firmId).eq("student_id", student.id).neq("stage", "decision_received").neq("stage", "withdrawn");
   for (const result of [tasks, overdueTasks, applications, upcomingMeetings, waitingTasks, schools, activeApplications]) {
@@ -791,32 +791,75 @@ export async function getParentConversations() {
 // Student portal: college list
 // ---------------------------------------------------------------------------
 
-export async function getStudentCollegeList() {
-  const resolved = await resolveStudentForPortal();
-  if (!resolved) return [];
+export type PrivateCollegeNote = { college_id: string; note: string; updated_at: string };
+type CollegeSummary = { id: string; name: string; city: string | null; state_region: string | null; website_url: string | null };
+export type SavedCollege = PrivateCollegeNote & {
+  college: CollegeSummary & { undergraduate_size: number | null; institution_type: string | null; net_price_avg: number | null };
+};
 
-  const { ctx, studentId, db } = resolved;
-  const { data, error } = await db
-    .from("student_colleges")
-    .select(
-      `id, category, round_type, intended_major, status,
-       interview_status, interview_at, engagement_log_json,
-       colleges(id, name, slug, acceptance_rate, sat_avg, act_avg,
-                undergraduate_size, tuition_in_state, tuition_out_state,
-                net_price_avg, graduation_rate, retention_rate,
-                earnings_median_10yr, institution_type, locale_type,
-                usnews_national_rank, usnews_liberal_arts_rank)`
-    )
-    .eq("firm_id", ctx.firmId)
-    .eq("student_id", studentId)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Failed to fetch student college list:", error);
-    return [];
+// Use the same student-only identity for every private read, including when
+// local development uses the service client. Never join saves into a family
+// or staff query. Only the student's own detail page asks for a single note.
+async function collegeListOwner() {
+  const ctx = await resolveUserAndFirm();
+  if (ctx?.role !== "student") return null;
+  const db = getDb();
+  try {
+    return { db, ctx, studentId: await requireOwnStudent(db, ctx) };
+  } catch (error) {
+    if (error instanceof AuthorizationError) return null;
+    throw error;
   }
-  return data ?? [];
+}
+
+const PRIVATE_NOTE_COLUMNS = "college_id, note, updated_at";
+
+export async function getMyCollegeNote(collegeId: string): Promise<PrivateCollegeNote | null> {
+  const owner = await collegeListOwner();
+  if (!owner) return null;
+  const { db, ctx, studentId } = owner;
+  const { data, error } = await db.from("student_saved_colleges")
+    .select(PRIVATE_NOTE_COLUMNS)
+    .eq("firm_id", ctx.firmId).eq("student_id", studentId).eq("user_id", ctx.dbUserId)
+    .eq("college_id", collegeId).maybeSingle();
+  if (error) throw new Error("Unable to load your private note");
+  return data;
+}
+
+export async function getStudentCollegeList() {
+  const owner = await collegeListOwner();
+  if (!owner) return null;
+  const { db, ctx, studentId } = owner;
+  const [listed, saves, suggestions, unlocked] = await Promise.all([
+    db.from("student_colleges")
+      .select(
+        `id, college_id, category, round_type, intended_major, status,
+         interview_status, interview_at, engagement_log_json,
+         colleges(id, name, slug, acceptance_rate, sat_avg, act_avg,
+                  undergraduate_size, tuition_in_state, tuition_out_state,
+                  net_price_avg, graduation_rate, retention_rate,
+                  earnings_median_10yr, institution_type, locale_type,
+                  usnews_national_rank, usnews_liberal_arts_rank)`
+      )
+      .eq("firm_id", ctx.firmId)
+      .eq("student_id", studentId)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false }),
+    readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
+      .select(`${PRIVATE_NOTE_COLUMNS}, college:colleges(id, name, city, state_region, website_url, undergraduate_size, institution_type, net_price_avg)`, options)
+      .eq("firm_id", ctx.firmId).eq("student_id", studentId).eq("user_id", ctx.dbUserId)
+      .order("created_at", { ascending: false }).order("id").range(from, to)),
+    suggestionThreads(db, ctx.firmId, studentId, true),
+    hasFinishedListStage(db, ctx.firmId, studentId, ctx.dbUserId),
+  ]);
+  if (listed.error) throw new Error("Unable to load your college list");
+  // The untyped Supabase client infers an array for a to-one relationship.
+  const saved = saves.map((row) => {
+    const college = Array.isArray(row.college) ? row.college[0] : row.college;
+    if (!college) throw new Error("Unable to load a saved college");
+    return { ...row, college } as SavedCollege;
+  });
+  return { listed: listed.data ?? [], saved, suggestions, unlocked };
 }
 
 // ---------------------------------------------------------------------------
@@ -1953,11 +1996,12 @@ export type StudentCollegeSuggestion = {
   note: string;
   decision_note: string;
   decided_at: string | null;
+  submitted_at: string;
   created_at: string;
   student_college_id: string | null;
 };
 
-const SUGGESTION_COLUMNS = "id, college_id, status, note, decision_note, decided_at, created_at, student_college_id";
+const SUGGESTION_COLUMNS = "id, college_id, status, note, decision_note, decided_at, submitted_at, created_at, student_college_id";
 
 /** A signed-in student can browse before finishing stage 1. Only completed
  * profiles get personal fit analysis and the ability to suggest a school. */
@@ -1987,15 +2031,20 @@ export async function getStudentExplore(search?: string, page = 1) {
   const studentProfile = () => db.from("students")
     .select("family_id, student_profiles(sat_score, act_score, geographic_preferences, financial_aid_needed, target_school_type)")
     .eq("firm_id", ctx.firmId).eq("id", studentId).maybeSingle();
-  const [studentRow, listed, suggestions, catalog] = await Promise.all([
+  const [studentRow, listed, suggestions, catalog, bookmarks] = await Promise.all([
     unlocked ? studentProfile() : null,
-    db.from("student_colleges").select("college_id").eq("firm_id", ctx.firmId).eq("student_id", studentId),
+    db.from("student_colleges").select("id, college_id, status").eq("firm_id", ctx.firmId).eq("student_id", studentId),
     unlocked ? db.from("student_college_suggestions")
       .select(SUGGESTION_COLUMNS)
       .eq("firm_id", ctx.firmId)
       .eq("student_id", studentId)
-      .order("created_at", { ascending: false }) : null,
+      .order("submitted_at", { ascending: false }) : null,
     unlocked || browsing ? getCollegeCatalog(db) : [],
+    // Explore only needs the saved state. Never prefill a shared message from a private note.
+    readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
+      .select("college_id", options)
+      .eq("firm_id", ctx.firmId).eq("student_id", studentId).eq("user_id", ctx.dbUserId)
+      .order("college_id").range(from, to)),
   ]);
   if (studentRow?.error || listed.error || suggestions?.error) throw new Error("Unable to load college suggestions");
   const profileRaw = studentRow?.data?.student_profiles;
@@ -2033,7 +2082,10 @@ export async function getStudentExplore(search?: string, page = 1) {
     results: matches.results.map(card),
     suggestions: requests,
     collegeNames: Object.fromEntries(catalog.filter((c) => requestedIds.has(c.id)).map((c) => [c.id, c.name])),
-    listedCollegeIds: [...listedIds],
+    listedByCollege: Object.fromEntries((listed.data ?? []).map((row) => [
+      row.college_id, { id: row.id as string, removed: row.status === "removed" },
+    ])),
+    savedCollegeIds: bookmarks.map((row) => row.college_id as string),
   };
 }
 
@@ -2050,9 +2102,34 @@ export async function getStudentListStageFinished(): Promise<boolean | null> {
   }
 }
 
-export type StaffCollegeSuggestion = StudentCollegeSuggestion & {
-  college: { id: string; name: string; city: string | null; state_region: string | null } | null;
+export type SuggestionHistory = Pick<StudentCollegeSuggestion,
+  "id" | "submitted_at" | "status" | "note" | "decision_note" | "decided_at"
+> & { resolved_at: string };
+
+export type CollegeSuggestionThread = StudentCollegeSuggestion & {
+  college: CollegeSummary | null;
+  history: SuggestionHistory[];
 };
+export type StaffCollegeSuggestion = CollegeSuggestionThread;
+
+// Callers resolve the linked student or authorize staff first. This read
+// contains only notes sent to the counselor and replies, never private notes.
+async function suggestionThreads(db: SupabaseClient, firmId: string, studentId: string, includeWithdrawn: boolean) {
+  const rows = await readCollegeCatalog((from, to, options) => {
+    let query = db.from("student_college_suggestions")
+      .select(`${SUGGESTION_COLUMNS}, colleges(id, name, city, state_region, website_url),
+        history:student_college_suggestion_history(id, submitted_at, resolved_at, status, note, decision_note, decided_at)`, options)
+      .eq("firm_id", firmId).eq("student_id", studentId)
+      .eq("history.firm_id", firmId).eq("history.student_id", studentId);
+    if (!includeWithdrawn) query = query.neq("status", "withdrawn");
+    return query.order("updated_at", { ascending: false }).order("id")
+      .order("archived_at", { referencedTable: "history", ascending: false }).range(from, to);
+  });
+  return rows.map(({ colleges, ...rest }): CollegeSuggestionThread => {
+    const college = (Array.isArray(colleges) ? colleges[0] : colleges) ?? null;
+    return { ...rest, college } as CollegeSuggestionThread;
+  });
+}
 
 /**
  * A student's college suggestions for the staff college list page. Staff with
@@ -2068,20 +2145,8 @@ export async function getStudentCollegeSuggestions(studentId: string): Promise<{
   } catch {
     return { suggestions: [], canDecide: false };
   }
-  const { data, error } = await db
-    .from("student_college_suggestions")
-    .select(`${SUGGESTION_COLUMNS}, colleges(id, name, city, state_region)`)
-    .eq("firm_id", ctx.firmId)
-    .eq("student_id", studentId)
-    .in("status", ["pending", "added", "declined"])
-    .order("created_at", { ascending: false });
-  if (error) throw new Error("Unable to load college suggestions");
   return {
-    suggestions: (data ?? []).map((row) => {
-      const { colleges, ...rest } = row as typeof row & { colleges: unknown };
-      const college = (Array.isArray(colleges) ? colleges[0] : colleges) ?? null;
-      return { ...(rest as StudentCollegeSuggestion), college: college as StaffCollegeSuggestion["college"] };
-    }),
+    suggestions: await suggestionThreads(db, ctx.firmId, studentId, false),
     canDecide: canDecideCollegeSuggestions(ctx.role),
   };
 }

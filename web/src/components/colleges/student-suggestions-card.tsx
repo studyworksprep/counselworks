@@ -13,6 +13,7 @@ import {
   COLLEGE_SUGGESTION_STAFF_LABELS,
   COLLEGE_SUGGESTION_STATUS_TONES,
 } from "@/lib/constants/colleges";
+import { EarlierSuggestions } from "./suggestion-history";
 import { formatDate } from "@/lib/utils";
 import type { StaffCollegeSuggestion } from "@/lib/db/queries";
 
@@ -25,6 +26,7 @@ function Decide({ studentId, suggestion }: { studentId: string; suggestion: Staf
   function decide(decision: "add" | "decline") {
     const form = new FormData();
     form.set("id", suggestion.id);
+    form.set("submitted_at", suggestion.submitted_at);
     form.set("student_id", studentId);
     form.set("decision", decision);
     form.set("category", category);
@@ -101,7 +103,7 @@ export function StudentSuggestionsCard({
                   <p className="font-medium text-ink-900">{s.college?.name ?? "A college"}</p>
                   <p className="meta">
                     {[s.college?.city, s.college?.state_region].filter(Boolean).join(", ")}
-                    {s.college?.city || s.college?.state_region ? " · " : ""}Suggested {formatDate(s.created_at)}
+                    {s.college?.city || s.college?.state_region ? " · " : ""}Suggested {formatDate(s.submitted_at)}
                     {s.decided_at ? ` · Answered ${formatDate(s.decided_at)}` : ""}
                   </p>
                   {s.note && <p className="mt-1 text-sm text-gray-700">Student’s note: {s.note}</p>}
@@ -109,7 +111,8 @@ export function StudentSuggestionsCard({
                 </div>
                 <StatusChip tone={COLLEGE_SUGGESTION_STATUS_TONES[s.status]}>{COLLEGE_SUGGESTION_STAFF_LABELS[s.status]}</StatusChip>
               </div>
-              {s.status === "pending" && canDecide && <Decide studentId={studentId} suggestion={s} />}
+              <EarlierSuggestions history={s.history} staff />
+              {s.status === "pending" && canDecide && <Decide key={s.submitted_at} studentId={studentId} suggestion={s} />}
             </li>
           ))}
         </ul>

@@ -19,6 +19,7 @@ function text(form: FormData, key: string) {
 
 function refresh(studentId: string) {
   revalidatePath("/student-explore");
+  revalidatePath("/student-colleges");
   revalidatePath(`/students/${studentId}/colleges`);
 }
 
@@ -104,7 +105,8 @@ export async function suggestCollege(form: FormData): Promise<Result> {
 /** A student withdraws a suggestion the counselor has not decided yet. */
 export async function withdrawCollegeSuggestion(form: FormData): Promise<Result> {
   const id = z.uuid().safeParse(text(form, "id"));
-  if (!id.success) return { error: "Suggestion not found" };
+  const submittedAt = z.iso.datetime({ offset: true }).safeParse(text(form, "submitted_at"));
+  if (!id.success || !submittedAt.success) return { error: "Reload to see the latest suggestion." };
   const ctx = await resolveUserAndFirm();
   if (!ctx) return { error: "Please sign in" };
   const db = getDb();
@@ -116,6 +118,7 @@ export async function withdrawCollegeSuggestion(form: FormData): Promise<Result>
       .eq("firm_id", ctx.firmId)
       .eq("student_id", studentId)
       .eq("id", id.data)
+      .eq("submitted_at", submittedAt.data)
       .eq("status", "pending")
       .select("id");
     if (error) return { error: databaseMessage(error.message, "Unable to withdraw. Reload and try again.") };
@@ -143,6 +146,8 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
   });
   if (!input.success) return { error: "Choose add or decline. Keep the note under 1,000 characters." };
   const p = input.data;
+  const submittedAt = z.iso.datetime({ offset: true }).safeParse(text(form, "submitted_at"));
+  if (!submittedAt.success) return { error: "Reload to see the latest suggestion." };
   // Explicit decision, not a silent default (fix plan 7.9): adding needs a category.
   if (p.decision === "add" && !COLLEGE_LIST_CATEGORY_VALUES.has(p.category))
     return { error: "Choose a list category (safety through far reach)" };
@@ -157,6 +162,7 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
       .eq("firm_id", ctx.firmId)
       .eq("student_id", p.studentId)
       .eq("id", p.id)
+      .eq("submitted_at", submittedAt.data)
       .maybeSingle();
     if (suggestion.error) throw new Error(suggestion.error.message);
     if (!suggestion.data) return { error: "Suggestion not found" };
@@ -171,7 +177,7 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
         category: p.category,
         roundType: null,
         intendedMajor: null,
-        suggestionNote: p.note,
+        suggestion: { id: p.id, submittedAt: submittedAt.data, note: p.note },
       });
       if (added.error !== undefined) return { error: added.error };
     } else {
@@ -181,6 +187,7 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
         .update({ status: "declined", decision_note: p.note, decided_by_user_id: ctx.dbUserId, decided_at: new Date().toISOString() })
         .eq("firm_id", ctx.firmId)
         .eq("id", p.id)
+        .eq("submitted_at", submittedAt.data)
         .eq("status", "pending")
         .select("id");
       if (error) return { error: databaseMessage(error.message, "Unable to decline. Reload and try again.") };
@@ -192,7 +199,7 @@ export async function decideCollegeSuggestion(form: FormData): Promise<Result> {
       kind: "college_suggestion_decided",
       title: p.decision === "add" ? `${collegeName} was added to your college list` : `${collegeName} was not added to your list`,
       body: p.note ? p.note.slice(0, 280) : p.decision === "add" ? "Your counselor added the college you suggested." : "Your counselor decided not to add it for now.",
-      href: p.decision === "add" ? "/student-colleges" : "/student-explore#my-suggestions",
+      href: `/student-colleges?tab=counselor#suggestion-${p.id}`,
     });
     if (sent.error) console.error("Suggestion decision notice failed", sent.error.message);
     refresh(p.studentId);
