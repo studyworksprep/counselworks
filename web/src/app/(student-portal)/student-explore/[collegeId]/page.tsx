@@ -1,0 +1,131 @@
+import { notFound } from "next/navigation";
+import { PageShell } from "@/components/layout/page-shell";
+import { SectionCard } from "@/components/cards/section-card";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { LinkButton } from "@/components/ui/link-button";
+import { CompareToggle } from "@/components/colleges/comparison-picker";
+import { PrivateCollegeNoteEditor, SaveCollegeButton } from "@/components/colleges/private-college-note";
+import { getCollegeWorkspace, getMyCollegeNote, getStudentResearch } from "@/lib/db/queries";
+import type { CollegeWorkspaceData } from "@/lib/colleges/workspace";
+import { researchBackLink } from "@/lib/colleges/research-links";
+import { COLLEGE_SUGGESTION_STATUS_LABELS } from "@/lib/constants/colleges";
+import { ROUND_FULL_LABELS, STAGE_LABELS } from "@/lib/constants/applications";
+import { formatCalendarDate } from "@/lib/utils";
+import { SuggestCollegeButton } from "../explore-actions";
+import { CampusFacts, DataNotes, FitEvidence, ResearchLinks, StudyFields } from "../research-facts";
+
+type Props = {
+  params: Promise<{ collegeId: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
+};
+
+function ApplicationFocus({ data }: { data: CollegeWorkspaceData }) {
+  const { application, essays, list } = data;
+  const base = `/student-colleges/${list.id}`;
+  const writing = essays.filter((essay) => !["approved", "final"].includes(essay.status));
+  return (
+    <SectionCard title="Your application" icon="applications" headingId="application-progress"
+      action={<ArrowLink href={base}>Open workspace</ArrowLink>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="inset space-y-2 text-sm">
+          <p className="eyebrow">Application deadline</p>
+          {application ? (
+            <>
+              <p className="text-lg font-bold text-ink-900">
+                {application.deadline_at ? formatCalendarDate(application.deadline_at) : "Date to confirm"}
+                {application.deadline_at && application.deadline_source === "estimate" && " · Estimated"}
+              </p>
+              <p>{ROUND_FULL_LABELS[application.application_type] ?? application.application_type} · {STAGE_LABELS[application.stage] ?? application.stage}</p>
+              {application.deadline_source === "estimate" && <p>Confirm the date with the college.</p>}
+            </>
+          ) : <p>Confirm the application round and deadline with your counselor.</p>}
+          <ArrowLink href={base + "#tasks"}>Application tasks</ArrowLink>
+        </div>
+        <div className="inset space-y-2 text-sm">
+          <p className="eyebrow">Writing</p>
+          <p className="text-lg font-bold text-ink-900">
+            {essays.length ? `${essays.length - writing.length} of ${essays.length} essays ready` : "Review writing requirements"}
+          </p>
+          {writing.slice(0, 3).map((essay) => (
+            <div key={essay.id}><ArrowLink prefetch={false} href={`/student-essays/${essay.id}`}>{essay.title || "Open draft"}</ArrowLink></div>
+          ))}
+          <ArrowLink href={base + "#writing"}>All writing requirements</ArrowLink>
+        </div>
+      </div>
+    </SectionCard>
+  );
+}
+
+export default async function StudentResearchPage({ params, searchParams }: Props) {
+  const [{ collegeId }, { from }] = await Promise.all([params, searchParams]);
+  const research = await getStudentResearch([collegeId]);
+  if (!research) notFound();
+  const { college, entry, suggestion } = research.schools[0];
+  const [saved, workspace] = await Promise.all([
+    getMyCollegeNote(college.id),
+    entry && !entry.removed ? getCollegeWorkspace(entry.id) : null,
+  ]);
+  const active = workspace?.surface === "student" && workspace.college.id === college.id
+    && (workspace.application || ["applying", "applied"].includes(workspace.list.status));
+  const canSuggest = research.unlocked && !entry && (!suggestion || ["withdrawn", "declined"].includes(suggestion.status));
+  const back = researchBackLink(from);
+  const backLabel = back.includes("/compare?") ? "Back to comparison"
+    : back.startsWith("/student-colleges/") ? "Back to workspace"
+    : back.startsWith("/student-colleges") ? "Back to my colleges"
+    : back.includes("?") ? "Back to results" : "Explore colleges";
+
+  return (
+    <PageShell title={college.name} icon="colleges"
+      description={[college.city, college.state_region].filter(Boolean).join(", ") || "College research"}
+      actions={<ArrowLink prefetch={false} href={back} back>{backLabel}</ArrowLink>}>
+      <div className="space-y-5 [overflow-wrap:anywhere]">
+        <div className="surface flex flex-wrap items-center gap-3 px-4 py-3">
+          {entry ? (
+            <LinkButton href={`/student-colleges/${entry.id}`} variant="outline" size="sm">
+              {entry.removed ? "Removed from list" : "College workspace"}
+            </LinkButton>
+          ) : <SaveCollegeButton collegeId={college.id} saved={Boolean(saved)} />}
+          <CompareToggle collegeId={college.id} collegeName={college.name} />
+          {suggestion && (
+            <ArrowLink href={`/student-colleges?tab=counselor#suggestion-${suggestion.id}`}>
+              {COLLEGE_SUGGESTION_STATUS_LABELS[suggestion.status]} · View message
+            </ArrowLink>
+          )}
+          {canSuggest && <SuggestCollegeButton collegeId={college.id} collegeName={college.name} />}
+        </div>
+        {active && workspace && <ApplicationFocus data={workspace} />}
+        <div className="grid items-start gap-5 lg:grid-cols-5">
+          <div className="min-w-0 space-y-5 lg:col-span-3">
+            <SectionCard title="Fields of study" icon="search" tone="violet" headingId="fields">
+              <p className="text-sm text-gray-700">
+                These fields appear in past bachelor’s degree records. Check current majors and direct entry with the college.
+                Choose a field to find other schools.
+              </p>
+              <StudyFields college={college} />
+              <div className="mt-4 border-t border-gray-100 pt-4"><ResearchLinks college={college} /></div>
+            </SectionCard>
+            <SectionCard title="How it fits" icon="interview" headingId="requirements">
+              {research.unlocked ? <FitEvidence college={college} /> : (
+                <div className="space-y-3 text-sm text-gray-700">
+                  <p>Finish stage 1 to compare your requirements with this college and send suggestions to your counselor.</p>
+                  <ArrowLink href="/student-interview">Continue stage 1</ArrowLink>
+                </div>
+              )}
+            </SectionCard>
+          </div>
+          <div className="min-w-0 space-y-5 lg:col-span-2">
+            <SectionCard title="College facts" icon="colleges" headingId="college-facts">
+              <CampusFacts college={college} />
+              <p className="meta mt-2">A dash means data is unavailable.</p>
+            </SectionCard>
+            <SectionCard title="Private research" icon="documents" headingId="private-research">
+              <p className="meta mb-3">Only you can see these notes. Saving a note also saves the college.</p>
+              <PrivateCollegeNoteEditor collegeId={college.id} collegeName={college.name} saved={saved} removable={!entry} />
+            </SectionCard>
+          </div>
+        </div>
+        <DataNotes />
+      </div>
+    </PageShell>
+  );
+}

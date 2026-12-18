@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { catalogPage, readCollegeCatalog } from "@/lib/colleges/catalog";
-import { getCollegesForSelect, getMyCollegeNote, getStudentCollegeList, getStudentExplore } from "@/lib/db/queries";
+import { getCollegesForSelect, getMyCollegeNote, getStudentCollegeList, getStudentExplore, getStudentResearch } from "@/lib/db/queries";
 
 const fixture = vi.hoisted(() => ({
   db: vi.fn(),
@@ -20,6 +20,7 @@ vi.mock("@/lib/auth/resolve", () => ({
 // the relevant school beyond the first thousand and enforce an even lower cap.
 const catalog = Array.from({ length: 1400 }, (_, index) => ({
   id: String(index),
+  scorecard_id: index === 1399 ? 134130 : null,
   name: index === 1399 ? "University of Florida" : "College " + String(index).padStart(4, "0"),
   state_region: index === 1399 ? "FL" : index === 1398 ? null : "GA",
   institution_type: "Public", scorecard_synced_at: "2026-12-01",
@@ -45,6 +46,12 @@ beforeEach(() => {
           const from = Number(query.get("offset"));
           offsets.push(from);
           expect(query.get("order")).toBe("name.asc,id.asc");
+          if (query.has("id")) {
+            const ids = query.get("id")!.slice(4, -1).split(",");
+            const rows = ["1", "2"].map((n) => ({ ...catalog[Number(n)], id: "00000000-0000-0000-0000-00000000000" + n }))
+              .filter((row) => ids.includes(row.id));
+            return Response.json(rows, { headers: { "Content-Range": "0-1/" + rows.length } });
+          }
           const records = catalog.slice(from, from + Math.min(500, Number(query.get("limit"))));
           const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
@@ -128,6 +135,7 @@ describe("full college catalog", () => {
     fixture.role = role;
     expect(await getStudentCollegeList()).toBeNull();
     expect(await getMyCollegeNote("1399")).toBeNull();
+    expect(await getStudentResearch(["00000000-0000-0000-0000-000000000001"])).toBeNull();
     expect(requests).toEqual([]);
   });
 
@@ -135,6 +143,26 @@ describe("full college catalog", () => {
     fixture.role = "parent_guardian";
     expect(await getStudentExplore("UF")).toBeNull();
     expect(requests).toEqual([]);
+  });
+
+  it("filters before paginating and includes schools beyond the service cap", async () => {
+    fixture.finished = false;
+    const data = await getStudentExplore("", 4, { field: "cs", region: "south" });
+    expect(data).toMatchObject({ page: 1, total: 1, results: [{ id: "1399" }] });
+  });
+
+  it("limits direct lookups and uses the student's selection order without reading note text", async () => {
+    fixture.finished = false;
+    const id = (n: number) => "00000000-0000-0000-0000-00000000000" + n;
+    for (const ids of [[], ["abc"], [id(1), id(1)], [1,2,3,4,5].map(id)]) {
+      expect(await getStudentResearch(ids)).toBeNull();
+    }
+    expect(requests).toEqual([]);
+    const data = await getStudentResearch([id(2), id(1)]);
+    expect(data?.schools.map((row) => row.college.id)).toEqual([id(2), id(1)]);
+    expect(JSON.stringify(data)).not.toContain("Private research");
+    expect(await getStudentResearch([id(2), id(3)])).toBeNull();
+    expect(requests).not.toContain("student_college_suggestions");
   });
 
   it("clamps malformed and out-of-range pages", () => {

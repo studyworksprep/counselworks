@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CompareToggle } from "@/components/colleges/comparison-picker";
+import { profileHref } from "@/lib/colleges/research-links";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
 import { StatusChip, StatusIcon } from "@/components/ui/status-chip";
@@ -79,11 +81,14 @@ export function SavedColleges({ saved, suggestions, unlocked }: {
             <article key={c.id} id={`saved-${c.id}`} aria-labelledby={`school-${c.id}`}
               className="surface flex min-w-0 scroll-mt-24 flex-col gap-4 p-5 [overflow-wrap:anywhere]">
               <div>
-                <h3 className="subsection-title" id={`school-${c.id}`}>{c.name}</h3>
+                <h3 className="subsection-title" id={`school-${c.id}`}>
+                  <Link prefetch={false} href={profileHref(c.id, "/student-colleges?tab=saved")} className="text-primary-700 underline underline-offset-4">{c.name}</Link>
+                </h3>
                 <p className="meta mt-1">{facts.join(" · ")}</p>
               </div>
               <PrivateCollegeNoteEditor saved={entry} collegeId={c.id} collegeName={c.name} removable />
               <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                <CompareToggle collegeId={c.id} collegeName={c.name} />
                 {c.website_url?.startsWith("https://") && (
                   <ArrowLink external href={c.website_url} aria-label={`Visit ${c.name} website (opens in a new tab)`}>College website</ArrowLink>
                 )}
@@ -134,7 +139,9 @@ export function CounselorRequests({ suggestions, savedIds, listIds, unlocked }: 
                 id={`suggestion-${s.id}`} aria-labelledby={`request-${s.id}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="subsection-title" id={`request-${s.id}`}>{name}</h3>
+                    <h3 className="subsection-title" id={`request-${s.id}`}>
+                      <Link prefetch={false} href={profileHref(s.college_id, "/student-colleges?tab=counselor")} className="text-primary-700 underline underline-offset-4">{name}</Link>
+                    </h3>
                     <p className="meta mt-1">
                       Sent {formatDate(s.submitted_at)}
                       {s.decided_at && ` · Answered ${formatDate(s.decided_at)}`}
@@ -148,6 +155,7 @@ export function CounselorRequests({ suggestions, savedIds, listIds, unlocked }: 
                 {s.decision_note && <p className="inset whitespace-pre-wrap text-sm"><strong>Your counselor</strong> · {s.decision_note}</p>}
                 <EarlierSuggestions history={s.history} />
                 <div className="flex flex-wrap items-center gap-3">
+                  {s.college && <CompareToggle collegeId={s.college_id} collegeName={name} />}
                   {listId ? (
                     <ArrowLink href={`/student-colleges/${listId}`} icon="colleges">Open college</ArrowLink>
                   ) : (
