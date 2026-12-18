@@ -7,16 +7,17 @@ import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { PrivateCollegeNoteEditor, SaveCollegeButton } from "@/components/colleges/private-college-note";
 import { getCollegeWorkspace, getMyCollegeNote, getStudentResearch } from "@/lib/db/queries";
 import type { CollegeWorkspaceData } from "@/lib/colleges/workspace";
-import { researchBackLink } from "@/lib/colleges/research-links";
+import { researchBackLink, researchField, similarHref } from "@/lib/colleges/research-links";
 import { COLLEGE_SUGGESTION_STATUS_LABELS } from "@/lib/constants/colleges";
 import { ROUND_FULL_LABELS, STAGE_LABELS } from "@/lib/constants/applications";
 import { formatCalendarDate } from "@/lib/utils";
+import { SimilarColleges } from "../similar-colleges";
 import { SuggestCollegeButton } from "../explore-actions";
 import { CampusFacts, DataNotes, FitEvidence, ResearchLinks, StudyFields } from "../research-facts";
 
 type Props = {
   params: Promise<{ collegeId: string }>;
-  searchParams: Promise<{ from?: string | string[] }>;
+  searchParams: Promise<{ from?: string | string[]; similar?: string | string[] }>;
 };
 
 function ApplicationFocus({ data }: { data: CollegeWorkspaceData }) {
@@ -57,8 +58,11 @@ function ApplicationFocus({ data }: { data: CollegeWorkspaceData }) {
 }
 
 export default async function StudentResearchPage({ params, searchParams }: Props) {
-  const [{ collegeId }, { from }] = await Promise.all([params, searchParams]);
-  const research = await getStudentResearch([collegeId]);
+  const [{ collegeId }, { from, similar }] = await Promise.all([params, searchParams]);
+  const back = researchBackLink(from);
+  const field = researchField(back);
+  const expanded = similar === "1";
+  const research = await getStudentResearch([collegeId], expanded ? { similar: true, field } : undefined);
   if (!research) notFound();
   const { college, entry, suggestion } = research.schools[0];
   const [saved, workspace] = await Promise.all([
@@ -68,8 +72,8 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
   const active = workspace?.surface === "student" && workspace.college.id === college.id
     && (workspace.application || ["applying", "applied"].includes(workspace.list.status));
   const canSuggest = research.unlocked && !entry && (!suggestion || ["withdrawn", "declined"].includes(suggestion.status));
-  const back = researchBackLink(from);
-  const backLabel = back.includes("/compare?") ? "Back to comparison"
+  const backLabel = back.startsWith("/student-explore/compare?") ? "Back to comparison"
+    : back.startsWith("/student-explore/") ? "Back to similar colleges"
     : back.startsWith("/student-colleges/") ? "Back to workspace"
     : back.startsWith("/student-colleges") ? "Back to my colleges"
     : back.includes("?") ? "Back to results" : "Explore colleges";
@@ -86,6 +90,9 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
             </LinkButton>
           ) : <SaveCollegeButton collegeId={college.id} saved={Boolean(saved)} />}
           <CompareToggle collegeId={college.id} collegeName={college.name} />
+          {!expanded && (
+            <ArrowLink href={similarHref(college.id, back)} icon="search" prefetch={false}>Find similar colleges</ArrowLink>
+          )}
           {suggestion && (
             <ArrowLink href={`/student-colleges?tab=counselor#suggestion-${suggestion.id}`}>
               {COLLEGE_SUGGESTION_STATUS_LABELS[suggestion.status]} · View message
@@ -94,6 +101,7 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
           {canSuggest && <SuggestCollegeButton collegeId={college.id} collegeName={college.name} />}
         </div>
         {active && workspace && <ApplicationFocus data={workspace} />}
+        {expanded && <SimilarColleges source={college} back={back} alternatives={research.alternatives} />}
         <div className="grid items-start gap-5 lg:grid-cols-5">
           <div className="min-w-0 space-y-5 lg:col-span-3">
             <SectionCard title="Fields of study" icon="search" tone="violet" headingId="fields">
