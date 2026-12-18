@@ -11,6 +11,7 @@ export const CATEGORY_TONES: Record<string, AreaTone> = {
   target: "indigo",
   reach: "amber",
   far_reach: "rose",
+  unclassified: "slate",
 };
 
 export function categoryTone(category: string | null | undefined): AreaTone {

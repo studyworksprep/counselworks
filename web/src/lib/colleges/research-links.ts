@@ -1,4 +1,5 @@
 import { filterParams, parseFilters, type StudentFilters } from "./student-filters";
+import type { BalanceFocus } from "./list-guidance";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -13,6 +14,14 @@ export function resultsHref(search: string, page: number, filters: StudentFilter
   const params = new URLSearchParams({ page: String(page), ...filterParams(filters) });
   if (search) params.set("q", search);
   return `/student-explore?${params}#search-colleges`;
+}
+
+export function parseBalanceFocus(value?: string | string[]): BalanceFocus | undefined {
+  return value === "broader" || value === "middle" ? value : undefined;
+}
+
+export function balanceHref(focus: BalanceFocus) {
+  return `/student-explore?balance=${focus}#list-recommendations`;
 }
 
 export function profileHref(id: string, from = "/student-explore") {
@@ -50,7 +59,11 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
   }
   if (path === fallback) {
     const filters = parseFilters(Object.fromEntries(params));
-    if (!params.has("page") && !params.has("q") && !Object.keys(filterParams(filters)).length) return fallback;
+    if (!params.has("page") && !params.has("q") && !Object.keys(filterParams(filters)).length) {
+      const values = params.getAll("balance");
+      const focus = values.length === 1 ? parseBalanceFocus(values[0]) : undefined;
+      return focus ? balanceHref(focus) : fallback;
+    }
     const page = Number(params.get("page"));
     return resultsHref(Array.from(params.get("q") ?? "").slice(0, 150).join(""),
       Number.isSafeInteger(page) && page > 0 ? page : 1, filters);

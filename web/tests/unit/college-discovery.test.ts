@@ -9,6 +9,7 @@ const fixture = vi.hoisted(() => ({
   finished: true,
   removed: false,
   alternatives: false,
+  guidance: false,
 }));
 vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
 vi.mock("@/lib/auth/resolve", () => ({
@@ -35,6 +36,16 @@ const peers = catalog.map((c, index) => ({
   net_price_avg: index === 0 ? 22000 : 15000,
   acceptance_rate: index === 0 ? 0.3 : index === 1394 ? 0.5 : null,
 }));
+// Only the last page contains in-state schools. All of the known and
+// excluded ones would otherwise be competitive on preference evidence.
+const guidanceSchools = catalog.map((c, i) => ({
+  ...c,
+  state_region: i === 1387 ? null : i >= 1388 ? "FL" : "GA",
+  scorecard_synced_at: i === 1391 ? null : c.scorecard_synced_at,
+  acceptance_rate: i === 1392 ? null : i === 1390 ? 0.6 : 0.78,
+  graduation_rate: 0.92,
+  scorecard_id: i === 1388 ? 134130 : c.scorecard_id,
+}));
 const offsets: number[] = [];
 const requests: string[] = [];
 
@@ -45,6 +56,7 @@ beforeEach(() => {
   fixture.finished = true;
   fixture.removed = false;
   fixture.alternatives = false;
+  fixture.guidance = false;
   const client = createClient("https://mock.invalid", "test", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -63,17 +75,26 @@ beforeEach(() => {
               .filter((row) => ids.includes(row.id));
             return Response.json(rows, { headers: { "Content-Range": "0-1/" + rows.length } });
           }
-          const records = (fixture.alternatives ? peers : catalog).slice(from, from + Math.min(500, Number(query.get("limit"))));
+          const available = fixture.guidance ? guidanceSchools : fixture.alternatives ? peers : catalog;
+          const records = available.slice(from, from + Math.min(500, Number(query.get("limit"))));
           const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
         }
         expect(query.get("firm_id")).toBe("eq.firm");
-        if (table === "student_colleges" && fixture.alternatives) return Response.json([
-          { id: "entry", college_id: "1398", status: "applying" },
-          { id: "removed", college_id: "1397", status: "removed" },
-        ]);
-        if (table === "student_colleges" && fixture.removed)
-          return Response.json([{ id: "official", college_id: "1399", status: "removed" }]);
+        // Force pagination even for a short list or request history.
+        function oneAtATime(rows: object[]) {
+          const n = Number(query.get("offset"));
+          const range = rows.length ? `${n}-${n}/${rows.length}` : "*/0";
+          return Response.json(rows.slice(n, n + 1), { headers: { "Content-Range": range } });
+        }
+        if (table === "student_colleges") {
+          expect(query.get("student_id")).toBe("eq.student");
+          if (fixture.alternatives || fixture.guidance) return oneAtATime([
+            { id: "entry", college_id: "1398", status: "applying" },
+            { id: "removed", college_id: "1397", status: "removed" },
+          ]);
+          return oneAtATime(fixture.removed ? [{ id: "official", college_id: "1399", status: "removed" }] : []);
+        }
         if (table === "student_saved_colleges") {
           expect(query.get("student_id")).toBe("eq.student");
           expect(query.get("user_id")).toBe("eq.user");
@@ -86,8 +107,11 @@ beforeEach(() => {
         if (table === "student_college_suggestions") {
           expect(query.get("student_id")).toBe("eq.student");
           expect(query.get("select")).not.toContain("student_saved_colleges");
-          if (fixture.alternatives) return Response.json([{ college_id: "1396", status: "declined" }]);
-          return Response.json([], { headers: { "Content-Range": "*/0" } });
+          if (fixture.guidance) return oneAtATime([
+            { college_id: "1395", status: "withdrawn" },
+            { college_id: "1396", status: "declined" },
+          ]);
+          return oneAtATime(fixture.alternatives ? [{ college_id: "1396", status: "declined" }] : []);
         }
         if (table === "students") return Response.json([{ id: "student", family_id: "family", student_profiles: null }]);
         if (table === "families") return Response.json([{state_region:"Florida"}]);
@@ -95,6 +119,17 @@ beforeEach(() => {
         if (table === "student_interview_answers") {
           expect(query.get("respondent_user_id")).toBe("eq.user");
           expect(query.get("respondent_kind")).toBe("eq.student");
+          if (fixture.guidance) {
+            const answer = (key: string, optionIds: string[]) => ({
+              id: key, question_key: key, respondent_kind: "student", state: "answered",
+              template_version: 3, revision: 1,
+              structured_response: { version: 2, text: "", optionIds, importance: "requirement" },
+            });
+            return Response.json([
+              answer("LIST_TYPE", ["in_state"]), answer("LIST_MAJOR_STATUS", ["set"]), answer("LIST_FIELDS", ["cs"]),
+              answer("LIST_COLLEGES_LIKED", ["1394"]), answer("LIST_COLLEGES_RULED_OUT", ["1393"]),
+            ]);
+          }
           return Response.json([{
             id: "answer", question_key: "LIST_TYPE", respondent_kind: "student", state: "answered",
             template_version: 3, revision: 1,
@@ -153,6 +188,7 @@ describe("full college catalog", () => {
     expect(await getMyCollegeNote("1399")).toBeNull();
     expect(await getStudentResearch([sourceId])).toBeNull();
     expect(await getStudentResearch([sourceId], { similar: true })).toBeNull();
+    expect(await getStudentExplore(undefined, 1, {}, "broader")).toBeNull();
     expect(requests).toEqual([]);
   });
 
@@ -166,6 +202,32 @@ describe("full college catalog", () => {
     fixture.finished = false;
     const data = await getStudentExplore("", 4, { field: "cs", region: "south" });
     expect(data).toMatchObject({ page: 1, total: 1, results: [{ id: "1399" }] });
+  });
+
+  it("limits a balance link to new colleges in range with evidence and keeps program checks", async () => {
+    fixture.guidance = true;
+    const data = await getStudentExplore(undefined, 1, {}, "broader");
+    expect(offsets).toEqual([0, 500, 1000]);
+    expect(data?.suggested).toEqual([]);
+    // 1387 has a strong graduation rate but no positive interview evidence.
+    // 1391–1399 are missing data, named, ruled out, requested, listed or saved.
+    expect(data?.toVerify.map((school) => school.id)).toEqual(["1388", "1389"]);
+    expect(data?.toVerify[0].fieldEvidence).toBeTruthy();
+    expect(data?.toVerify.every((school) => school.unverifiedRequirements.some((s) => /offers/.test(s)))).toBe(true);
+    expect(JSON.stringify(data)).not.toContain("Private research");
+    const middle = await getStudentExplore(undefined, 1, {}, "middle");
+    expect(middle?.toVerify.map((school) => school.id)).toEqual(["1390"]);
+    expect((await getStudentCollegeList())?.listed.map((row) => row.status)).toEqual(["applying", "removed"]);
+  });
+
+  it("keeps direct balance links locked until the student finishes stage 1", async () => {
+    fixture.finished = false;
+    fixture.guidance = true;
+    expect(await getStudentExplore(undefined, 1, {}, "broader")).toMatchObject({
+      unlocked: false, hasListAnswers: false, suggested: [], toVerify: [], results: [],
+    });
+    expect(offsets).toEqual([]);
+    expect(requests).not.toContain("student_college_suggestions");
   });
 
   it("limits direct lookups and uses the student's selection order without reading note text", async () => {

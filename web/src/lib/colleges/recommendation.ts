@@ -100,6 +100,8 @@ export interface ListBalance {
   warnings: string[];
 }
 
+export const REACH_HEAVY_WARNING = "Reach-heavy list";
+
 /** Aggregate a student's list and flag structural imbalance (10.8). */
 export function computeListBalance(
   odds: (AdmissionOdds | null)[],
@@ -124,7 +126,7 @@ export function computeListBalance(
       balance.warnings.push("No target schools");
     }
     if (balance.reach > classified * 0.6) {
-      balance.warnings.push("Reach-heavy list");
+      balance.warnings.push(REACH_HEAVY_WARNING);
     }
   }
   return balance;

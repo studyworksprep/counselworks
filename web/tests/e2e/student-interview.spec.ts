@@ -183,6 +183,60 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("colleges").delete().eq("id",finalCatalog));
   }
  });
+ test("list balance links to matching colleges after stage 1 and ignores removed schools",async({page})=>{
+  const categories = ["reach", "far_reach", "target"];
+  const schools = [...categories, "match", "conflict"].map((kind) => ({
+   id: randomUUID(), name: `01 Balance ${kind} ${suffix}`, slug: `balance-${kind}-${student}`,
+   undergraduate_size: kind === "conflict" ? 32000 : 3200, institution_type: "Public",
+   acceptance_rate: 0.78, graduation_rate: 0.9, scorecard_synced_at: new Date().toISOString(),
+  }));
+  const [reach, farReach, target, match, conflict] = schools;
+  const respondent = { firm_id: firm, student_id: student, respondent_user_id: studentUser };
+  const answer = randomUUID();
+  try {
+   await done(await db.from("colleges").insert(schools));
+   // Deliberately identical admit rates. Only the counselor's categories should count.
+   await done(await db.from("student_colleges").insert(categories.map((category, i) => ({
+    firm_id: firm, student_id: student, college_id: schools[i].id, category,
+    created_by_user_id: counselor, updated_by_user_id: counselor,
+   }))));
+   await done(await db.from("student_interview_answers").insert({
+    ...respondent, id: answer, respondent_kind: "student", question_key: "LIST_SIZE", template_version: 3,
+    state: "answered", audience: "counselor",
+    structured_response: { version: 2, text: "", optionIds: ["small"], importance: "requirement" },
+   }));
+   await signInAs(page, emails.student, "/student-colleges");
+   const explore = page.getByRole("link", { name: "Explore colleges with admit rates above 60%", exact: true });
+   await expect(page.getByRole("link", { name: target.name, exact: true })).toBeVisible();
+   await expect(explore).toHaveCount(0);
+   await done(await db.from("student_interview_checkpoints").insert({ ...respondent, stage: 1 }));
+   await page.reload();
+   await explore.click();
+   const focused = /\/student-explore\?balance=broader#list-recommendations$/;
+   await expect(page).toHaveURL(focused);
+   const results = page.getByRole("region", { name: /^Colleges with admit rates above 60%/ });
+   const card = results.locator(`article[data-college="${match.id}"]`);
+   await expect(card).toContainText("3,200 undergraduates");
+   for (const excluded of [reach, farReach, target, conflict]) {
+    await expect(results.locator(`article[data-college="${excluded.id}"]`)).toHaveCount(0);
+   }
+   await card.getByRole("link", { name: match.name, exact: true }).click();
+   await page.getByRole("link", { name: "Back to results", exact: true }).click();
+   await expect(page).toHaveURL(focused);
+   await expect(card).toBeVisible();
+   await done(await db.from("student_colleges").update({ status: "removed" })
+    .eq("firm_id", firm).eq("student_id", student).eq("college_id", farReach.id));
+   await page.goto("/student-colleges?tab=list");
+   await expect(page.getByText("Removed schools (1)")).toBeVisible();
+   await expect(explore).toHaveCount(0);
+  } finally {
+   await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent, stage: 1 }));
+   await done(await db.from("student_interview_answers").delete().eq("firm_id", firm).eq("id", answer));
+   await done(await db.from("student_colleges").delete().eq("firm_id", firm).eq("student_id", student)
+    .in("college_id", [reach.id, farReach.id, target.id]));
+   await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
+  }
+ });
  test("a college-list question keeps its choices and sharing together on mobile",async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await signInAs(page,emails.student,"/student-interview");

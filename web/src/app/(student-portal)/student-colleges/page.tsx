@@ -1,6 +1,7 @@
 import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { profileHref } from "@/lib/colleges/research-links";
+import { balanceHref, profileHref } from "@/lib/colleges/research-links";
+import { ADMIT_RATE_RANGES, displayCategory, listGuidance } from "@/lib/colleges/list-guidance";
 import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
 import { CollegeListTabs, CounselorRequests, SavedColleges } from "./college-research";
 import { redirect } from "next/navigation";
@@ -22,7 +23,7 @@ import {
   parseEngagementLog,
 } from "@/lib/constants/engagement";
 import {
-  COLLEGE_LIST_CATEGORIES,
+  COLLEGE_BALANCE_CATEGORIES,
   COLLEGE_LIST_STATUS_LABELS,
 } from "@/lib/constants/colleges";
 import { ROUND_SHORT_LABELS } from "@/lib/constants/applications";
@@ -54,7 +55,7 @@ const statusBadgeVariant: Record<string, "default" | "primary" | "success"> = {
   decision_received: "success",
 };
 
-const categoryOrder: string[] = COLLEGE_LIST_CATEGORIES.map((c) => c.value);
+const categoryOrder = COLLEGE_BALANCE_CATEGORIES.map((c) => c.value);
 
 type Props = { searchParams: Promise<{ tab?: string | string[] }> };
 type CollegeList = NonNullable<Awaited<ReturnType<typeof getStudentCollegeList>>>;
@@ -89,17 +90,18 @@ export default async function StudentCollegesPage({ searchParams }: Props) {
           <CounselorRequests suggestions={suggestions} listIds={listIds} unlocked={unlocked}
             savedIds={new Set(researching.map((s) => s.college_id))} />
         ) : (
-          <OfficialList data={active} removed={removed} notes={saved} />
+          <OfficialList data={active} removed={removed} notes={saved} unlocked={unlocked} />
         )}
       </div>
     </PageShell>
   );
 }
 
-async function OfficialList({ data, removed, notes }: {
+async function OfficialList({ data, removed, notes, unlocked }: {
   data: CollegeList["listed"];
   removed: CollegeList["listed"];
   notes: CollegeList["saved"];
+  unlocked: boolean;
 }) {
   const byCollege = new Map(notes.map((note) => [note.college_id, note]));
   // Anonymized firm history at each listed college (fix plan 13.2).
@@ -110,7 +112,7 @@ async function OfficialList({ data, removed, notes }: {
   // Group colleges by category
   const grouped: Record<string, typeof data> = {};
   for (const item of data) {
-    const cat = item.category ?? "target";
+    const cat = displayCategory(item.category);
     if (!grouped[cat]) grouped[cat] = [];
     grouped[cat].push(item);
   }
@@ -120,6 +122,7 @@ async function OfficialList({ data, removed, notes }: {
   const counts = Object.fromEntries(
     sortedCategories.map((cat) => [cat, grouped[cat].length])
   );
+  const guidance = listGuidance(data);
 
   return (
     <div className="space-y-6">
@@ -133,7 +136,20 @@ async function OfficialList({ data, removed, notes }: {
         />
       ) : (
         <div className="space-y-8">
-          <CollegeBalance counts={counts} />
+          <CollegeBalance counts={counts}>
+            {guidance && (
+              <div className="mt-3 space-y-2 border-t border-gray-100 pt-3 text-sm text-gray-700">
+                <p className="max-w-prose text-pretty">{guidance.message}</p>
+                {guidance.focus && (unlocked ? (
+                  <ArrowLink className="text-balance" href={balanceHref(guidance.focus)} prefetch={false}>
+                    Explore colleges with admit rates {ADMIT_RATE_RANGES[guidance.focus]}
+                  </ArrowLink>
+                ) : (
+                  <ArrowLink href="/student-interview" icon="interview">Finish stage 1 for recommendations</ArrowLink>
+                ))}
+              </div>
+            )}
+          </CollegeBalance>
           {sortedCategories.map((category) => {
             const items = grouped[category];
             return (
@@ -158,7 +174,7 @@ async function OfficialList({ data, removed, notes }: {
                         key={item.id}
                         href={`/student-colleges/${item.id}`}
                         name={c.name}
-                        category={item.category ?? "target"}
+                        category={category}
                         subtitle={item.intended_major}
                         stats={c}
                         rank={
