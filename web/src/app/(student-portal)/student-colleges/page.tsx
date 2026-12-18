@@ -1,9 +1,10 @@
 import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { balanceHref, profileHref } from "@/lib/colleges/research-links";
+import { balanceHref, PLAN_HREF, profileHref } from "@/lib/colleges/research-links";
 import { ADMIT_RATE_RANGES, displayCategory, listGuidance } from "@/lib/colleges/list-guidance";
 import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
-import { CollegeListTabs, CounselorRequests, SavedColleges } from "./college-research";
+import { CollegePlan } from "./college-plan";
+import { CollegeListTabs, CounselorRequests, SavedColleges, SavedPlanSummary } from "./college-research";
 import { redirect } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
@@ -57,11 +58,12 @@ const statusBadgeVariant: Record<string, "default" | "primary" | "success"> = {
 
 const categoryOrder = COLLEGE_BALANCE_CATEGORIES.map((c) => c.value);
 
-type Props = { searchParams: Promise<{ tab?: string | string[] }> };
+type Props = { searchParams: Promise<{ tab?: string | string[]; view?: string | string[] }> };
 type CollegeList = NonNullable<Awaited<ReturnType<typeof getStudentCollegeList>>>;
 
 export default async function StudentCollegesPage({ searchParams }: Props) {
-  const [{ tab }, data] = await Promise.all([searchParams, getStudentCollegeList()]);
+  const { tab, view } = await searchParams;
+  const data = await getStudentCollegeList(tab === "list" && view === "plan");
   if (!data) redirect("/sign-in");
 
   const { listed, suggestions, saved, unlocked } = data;
@@ -90,14 +92,15 @@ export default async function StudentCollegesPage({ searchParams }: Props) {
           <CounselorRequests suggestions={suggestions} listIds={listIds} unlocked={unlocked}
             savedIds={new Set(researching.map((s) => s.college_id))} />
         ) : (
-          <OfficialList data={active} removed={removed} notes={saved} unlocked={unlocked} />
+          <OfficialList data={active} removed={removed} notes={saved} unlocked={unlocked} plan={data.plan} />
         )}
       </div>
     </PageShell>
   );
 }
 
-async function OfficialList({ data, removed, notes, unlocked }: {
+async function OfficialList({ data, removed, notes, unlocked, plan }: {
+  plan: CollegeList["plan"];
   data: CollegeList["listed"];
   removed: CollegeList["listed"];
   notes: CollegeList["saved"];
@@ -106,8 +109,8 @@ async function OfficialList({ data, removed, notes, unlocked }: {
   const byCollege = new Map(notes.map((note) => [note.college_id, note]));
   // Anonymized firm history at each listed college (fix plan 13.2).
   const collegeIds = data.map((item) => item.college_id as string);
-  const outcomes = await getStudentCollegeOutcomes(collegeIds);
-  const selfMarker = Object.values(outcomes.self)[0] ?? null;
+  const outcomes = plan ? null : await getStudentCollegeOutcomes(collegeIds);
+  const selfMarker = outcomes && Object.values(outcomes.self)[0];
 
   // Group colleges by category
   const grouped: Record<string, typeof data> = {};
@@ -150,7 +153,13 @@ async function OfficialList({ data, removed, notes, unlocked }: {
               </div>
             )}
           </CollegeBalance>
-          {sortedCategories.map((category) => {
+          <nav aria-label="College list layout" className="flex flex-wrap gap-2">
+            <LinkButton href="/student-colleges?tab=list" size="sm" variant={plan ? "outline" : "primary"}
+              prefetch={false} aria-current={!plan ? "page" : undefined}>Cards</LinkButton>
+            <LinkButton href={PLAN_HREF} size="sm" variant={plan ? "primary" : "outline"}
+              prefetch={false} aria-current={plan ? "page" : undefined}>Planning view</LinkButton>
+          </nav>
+          {plan ? <CollegePlan rows={plan} /> : sortedCategories.map((category) => {
             const items = grouped[category];
             return (
               <section key={category}>
@@ -232,7 +241,7 @@ async function OfficialList({ data, removed, notes, unlocked }: {
 
                         <CollegeOutcomeHistory
                           collegeName={c.name}
-                          outcomes={outcomes.byCollege[c.id]}
+                          outcomes={outcomes?.byCollege[c.id]}
                           self={selfMarker ? { label: "You", ...selfMarker } : null}
                         />
                       </PortalCollegeCard>
@@ -253,6 +262,7 @@ async function OfficialList({ data, removed, notes, unlocked }: {
               return (
                 <li key={row.id} className="list-row block">
                   <LinkButton variant="ghost" href={`/student-colleges/${row.id}`}>{college?.name}</LinkButton>
+                  <SavedPlanSummary entry={byCollege.get(row.college_id)} />
                   {byCollege.has(row.college_id) && (
                     <PrivateCollegeNoteEditor collegeId={row.college_id} collegeName={college?.name ?? "this college"} saved={byCollege.get(row.college_id)} />
                   )}

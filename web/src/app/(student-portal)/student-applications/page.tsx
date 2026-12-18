@@ -4,19 +4,19 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ApplicationsIcon } from "@/components/icons";
 import { ApplicationCard } from "@/components/applications/application-card";
-import { getStudentApplications } from "@/lib/db/queries";
+import { submissionState } from "@/lib/constants/applications";
+import { getFirmTodayIso, getStudentApplications } from "@/lib/db/queries";
 import { formatCalendarDate } from "@/lib/utils";
 
 const SUBMITTED_STAGES = new Set(["submitted", "under_review", "decision_received"]);
 
 export default async function StudentApplicationsPage() {
-  const applications = await getStudentApplications();
+  const [applications, today] = await Promise.all([getStudentApplications(), getFirmTodayIso()]);
 
   if (!applications) redirect("/sign-in");
 
-  const today = new Date().toISOString().slice(0, 10);
   const submitted = applications.filter(
-    (app) => app.submitted_at || SUBMITTED_STAGES.has(app.stage)
+    (app) => SUBMITTED_STAGES.has(app.stage) || (app.stage === "withdrawn" && app.submitted_at)
   ).length;
   // The next deadline still ahead of an application that isn't in yet.
   const next = applications
@@ -24,9 +24,7 @@ export default async function StudentApplicationsPage() {
       (app) =>
         app.deadline_at &&
         app.deadline_at.slice(0, 10) >= today &&
-        !app.submitted_at &&
-        !SUBMITTED_STAGES.has(app.stage) &&
-        app.stage !== "withdrawn"
+        submissionState(app) === "open"
     )
     .sort((a, b) => a.deadline_at!.localeCompare(b.deadline_at!))[0];
 
@@ -79,7 +77,7 @@ export default async function StudentApplicationsPage() {
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {applications.map((app) => (
-              <ApplicationCard key={app.id} app={app} surface="student" />
+              <ApplicationCard key={app.id} app={app} surface="student" today={today} />
             ))}
           </div>
         </div>

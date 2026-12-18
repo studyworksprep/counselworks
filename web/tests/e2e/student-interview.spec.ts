@@ -237,6 +237,89 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
   }
  });
+ test("college planning: sort by private interest or deadline and keep questions private", async ({ page, browser }) => {
+  const schools = ["Aspen", "Birch", "Cedar"].map((name) => ({
+   id: randomUUID(), name: `${name} College ${suffix}`, slug: `plan-${name.toLowerCase()}-${student}`,
+  }));
+  const [research, applying, removed] = schools;
+  const listIds = schools.map(() => randomUUID()), app = randomUUID();
+  const author = { firm_id: firm, student_id: student, created_by_user_id: counselor, updated_by_user_id: counselor };
+  const owner = { firm_id: firm, student_id: student, user_id: studentUser };
+  const note = `Weekend visit ${suffix}`, questions = `Can I join the robotics team as a first-year student? ${suffix}`;
+  const staffNote = `Counselor assessment ${suffix}`, hiddenTitle = `Staff draft ${suffix}`, body = `Private writing ${suffix}`;
+  const familyContext = await browser.newContext();
+  try {
+   await done(await db.from("colleges").insert(schools));
+   await done(await db.from("student_colleges").insert(schools.map((school, i) => ({
+    ...author, id: listIds[i], college_id: school.id, category: "target", status: ["considering", "applying", "removed"][i],
+    interest_level: 5, counselor_fit_rating: 3, notes: staffNote,
+   }))));
+   await done(await db.from("student_saved_colleges").insert([
+    { ...owner, college_id: research.id, note, private_interest: null },
+    { ...owner, college_id: applying.id, note: "", private_interest: 2 },
+   ]));
+   await done(await db.from("applications").insert({
+    ...author, id: app, college_id: applying.id, student_college_id: listIds[1], application_type: "rd",
+    stage: "in_progress", deadline_source: "explicit", deadline_at: "2027-01-15T00:00:00Z",
+   }));
+   await done(await db.from("essay_drafts").insert(["student", "staff"].map((scope) => ({
+    ...author, application_id: app, student_college_id: listIds[1], title: scope === "staff" ? hiddenTitle : "My essay",
+    essay_type: "supplemental", visibility_scope: scope, body,
+   }))));
+
+   await signInAs(page, emails.student, "/student-colleges");
+   await page.getByRole("link", { name: "Planning view", exact: true }).click();
+   const plan = page.getByTestId("college-plan");
+   const rows = plan.locator("li");
+   const researching = rows.filter({ hasText: research.name }), active = rows.filter({ hasText: applying.name });
+   const sort = plan.getByLabel("Sort colleges by");
+   await expect(plan).not.toContainText(removed.name);
+   await expect(rows.first()).toContainText(applying.name);
+   await expect(researching.locator("dl")).toContainText("Unrated"); // Never use either counselor-only rating.
+   await expect(researching.getByRole("link", { name: "Research profile" })).toBeVisible();
+   await expect(active).toContainText("Jan 15, 2027");
+   await expect(active).toContainText("0 of 1 approved or final");
+   await expect(active.locator(`a[href="/student-applications#application-${app}"]`)).toBeVisible();
+   await sort.selectOption("name");
+   await expect(rows.first()).toContainText(research.name);
+   await page.setViewportSize({ width: 390, height: 844 });
+   await researching.locator("summary").filter({ hasText: /Open questions|Edit plan/i }).click();
+   await researching.getByLabel(`My interest in ${research.name}`).selectOption("4");
+   const input = researching.getByLabel(`Open questions about ${research.name}`);
+   await input.fill(questions);
+   await sort.selectOption("deadline");
+   await expect(rows.first()).toContainText(applying.name);
+   await expect(input).toHaveValue(questions);
+   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+   expect((await new AxeBuilder({ page }).include('[data-testid="college-plan"]').analyze()).violations).toEqual([]);
+   await researching.getByRole("button", { name: "Save plan", exact: true }).click();
+   await expect(researching.getByRole("status")).toHaveText("Saved privately");
+   await expect.poll(async () => (await db.from("student_saved_colleges").select("note, private_interest, open_questions")
+    .match({ ...owner, college_id: research.id }).single()).data).toEqual({ note, private_interest: 4, open_questions: questions });
+   await page.reload();
+   await sort.selectOption("interest");
+   await expect(rows.first()).toContainText(research.name);
+   await expect(researching).toContainText("4/5");
+   await researching.locator("summary").filter({ hasText: /Open questions|Edit plan/i }).click();
+   await expect(input).toHaveValue(questions);
+   const html = await page.content();
+   for (const privateText of [staffNote, hiddenTitle, body]) expect(html).not.toContain(privateText);
+   await page.getByRole("link", { name: "Cards", exact: true }).click();
+   await expect(page.getByText(note, { exact: true })).toBeVisible();
+
+   const parent = await familyContext.newPage();
+   await signInAs(parent, emails.parent1, "/family-colleges");
+   await expect(parent.getByRole("link", { name: research.name, exact: true })).toBeVisible();
+   const familyHtml = await parent.content();
+   for (const privateText of [questions, note, "private_interest"]) expect(familyHtml).not.toContain(privateText);
+  } finally {
+   await familyContext.close();
+   await done(await db.from("essay_drafts").delete().eq("firm_id", firm).eq("application_id", app));
+   await done(await db.from("applications").delete().eq("firm_id", firm).eq("id", app));
+   await done(await db.from("student_colleges").delete().eq("firm_id", firm).in("id", listIds));
+   await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
+  }
+ });
  test("a college-list question keeps its choices and sharing together on mobile",async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await signInAs(page,emails.student,"/student-interview");

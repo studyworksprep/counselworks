@@ -80,6 +80,10 @@ beforeEach(() => {
           const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
         }
+        if (table === "firms") {
+          expect(query.get("id")).toBe("eq.firm");
+          return Response.json([{ timezone: "America/New_York" }]);
+        }
         expect(query.get("firm_id")).toBe("eq.firm");
         // Force pagination even for a short list or request history.
         function oneAtATime(rows: object[]) {
@@ -87,7 +91,22 @@ beforeEach(() => {
           const range = rows.length ? `${n}-${n}/${rows.length}` : "*/0";
           return Response.json(rows.slice(n, n + 1), { headers: { "Content-Range": range } });
         }
+        if (table === "applications" || table === "essay_drafts") {
+          expect(query.get("student_id")).toBe("eq.student");
+          expect(query.get("order")).toBe("id.asc");
+          if (table === "applications") {
+            expect(query.get("select")).not.toMatch(/notes|rating/);
+            return oneAtATime([{ id: "app", student_college_id: "entry", college_id: "1398", stage: "submitted" }]);
+          }
+          expect(query.get("select")).toBe("student_college_id,application_id,status");
+          expect(query.get("visibility_scope")).toBe("in.(student,family,firm)");
+          expect(query.get("application_phase")).toBe("eq.application");
+          return oneAtATime([
+            { application_id: "app", status: "final" }, { student_college_id: "entry", status: "draft" },
+          ]);
+        }
         if (table === "student_colleges") {
+          expect(query.get("select")).not.toMatch(/interest_level|counselor_fit_rating|notes/);
           expect(query.get("student_id")).toBe("eq.student");
           if (fixture.alternatives || fixture.guidance) return oneAtATime([
             { id: "entry", college_id: "1398", status: "applying" },
@@ -100,6 +119,11 @@ beforeEach(() => {
           expect(query.get("user_id")).toBe("eq.user");
           const privateRow = { college_id: "1399", note: "Private research", updated_at: "2026-12-01T00:00:00Z" };
           const fields = query.get("select");
+          if (fixture.guidance && fields?.includes("college:colleges")) {
+            expect(fields).toContain("private_interest,open_questions");
+            return oneAtATime([{ ...privateRow, college_id: "1398", private_interest: 4, open_questions: "Cost?", college: catalog[1398] }]);
+          }
+          if (!fields?.includes("college:colleges")) expect(fields).not.toMatch(/private_interest|open_questions/);
           const row = fields === "college_id" ? { college_id: "1399" }
             : fields?.includes("college:colleges") ? { ...privateRow, college: catalog[1399] } : privateRow;
           return Response.json([row], { headers: { "Content-Range": "0-0/1" } });
@@ -185,11 +209,26 @@ describe("full college catalog", () => {
   it.each(["parent_guardian", "firm_owner", "counselor", "read_only_staff"])("denies private reads for %s", async (role) => {
     fixture.role = role;
     expect(await getStudentCollegeList()).toBeNull();
+    expect(await getStudentCollegeList(true)).toBeNull();
     expect(await getMyCollegeNote("1399")).toBeNull();
     expect(await getStudentResearch([sourceId])).toBeNull();
     expect(await getStudentResearch([sourceId], { similar: true })).toBeNull();
     expect(await getStudentExplore(undefined, 1, {}, "broader")).toBeNull();
     expect(requests).toEqual([]);
+  });
+
+  it("only loads scoped, paged planning data on demand", async () => {
+    fixture.guidance = true;
+    expect((await getStudentCollegeList())?.plan).toBeNull();
+    expect(requests).not.toContain("applications");
+    expect(requests).not.toContain("essay_drafts");
+    const plan = (await getStudentCollegeList(true))?.plan;
+    expect(plan).toHaveLength(1);
+    expect(plan?.[0]).toMatchObject({
+      id: "entry", interest: 4, questions: "Cost?", status: "Submitted", writing: { ready: 1, total: 2 },
+    });
+    expect(requests.filter((table) => table === "essay_drafts")).toHaveLength(2);
+    expect(JSON.stringify(plan)).not.toContain("Private research");
   });
 
   it("does not allow other portal roles to enter Explore", async () => {

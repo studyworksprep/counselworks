@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { removeSavedCollege, saveCollege, updateSavedCollegeNote } from "@/lib/actions/saved-colleges";
+import { removeSavedCollege, saveCollege, saveCollegePlan, updateSavedCollegeNote } from "@/lib/actions/saved-colleges";
 
 const fixture = vi.hoisted(() => ({
   db: vi.fn(),
@@ -20,7 +20,8 @@ vi.mock("@/lib/auth/resolve", () => ({
 const collegeId = "77000000-0000-4000-8000-000000000001";
 const version = "2026-12-16T21:04:03.123456+00:00";
 const owner = { firm_id: "firm", student_id: "student", user_id: "user" };
-const actions = [saveCollege, updateSavedCollegeNote, removeSavedCollege];
+const actions = [saveCollege, updateSavedCollegeNote, removeSavedCollege, saveCollegePlan];
+const planInput = { private_interest: "4", open_questions: "Can I visit?" };
 const requests: { table: string; method: string; query: URLSearchParams; body: unknown; prefer: string }[] = [];
 
 function form(extra: Record<string, string> = {}) {
@@ -64,7 +65,7 @@ describe("student private college saves", () => {
     "denies all actions without a student session (%s)", async (role) => {
       fixture.role = role;
       for (const action of actions) {
-        expect(await action(form({ role: "student", updated_at: version, note: "test" }))).toHaveProperty("error");
+        expect(await action(form({ ...planInput, role: "student", updated_at: version, note: "test" }))).toHaveProperty("error");
       }
       expect(requests).toEqual([]);
       expect(fixture.revalidate).not.toHaveBeenCalled();
@@ -74,9 +75,9 @@ describe("student private college saves", () => {
   it("requires an actual student link in this firm, regardless of claimed ownership", async () => {
     fixture.linked = false;
     for (const action of actions) {
-      expect(await action(form({ ...owner, updated_at: version, note: "test" }))).toHaveProperty("error");
+      expect(await action(form({ ...planInput, ...owner, updated_at: version, note: "test" }))).toHaveProperty("error");
     }
-    expect(requests.map((r) => r.table)).toEqual(["students", "students", "students"]);
+    expect(requests.map((r) => r.table)).toEqual(actions.map(() => "students"));
     for (const { query } of requests) {
       expect(query.get("firm_id")).toBe("eq.firm");
       expect(query.get("user_id")).toBe("eq.user");
@@ -98,6 +99,44 @@ describe("student private college saves", () => {
     const note = "a\n".repeat(1000);
     expect(await saveCollege(form({ note }))).toEqual({ success: true });
     expect(requests[1].body).toEqual({ ...owner, college_id: collegeId, note });
+  });
+
+  it("saves a private plan without changing notes, list membership or any counselor rating", async () => {
+    const forged = { user_id: "other", student_id: "other", firm_id: "other", note: "replace", interest_level: "1" };
+    expect(await saveCollegePlan(form({ ...planInput, ...forged }))).toEqual({ success: true });
+    expect(requests.map((r) => r.table)).toEqual(["students", "student_saved_colleges"]);
+    expect(requests[1].method).toBe("POST");
+    expect(requests[1].body).toEqual({ ...owner, college_id: collegeId, private_interest: 4, open_questions: "Can I visit?" });
+    expect(requests[1].prefer).not.toContain("resolution=merge-duplicates");
+    expect(await saveCollegePlan(form({ ...forged, updated_at: version, private_interest: "", open_questions: "" })))
+      .toEqual({ success: true });
+    expect(requests[3].method).toBe("PATCH");
+    expect(requests[3].body).toEqual({ private_interest: null, open_questions: "" });
+    expect(Object.fromEntries(requests[3].query)).toEqual({
+      firm_id: "eq.firm", student_id: "eq.student", user_id: "eq.user",
+      college_id: "eq." + collegeId, updated_at: "eq." + version, select: "id",
+    });
+  });
+
+  it("protects a concurrent first save and rejects stale private plan revisions", async () => {
+    fixture.errorCode = "23505";
+    expect(await saveCollegePlan(form(planInput))).toEqual({ error: expect.stringMatching(/already saved/) });
+    fixture.errorCode = "";
+    expect(await saveCollegePlan(form({ ...planInput, updated_at: version.replace("123456", "123455") })))
+      .toEqual({ error: expect.stringMatching(/changed/) });
+    expect(requests.map((r) => r.method)).toEqual(["GET", "POST", "GET", "PATCH"]);
+    expect(fixture.revalidate).not.toHaveBeenCalled();
+  });
+
+  it("requires both private planning fields and accepts only valid ratings, lengths and revisions", async () => {
+    for (const private_interest of ["0", "6", "2.5", " 5", "03", "staff"]) {
+      expect(await saveCollegePlan(form({ ...planInput, private_interest }))).toHaveProperty("error");
+    }
+    expect(await saveCollegePlan(form({ ...planInput, open_questions: "x".repeat(2001) }))).toHaveProperty("error");
+    expect(await saveCollegePlan(form({ ...planInput, updated_at: "invalid" }))).toHaveProperty("error");
+    expect(await saveCollegePlan(form({ open_questions: "" }))).toHaveProperty("error");
+    expect(await saveCollegePlan(form({ private_interest: "" }))).toHaveProperty("error");
+    expect(requests).toEqual([]);
   });
 
   it("never overwrites a note on a duplicate save", async () => {
@@ -149,7 +188,7 @@ describe("student private college saves", () => {
   it("does not reveal database errors or claim a write succeeded when denied", async () => {
     fixture.errorCode = "42501";
     for (const action of actions) {
-      const result = await action(form({ updated_at: version, note: "test" }));
+      const result = await action(form({ ...planInput, updated_at: version, note: "test" }));
       expect(result).toHaveProperty("error");
       expect(JSON.stringify(result)).not.toContain("private database detail");
     }
