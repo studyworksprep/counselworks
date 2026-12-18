@@ -66,7 +66,7 @@ export function listProfile(answers: InterviewAnswer[]): ListProfile {
 /** How each stage 1 answer is used, shown to counselors beside the answer. */
 export const LIST_USES: Record<string, string> = {
   LIST_MAJOR_STATUS: "Decides whether field and major checks apply",
-  LIST_FIELDS: "Checked at each college until program data is in the catalog",
+  LIST_FIELDS: "Past degrees help identify schools to research. Confirm current majors at each college.",
   LIST_DIRECT_ADMIT: "Checked at each college",
   LIST_CLASSES: "Checked at each college",
   LIST_INTENSITY: "Admit rate is a rough guide. Check required workload separately.",

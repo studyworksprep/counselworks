@@ -128,6 +128,95 @@ describe("college-list scoring", () => {
     expect(scoreCollegeWithListProfile(profile, college(8, { institution_type: "Public" }), list, null).fitComparisons.find((c) => c.questionKey === "LIST_TYPE")?.status).toBe("unknown");
   });
 
+  it("uses one modest SAT or ACT signal and explains the stronger one", () => {
+    const list = listProfile([answer("LIST_PRIORITIES", ["academics"])]);
+    const campus = { id: id(1), sat_avg: 1250, act_avg: 26 };
+    const onlySAT = scoreCollegeWithListProfile({ sat_score: 1300 }, campus, list, null);
+    const both = scoreCollegeWithListProfile({ sat_score: 1300, act_score: 26 }, campus, list, null);
+    expect(both).toEqual(onlySAT);
+    expect(both.score).toBe(6);
+    expect(both.factors).toEqual([expect.stringContaining("SAT average")]);
+    const strongerACT = scoreCollegeWithListProfile({ sat_score: 1370, act_score: 28 }, campus, list, null);
+    expect(strongerACT.score).toBe(4);
+    expect(strongerACT.factors).toEqual([expect.stringContaining("ACT average")]);
+    for (const profile of [null, { sat_score: 1600, act_score: 18 }]) {
+      expect(scoreCollegeWithListProfile(profile, campus, list, null)).toMatchObject({ score: 0, factors: [] });
+    }
+    expect(scoreCollegeWithListProfile({ sat_score: 1300 }, { id: id(2) }, list, null))
+      .toMatchObject({ score: 0, factors: [] });
+  });
+
+  it("never gives a rank bonus outside the top three priorities, and applies it only once", () => {
+    const score = (priorities: string[], rank: number | null) => scoreCollegeWithListProfile(
+      null, { id: id(1), usnews_national_rank: rank },
+      listProfile([answer("LIST_PRIORITIES", priorities)]), null
+    );
+    expect(score(["cost", "academics", "size"], 1)).toEqual(score(["cost", "academics", "size"], null));
+    expect(score(["reputation"], 1)).toMatchObject({
+      score: 10, factors: [], fitComparisons: [{ criterion: "reputation", points: 10 }],
+    });
+    expect(score(["career", "cost", "reputation"], 1).score).toBe(2);
+    expect(score(["reputation"], null).score).toBe(0);
+  });
+
+  it("can rerank by reported degrees while leaving majors and direct entry unverified", () => {
+    const profileFor = (fields: string[], priority = "cost") => listProfile([
+      answer("LIST_MAJOR_STATUS", ["set"]),
+      answer("LIST_FIELDS", fields, "requirement"),
+      answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
+      answer("LIST_PRIORITIES", [priority]),
+    ]);
+    const score = (unit: number | null, fields: string[], priority?: string) =>
+      scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: unit }, profileFor(fields, priority), null);
+    const nursing = score(134130, ["nursing"], "academics");
+    expect(nursing.score).toBe(6);
+    expect(nursing.fieldEvidence).toMatch(/^Registered Nursing/);
+    expect(nursing.factors).toEqual([expect.stringMatching(/Past bachelor’s degrees include Registered Nursing/)]);
+    expect(nursing.unverifiedRequirements).toHaveLength(2);
+    expect(nursing.fitComparisons.every((c) => c.status === "verify" && c.points === 0)).toBe(true);
+    expect(score(134130, ["nursing", "business", "engineering"]).score).toBe(4);
+    expect(score(100654, ["business"]).score).toBe(4);
+    for (const result of [score(100654, ["nursing"]), score(null, ["nursing"]), score(999999, ["nursing"])]) {
+      expect(result).toMatchObject({ fieldEvidence: null, score: 0, factors: [], excludedReasons: [] });
+      expect(result.unverifiedRequirements).toHaveLength(2);
+    }
+  });
+
+  it("has a historical lead for every structured field on a broad campus", () => {
+    const fields = questionFor("LIST_FIELDS", "student")!.options!;
+    for (const field of fields.filter((f) => f.id !== "other")) {
+      const list = listProfile([answer("LIST_MAJOR_STATUS", ["set"]), answer("LIST_FIELDS", [field.id])]);
+      const result = scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: 134130 }, list, null);
+      expect(result.fieldEvidence, field.id).toBeTruthy();
+      expect(result.fitComparisons[0]).toMatchObject({ status: "verify", points: 0 });
+    }
+  });
+
+  it("does not infer a preference from custom text, inactive fields or uncertain responses", () => {
+    const school = { id: id(1), scorecard_id: 134130 };
+    const written = answer("LIST_FIELDS", ["other"], "preference", {
+      structured_response: { version: 2, optionIds: ["other"], text: "Biology", importance: "preference" },
+    });
+    const major = answer("LIST_MAJOR_STATUS", ["set"]);
+    for (const rows of [[major, written], [answer("LIST_FIELDS", ["biology"])],
+      [major, answer("LIST_FIELDS", ["biology"], "preference", { state: "unsure" })]]) {
+      expect(scoreCollegeWithListProfile(null, school, listProfile(rows), null))
+        .toMatchObject({ score: 0, factors: [], fieldEvidence: null });
+    }
+  });
+
+  it("shows evidence for fallback profile signals and replaces them with interview answers", () => {
+    const school = { id: id(1), net_price_avg: 17000, institution_type: "Public", state_region: "FL", graduation_rate: 0.88 };
+    const profile = { financial_aid_needed: true, geographic_preferences: ["fl"], target_school_type: "public" };
+    const base = scoreCollegeWithListProfile(profile, school, listProfile([answer("LIST_PRIORITIES", ["cost"])]), null);
+    expect(base.score).toBe(15 + 10 + 10 + 5);
+    expect(base.factors.join(" ")).toMatch(/FL.*public.*17,000.*88%/);
+    const list = listProfile([answer("LIST_REGIONS", ["south"]), answer("LIST_TYPE", ["public"]), answer("LIST_COST", ["merit"])]);
+    const withInterview = scoreCollegeWithListProfile(profile, school, list, null);
+    expect(withInterview).toEqual(scoreCollegeWithListProfile(null, school, list, null));
+    expect(withInterview.factors).toEqual([expect.stringContaining("88%")]);
+  });
+
   it("rewards rankings and earnings only when the student made them a priority", () => {
     const withCareer = listProfile([answer("LIST_PRIORITIES", ["career", "reputation"])]);
     const without = listProfile([answer("LIST_PRIORITIES", ["cost"])]);
@@ -189,6 +278,8 @@ describe("student and counselor requirement handling", () => {
     expect(named.unverifiedRequirements).toHaveLength(1);
     expect(conflict.excludedReasons).toHaveLength(1);
     expect(score(5, "GA", null).excludedReasons).toHaveLength(1);
+    expect(score(6, "PR", "Public").excludedReasons).toHaveLength(1);
+    expect(score(7, "Puerto Rico", "Public").excludedReasons).toHaveLength(1);
     expect(selectRecommendations([missing, conflict, named, confirmed], 1)).toEqual([confirmed, named]);
     expect(selectRecommendations([missing, conflict, named, confirmed], 2)).toEqual([confirmed, named, missing]);
   });
