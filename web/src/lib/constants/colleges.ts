@@ -17,8 +17,14 @@ export const COLLEGE_LIST_CATEGORY_VALUES = new Set<string>(
   COLLEGE_LIST_CATEGORIES.map((c) => c.value)
 );
 
+// Display only. Staff cannot assign "unclassified" as a category.
+export const COLLEGE_BALANCE_CATEGORIES = [
+  ...COLLEGE_LIST_CATEGORIES,
+  { value: "unclassified", label: "Unclassified" },
+] as const;
+
 export const COLLEGE_LIST_CATEGORY_LABELS: Record<string, string> =
-  Object.fromEntries(COLLEGE_LIST_CATEGORIES.map((c) => [c.value, c.label]));
+  Object.fromEntries(COLLEGE_BALANCE_CATEGORIES.map((c) => [c.value, c.label]));
 
 /** Values the staff list may set. New rows start at "researching". */
 export const COLLEGE_LIST_STATUSES = [

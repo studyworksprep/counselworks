@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Icon } from "@/components/ui/icon";
 import { TONE_BAR, TONE_TILE } from "@/components/ui/area-tones";
-import { COLLEGE_LIST_CATEGORIES, COLLEGE_LIST_CATEGORY_LABELS } from "@/lib/constants/colleges";
+import { COLLEGE_BALANCE_CATEGORIES, COLLEGE_LIST_CATEGORY_LABELS } from "@/lib/constants/colleges";
 import { categoryTone } from "./category-tones";
 
 /**
@@ -33,7 +33,7 @@ export function CollegeBalance({
   /** A note under the legend, e.g. the counselor's top-heavy warning. */
   children?: React.ReactNode;
 }) {
-  const used = COLLEGE_LIST_CATEGORIES.filter((c) => counts[c.value] > 0);
+  const used = COLLEGE_BALANCE_CATEGORIES.filter((c) => counts[c.value] > 0);
   const total = used.reduce((sum, c) => sum + counts[c.value], 0);
   if (total === 0) return null;
   return (

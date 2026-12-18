@@ -10,7 +10,8 @@ import Link from "next/link";
 import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { StudentSearchForm } from "./search-form";
 import { filterParams, matchedField, parseFilters } from "@/lib/colleges/student-filters";
-import { profileHref, resultsHref, similarHref } from "@/lib/colleges/research-links";
+import { balanceHref, parseBalanceFocus, profileHref, resultsHref, similarHref } from "@/lib/colleges/research-links";
+import { ADMIT_RATE_RANGES } from "@/lib/colleges/list-guidance";
 import { getStudentExplore, type ExploreCollege, type StudentCollegeSuggestion } from "@/lib/db/queries";
 import {
   COLLEGE_SUGGESTION_STATUS_LABELS,
@@ -24,7 +25,7 @@ interface Props {
 }
 
 function pct(v: number | null) {
-  return v == null ? null : `${Math.round(v * 100)}% admitted`;
+  return v == null ? null : `${v.toLocaleString("en-US", { style: "percent", maximumFractionDigits: 2 })} admitted`;
 }
 
 function usd(v: number | null) {
@@ -161,14 +162,15 @@ export default async function StudentExplorePage({ searchParams }: Props) {
   // distinguishes browsing the full catalog from the recommendations view.
   const term = Array.isArray(q) ? q[0] : q;
   const search = term ?? (page === undefined && !filtered ? undefined : "");
-  const data = await getStudentExplore(search, Number(Array.isArray(page) ? page[0] : page), filters);
+  const focus = search === undefined ? parseBalanceFocus(params.balance) : undefined;
+  const data = await getStudentExplore(search, Number(Array.isArray(page) ? page[0] : page), filters, focus);
   if (!data) redirect("/sign-in");
 
   const byCollege = new Map(data.suggestions.map((s) => [s.college_id, s]));
   const saved = new Set(data.savedCollegeIds);
   const visibleSuggestions = data.suggestions.filter((s) => s.status !== "withdrawn");
   const pageLink = (n: number) => resultsHref(data.search, n, filters);
-  const from = data.browsing ? pageLink(data.page) : "/student-explore";
+  const from = data.browsing ? pageLink(data.page) : focus ? balanceHref(focus) : "/student-explore";
   const cards = (colleges: ExploreCollege[]) => (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {colleges.map((college) => (
@@ -249,7 +251,24 @@ export default async function StudentExplorePage({ searchParams }: Props) {
           )}
         </SectionCard>
 
-        {data.hasListAnswers && !data.browsing && (
+        {data.hasListAnswers && focus && (
+          <SectionCard title={`Colleges with admit rates ${ADMIT_RATE_RANGES[focus]}`} icon="colleges"
+            headingId="list-recommendations"
+            action={<ArrowLink href="/student-explore" prefetch={false}>All recommendations</ArrowLink>}
+          >
+            <p className="mb-4 max-w-prose text-sm text-gray-700">
+              These overall rates can differ by program and don’t predict your chances.
+              Each college matches a stage 1 preference or has awarded degrees related to a field you chose.
+              Check current majors and discuss where a school fits with your counselor.
+            </p>
+            {data.suggested.length || data.toVerify.length ? cards([...data.suggested, ...data.toVerify]) : (
+              <SectionEmpty>We couldn’t confirm a new match in this range. Review your preferences or ask your counselor for ideas.</SectionEmpty>
+            )}
+            <ArrowLink className="mt-4" href="/student-interview" icon="interview">Review preferences</ArrowLink>
+          </SectionCard>
+        )}
+
+        {data.hasListAnswers && !data.browsing && !focus && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <details className="max-w-2xl text-sm text-gray-700">
