@@ -10,6 +10,7 @@ import { fitPreferences } from "../interview/fit";
 import { listProfile } from "../interview/list-profile";
 import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoundary } from "../interview/boundaries";
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
+import { similarColleges } from "../colleges/similar";
 import { catalogPage, readCollegeCatalog } from "../colleges/catalog";
 import { searchColleges } from "../colleges/catalog-search";
 import { matchesFilters, type StudentFilters } from "../colleges/student-filters";
@@ -1989,10 +1990,12 @@ function exploreCard(college: CatalogCollege, fit?: CollegeFit) {
     scorecard_id: college.scorecard_id as number | null,
     scorecard_synced_at: college.scorecard_synced_at as string | null,
     score: fit?.score ?? 0,
+    factors: fit?.factors ?? [],
+    fieldEvidence: fit?.fieldEvidence ?? null,
     namedByStudent: fit?.namedByStudent ?? false,
     excludedReasons: fit?.excludedReasons ?? [],
     unverifiedRequirements: fit?.unverifiedRequirements ?? [],
-    fitComparisons: (fit?.fitComparisons ?? []).map(({ questionKey, status, reason, importance }) =>
+    fitComparisons: (fit?.fitComparisons ?? []).slice().sort((a, b) => b.points - a.points).map(({ questionKey, status, reason, importance }) =>
       ({ questionKey, status, reason, importance })
     ),
   };
@@ -2020,18 +2023,22 @@ export async function getStudentExplore(search?: string, page = 1, filters: Stud
   return loadStudentExplore(search, page, filters);
 }
 
-/** Direct profiles and comparisons share Explore's role and fit checks.
- * Only fetch the requested schools, in the order the student picked them. */
-export async function getStudentResearch(ids: string[]) {
+type SimilarRequest = { similar: true; field?: string };
+
+/** Keep normal profiles and comparisons limited to their requested IDs.
+ * Only an explicit request on a single profile needs the wider catalog. */
+export async function getStudentResearch(ids: string[], options?: SimilarRequest) {
+  if (options && ids.length !== 1) return null;
   if (!ids.length || ids.length > 4 || !ids.every((id) => UUID_RE.test(id))) return null;
   const normalized = ids.map((id) => id.toLowerCase());
   if (new Set(normalized).size !== ids.length) return null;
-  const data = await loadStudentExplore("", 1, {}, normalized);
+  const data = await loadStudentExplore("", 1, {}, { ids: normalized, options });
   if (!data || data.results.length !== ids.length) return null;
   const schools = new Map(data.results.map((c) => [c.id, c]));
   if (!normalized.every((id) => schools.has(id))) return null;
   return {
     unlocked: data.unlocked,
+    alternatives: data.alternatives,
     schools: normalized.map((id) => ({
       college: schools.get(id)!,
       entry: data.listedByCollege[id],
@@ -2041,7 +2048,10 @@ export async function getStudentResearch(ids: string[]) {
   };
 }
 
-async function loadStudentExplore(search: string | undefined, page: number, filters: StudentFilters, ids?: string[]) {
+async function loadStudentExplore(
+  search: string | undefined, page: number, filters: StudentFilters,
+  research?: { ids: string[]; options?: SimilarRequest },
+) {
   const ctx = await resolveUserAndFirm();
   if (!ctx || ctx.role !== "student") return null;
   const db = getDb();
@@ -2075,7 +2085,7 @@ async function loadStudentExplore(search: string | undefined, page: number, filt
       .eq("firm_id", ctx.firmId)
       .eq("student_id", studentId)
       .order("submitted_at", { ascending: false }) : null,
-    unlocked || browsing ? getCollegeCatalog(db, ids) : [],
+    unlocked || browsing ? getCollegeCatalog(db, research?.options ? undefined : research?.ids) : [],
     // Explore only needs the saved state. Never prefill a shared message from a private note.
     readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
       .select("college_id", options)
@@ -2101,9 +2111,17 @@ async function loadStudentExplore(search: string | undefined, page: number, filt
   );
   // Search pages score only visible rows. Recommendations must consider every
   // eligible campus before selecting the first twelve.
-  const matches = catalogPage(browsing
-    ? searchColleges(catalog, term).filter((college) => matchesFilters(college, filters))
-    : [], page);
+  const matches = catalogPage(research
+    ? catalog.filter((college) => research.ids.includes(college.id))
+    : browsing ? searchColleges(catalog, term).filter((college) => matchesFilters(college, filters)) : [], page);
+  const results = matches.results.map(card);
+  const savedCollegeIds = bookmarks.map((row) => row.college_id as string);
+  const known = new Set([...savedCollegeIds, ...listedIds, ...requestedIds]);
+  const alternatives = research?.options && results.length === 1
+    ? similarColleges(results[0], catalog
+        .filter((c) => c.id !== results[0].id && c.scorecard_synced_at && !known.has(c.id))
+        .map(card), research.options.field, homeState)
+    : [];
   const picks = list.hasAny && !browsing
     ? selectRecommendations(catalog.filter((c) => c.scorecard_synced_at && !listedIds.has(c.id)).map(card), 12)
     : [];
@@ -2117,13 +2135,14 @@ async function loadStudentExplore(search: string | undefined, page: number, filt
     browsing,
     search: term,
     ...matches,
-    results: matches.results.map(card),
+    results,
+    alternatives,
     suggestions: requests,
     collegeNames: Object.fromEntries(catalog.filter((c) => requestedIds.has(c.id)).map((c) => [c.id, c.name])),
     listedByCollege: Object.fromEntries((listed.data ?? []).map((row) => [
       row.college_id, { id: row.id as string, removed: row.status === "removed" },
     ])),
-    savedCollegeIds: bookmarks.map((row) => row.college_id as string),
+    savedCollegeIds,
   };
 }
 

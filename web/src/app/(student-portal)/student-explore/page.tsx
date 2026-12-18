@@ -10,7 +10,7 @@ import Link from "next/link";
 import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { StudentSearchForm } from "./search-form";
 import { filterParams, matchedField, parseFilters } from "@/lib/colleges/student-filters";
-import { profileHref, resultsHref } from "@/lib/colleges/research-links";
+import { profileHref, resultsHref, similarHref } from "@/lib/colleges/research-links";
 import { getStudentExplore, type ExploreCollege, type StudentCollegeSuggestion } from "@/lib/db/queries";
 import {
   COLLEGE_SUGGESTION_STATUS_LABELS,
@@ -53,7 +53,8 @@ function CollegeCard({
   saved: boolean;
   canSuggest: boolean;
 }) {
-  const fits = college.fitComparisons.filter((c) => c.status === "match").slice(0, 3);
+  const matches = college.fitComparisons.filter((c) => c.status === "match").map((c) => c.reason);
+  const fits = [...matches.slice(0, 2), ...college.factors, ...matches.slice(2)].slice(0, 3);
   const misses = college.fitComparisons.filter((c) => c.status === "mismatch" && !college.excludedReasons.includes(c.reason)).slice(0, 2);
   const checks = college.fitComparisons.filter((c) => c.importance !== "requirement" && c.status === "verify").slice(0, 2);
   const facts = [
@@ -101,11 +102,9 @@ function CollegeCard({
       )}
       {fits.length > 0 && (
         <div className="text-sm">
-          <p className="eyebrow">What matches</p>
+          <p className="eyebrow">Why it’s worth a look</p>
           <ul className="mt-1 space-y-1 text-gray-700">
-            {fits.map((c, i) => (
-              <li key={i}>{c.reason}</li>
-            ))}
+            {fits.map((reason, i) => <li key={i}>{reason}</li>)}
           </ul>
         </div>
       )}
@@ -131,6 +130,8 @@ function CollegeCard({
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         <CompareToggle collegeId={college.id} collegeName={college.name} />
+        <ArrowLink href={similarHref(college.id, from)} prefetch={false}
+          aria-label={`Similar colleges for ${college.name}`}>Similar colleges</ArrowLink>
         {college.website_url?.startsWith("https://") && (
           <ArrowLink external href={college.website_url} aria-label={`Visit ${college.name} website (opens in a new tab)`}>College website</ArrowLink>
         )}
@@ -251,10 +252,19 @@ export default async function StudentExplorePage({ searchParams }: Props) {
         {data.hasListAnswers && !data.browsing && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="meta max-w-2xl">
-                Your interview preferences, academic profile, graduation rates and rankings help order these schools.
-                We leave out schools on your list, schools you ruled out and known deal-breaker conflicts.
-              </p>
+              <details className="max-w-2xl text-sm text-gray-700">
+                <summary className="cursor-pointer font-semibold text-ink-900">How we choose these colleges</summary>
+                <p className="mt-2">
+                  We start with your interview and give extra weight to your top priorities.
+                  We leave out schools already on your list, those you ruled out and known deal-breaker conflicts.
+                  We flag requirements that still need checking.
+                </p>
+                <p className="mt-2">
+                  Your profile, past degrees and graduation rates can help order the results.
+                  We count your closest SAT or ACT match once. Rankings count only if reputation is a top priority.
+                  Open a college to see how it fits, or choose Similar colleges to explore alternatives.
+                </p>
+              </details>
               <ArrowLink href="/student-interview" icon="interview">Update preferences</ArrowLink>
             </div>
             {data.suggested.length > 0 && (

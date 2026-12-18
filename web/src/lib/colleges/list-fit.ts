@@ -1,6 +1,7 @@
 import { questionFor } from "../interview/template";
 import type { ListAnswer, ListProfile } from "../interview/list-profile";
-import { scoreCollegeForProfile, type RecommendationProfile, type ScorableCollege } from "./recommendation";
+import type { RecommendationProfile, ScorableCollege } from "./recommendation";
+import { listSignals } from "./list-signals";
 
 /**
  * Rule-based college-list fit for the v3 stage 1 interview. Every effect is
@@ -26,6 +27,7 @@ export type ListFitComparison = {
 };
 export interface ListScorableCollege extends ScorableCollege {
   id: string;
+  scorecard_id?: number | null;
   name?: string | null;
   acceptance_rate?: number | null;
   earnings_median_10yr?: number | null;
@@ -33,6 +35,7 @@ export interface ListScorableCollege extends ScorableCollege {
 export type ListFitResult = {
   score: number;
   factors: string[];
+  fieldEvidence: string | null;
   fitComparisons: ListFitComparison[];
   requirementMismatches: number;
   unverifiedRequirements: string[];
@@ -70,6 +73,8 @@ const AREA_OF_CRITERION: Record<string, string> = {
 // A mailing address may contain either the full state name or its postal code.
 // Never guess the state by taking the first two characters (e.g. Maine -> MA).
 const STATE_ABBREVIATIONS: Record<string, string> = {
+  "PUERTO RICO": "PR", "GUAM": "GU", "AMERICAN SAMOA": "AS",
+  "NORTHERN MARIANA ISLANDS": "MP", "U.S. VIRGIN ISLANDS": "VI",
   "ALABAMA": "AL", "ALASKA": "AK", "ARIZONA": "AZ", "ARKANSAS": "AR",
   "CALIFORNIA": "CA", "COLORADO": "CO", "CONNECTICUT": "CT", "DELAWARE": "DE",
   "DISTRICT OF COLUMBIA": "DC", "FLORIDA": "FL", "GEORGIA": "GA", "HAWAII": "HI",
@@ -85,10 +90,11 @@ const STATE_ABBREVIATIONS: Record<string, string> = {
   "WEST VIRGINIA": "WV", "WISCONSIN": "WI", "WYOMING": "WY",
 };
 
-function stateCode(value: string | null | undefined) {
+export function stateCode(value: string | null | undefined) {
   const key = value?.trim().toUpperCase();
   if (!key) return null;
-  return Object.hasOwn(REGION_OF_STATE, key) ? key : STATE_ABBREVIATIONS[key] ?? null;
+  return Object.hasOwn(REGION_OF_STATE, key) || ["AS", "GU", "MP", "PR", "VI"].includes(key)
+    ? key : STATE_ABBREVIATIONS[key] ?? null;
 }
 
 const BASE_WEIGHT = { preference: 8, important: 14, requirement: 20 } as const;
@@ -136,11 +142,11 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       return { status: "mismatch", reason: `${c.locale_type} campus.` };
     }
     case "LIST_REGIONS": {
-      if (!state || !REGION_OF_STATE[state]) return { status: "unknown", reason: "The college's state is not in the catalog." };
+      if (!state || !REGION_OF_STATE[state]) return { status: "unknown", reason: "The catalog can’t confirm a match to your preferred regions." };
       return { status: picks.includes(REGION_OF_STATE[state]) ? "match" : "mismatch", reason: `In ${state} (${labels(a.questionKey, [REGION_OF_STATE[state]])}).` };
     }
     case "LIST_REGIONS_AVOID": {
-      if (!state) return { status: "unknown", reason: "Check whether the campus is in a region to avoid. Its state is missing." };
+      if (!state || !REGION_OF_STATE[state]) return { status: "unknown", reason: "Check whether the campus is in a region to avoid. Its region is unknown." };
       return picks.includes(REGION_OF_STATE[state])
         ? { status: "mismatch", reason: `In ${state}, a region the student would rather avoid.` }
         : null;
@@ -246,18 +252,7 @@ export function scoreCollegeWithListProfile(
   list: ListProfile,
   homeState: string | null,
 ): ListFitResult {
-  const has = (key: string) => !!list.answers[key];
-  // An answered interview criterion replaces the matching manual profile field,
-  // so it is not counted twice. The profile itself is never changed.
-  const effective = profile
-    ? {
-        ...profile,
-        ...(has("LIST_REGIONS") ? { geographic_preferences: [] } : {}),
-        ...(has("LIST_TYPE") ? { target_school_type: null } : {}),
-        ...(has("LIST_COST") ? { financial_aid_needed: false } : {}),
-      }
-    : null;
-  const base = scoreCollegeForProfile(effective, college);
+  const base = listSignals(profile, college, list, priorityFactor(list.priorities, "academics"));
   let score = base.score, requirementMismatches = 0;
   const comparisons: ListFitComparison[] = [], excludedReasons: string[] = [];
   for (const a of Object.values(list.answers)) {
@@ -293,10 +288,11 @@ export function scoreCollegeWithListProfile(
   const rankAnswer = list.answers.LIST_PRIORITIES;
   const rank = college.usnews_national_rank ?? college.usnews_liberal_arts_rank ?? null;
   const reputation = priorityFactor(list.priorities, "reputation");
-  if (rankAnswer && reputation > 1 && rank && rank <= 100) {
+  if (rankAnswer && reputation > 1 && rank != null && rank > 0 && rank <= 100) {
+    const category = college.usnews_national_rank != null ? "National Universities" : "National Liberal Arts Colleges";
     const bonus = Math.round((rank <= 25 ? 10 : rank <= 50 ? 7 : 4) * (reputation - 1) * 2);
     score += bonus;
-    comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "reputation", importance: "preference", status: "match", points: bonus, reason: `Ranked #${rank}; reputation is a top priority.` });
+    comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "reputation", importance: "preference", status: "match", points: bonus, reason: `Reputation is a top priority. U.S. News ranks this school #${rank} for ${category}.` });
   }
   const career = priorityFactor(list.priorities, "career");
   const earnings = college.earnings_median_10yr ?? null;
@@ -304,13 +300,14 @@ export function scoreCollegeWithListProfile(
     const bonus = earnings >= 75000 ? Math.round(8 * career) : earnings >= 60000 ? Math.round(4 * career) : 0;
     if (bonus) {
       score += bonus;
-      comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "career", importance: "preference", status: "match", points: bonus, reason: `Median earnings ${usd(earnings)} ten years after entry; career outcomes are a top priority.` });
+      comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "career", importance: "preference", status: "match", points: bonus, reason: `Career outcomes are a top priority. Median earnings are ${usd(earnings)} ten years after entry.` });
     }
   }
   if (list.ruledOutCollegeIds.includes(college.id)) excludedReasons.unshift("The student ruled this college out.");
   return {
     score,
     factors: base.factors,
+    fieldEvidence: base.fieldEvidence,
     fitComparisons: comparisons,
     requirementMismatches,
     unverifiedRequirements: comparisons

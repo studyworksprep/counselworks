@@ -279,7 +279,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect((await new AxeBuilder({page}).include("main").analyze()).violations).toEqual([]);await page.screenshot({path:"/tmp/cw-interview-redesign/student-mobile.png",fullPage:true});
  });
  test("assigned counselor handles one discussion and sees sourced structured college matches",async({page})=>{
-  await done(await db.from("colleges").insert({id:matchCatalog,name:`Interview Match ${suffix}`,slug:`interview-match-${student}`,undergraduate_size:3200,locale_type:"Town",state_region:"MA",institution_type:"Public",scorecard_synced_at:new Date().toISOString()}));
+  await done(await db.from("colleges").insert({id:matchCatalog,name:`Interview Match ${suffix}`,slug:`interview-match-${student}`,undergraduate_size:3200,locale_type:"Town",state_region:"MA",institution_type:"Public",net_price_avg:24000,scorecard_synced_at:new Date().toISOString()}));
   await signInAs(page,env!.counselorEmail,`/students/${student}/interview`);
   const summary=page.locator("details").filter({has:page.getByText("Priorities and counseling summary",{exact:true})});
   await expect(summary).toContainText("Scored against enrollment");
@@ -328,6 +328,27 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await catalog.getByRole("link",{name:`Interview Match ${suffix}`,exact:true}).click();
   await expect(page.getByRole("heading",{name:"Fields of study"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Suggest to my counselor"})).toHaveCount(0);
+  const alternativeId=randomUUID(),alternativeName=`Interview Alternative ${suffix}`;
+  await done(await db.from("colleges").insert({
+   id:alternativeId,name:alternativeName,slug:`interview-alternative-${student}`,undergraduate_size:3300,
+   locale_type:"Town",state_region:"MA",institution_type:"Public",net_price_avg:15000,scorecard_synced_at:new Date().toISOString(),
+  }));
+  try {
+   await page.getByRole("link",{name:"Find similar colleges",exact:true}).click();
+   const similar=page.getByRole("region",{name:/^Similar colleges\b/});
+   const alternative=similar.getByRole("article").filter({has:page.getByRole("link",{name:alternativeName,exact:true})});
+   await expect(alternative).toBeVisible();
+   await alternative.getByRole("link",{name:"Compare both",exact:true}).click();
+   await expect(table.getByRole("columnheader")).toHaveCount(3);
+   await expect(table.getByRole("link",{name:`Interview Match ${suffix}`,exact:true})).toBeVisible();
+   await expect(table.getByRole("link",{name:alternativeName,exact:true})).toBeVisible();
+   const price=table.getByRole("row").filter({has:page.getByRole("rowheader",{name:"Average annual net price",exact:true})});
+   await expect(price.getByRole("cell")).toHaveText(["$24,000","$15,000"]);
+   await page.getByRole("link",{name:"Back to selection",exact:true}).click();
+   await expect(alternative).toBeVisible();
+  } finally {
+   await done(await db.from("colleges").delete().eq("id",alternativeId));
+  }
   await page.getByRole("link",{name:"Back to results"}).click();
   await expect(catalog.getByLabel("Campus setting",{exact:true})).toHaveValue("town");
   await expect(catalog.getByLabel("College name",{exact:true})).toHaveValue(`Interview Match ${suffix}`);

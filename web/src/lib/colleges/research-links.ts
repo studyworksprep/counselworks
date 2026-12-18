@@ -19,6 +19,24 @@ export function profileHref(id: string, from = "/student-explore") {
   return `/student-explore/${id}?from=${encodeURIComponent(from)}`;
 }
 
+// A profile can come from filtered results, a comparison, or another
+// school's similar panel. Only inspect the already validated return link.
+export function researchField(back: string) {
+  const origin = "https://counselworks.io";
+  const params = new URL(back, origin).searchParams;
+  const field = params.get("field") ?? new URL(params.get("from") || "/", origin).searchParams.get("field");
+  return parseFilters({ field: field ?? undefined }).field;
+}
+
+export function similarHref(id: string, from: string) {
+  return profileHref(id, from) + "&similar=1#similar-colleges";
+}
+
+export function pairHref(source: string, alternative: string, from: string) {
+  const params = new URLSearchParams({ ids: [source, alternative].join(","), from });
+  return "/student-explore/compare?" + params;
+}
+
 // Rebuild an internal destination from a closed set of pages and parameters.
 // Never forward an arbitrary return URL or unlimited chains of nested URLs.
 export function researchBackLink(from?: string | string[], allowComparison = true, allowProfile = true): string {
@@ -50,7 +68,17 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
     if (section === "student-colleges") return path;
     if (section === "student-explore" && allowProfile) {
       const parent = params.get("from");
-      return parent ? profileHref(id, researchBackLink(parent, false, false)) : path;
+      const back = researchBackLink(parent ?? undefined, false, false);
+      if (params.get("similar") === "1") {
+        // Retain the original search across repeated discoveries, without
+        // allowing a chain of nested profile or comparison destinations.
+        if (parent?.startsWith("/student-explore/") && parent.length <= 4096) {
+          const prior = new URLSearchParams(parent.split("#")[0].split("?")[1]);
+          return similarHref(id, researchBackLink(prior.get("from") ?? undefined, false, false));
+        }
+        return similarHref(id, back);
+      }
+      return parent ? profileHref(id, back) : path;
     }
   }
   return fallback;

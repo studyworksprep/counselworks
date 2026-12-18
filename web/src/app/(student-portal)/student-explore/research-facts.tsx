@@ -52,6 +52,14 @@ export function FitEvidence({ college, compact = false }: { college: ExploreColl
           {evidence(required)}
         </div>
       ) : <p className="meta">No must-haves to compare yet.</p>}
+      {college.factors.length > 0 && (
+        <details open={!compact}>
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-ink-900">What else influenced the results</summary>
+          <ul className="list-disc space-y-1 pl-4 text-sm text-gray-700">
+            {college.factors.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+        </details>
+      )}
       {others.length > 0 && (
         <details open={!compact && !required.length}>
           <summary className="cursor-pointer py-1 text-sm font-semibold text-ink-900">Other preferences ({others.length})</summary>

@@ -8,6 +8,7 @@ const fixture = vi.hoisted(() => ({
   role: "student",
   finished: true,
   removed: false,
+  alternatives: false,
 }));
 vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
 vi.mock("@/lib/auth/resolve", () => ({
@@ -25,6 +26,15 @@ const catalog = Array.from({ length: 1400 }, (_, index) => ({
   state_region: index === 1399 ? "FL" : index === 1398 ? null : "GA",
   institution_type: "Public", scorecard_synced_at: "2026-12-01",
 }));
+const sourceId = "00000000-0000-0000-0000-000000000001";
+const peers = catalog.map((c, index) => ({
+  ...c,
+  id: index === 0 ? sourceId : c.id,
+  state_region: index === 0 || index >= 1395 ? "FL" : "GA",
+  locale_type: "Town", undergraduate_size: 4000,
+  net_price_avg: index === 0 ? 22000 : 15000,
+  acceptance_rate: index === 0 ? 0.3 : index === 1394 ? 0.5 : null,
+}));
 const offsets: number[] = [];
 const requests: string[] = [];
 
@@ -34,6 +44,7 @@ beforeEach(() => {
   fixture.role = "student";
   fixture.finished = true;
   fixture.removed = false;
+  fixture.alternatives = false;
   const client = createClient("https://mock.invalid", "test", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -52,11 +63,15 @@ beforeEach(() => {
               .filter((row) => ids.includes(row.id));
             return Response.json(rows, { headers: { "Content-Range": "0-1/" + rows.length } });
           }
-          const records = catalog.slice(from, from + Math.min(500, Number(query.get("limit"))));
+          const records = (fixture.alternatives ? peers : catalog).slice(from, from + Math.min(500, Number(query.get("limit"))));
           const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
         }
         expect(query.get("firm_id")).toBe("eq.firm");
+        if (table === "student_colleges" && fixture.alternatives) return Response.json([
+          { id: "entry", college_id: "1398", status: "applying" },
+          { id: "removed", college_id: "1397", status: "removed" },
+        ]);
         if (table === "student_colleges" && fixture.removed)
           return Response.json([{ id: "official", college_id: "1399", status: "removed" }]);
         if (table === "student_saved_colleges") {
@@ -71,6 +86,7 @@ beforeEach(() => {
         if (table === "student_college_suggestions") {
           expect(query.get("student_id")).toBe("eq.student");
           expect(query.get("select")).not.toContain("student_saved_colleges");
+          if (fixture.alternatives) return Response.json([{ college_id: "1396", status: "declined" }]);
           return Response.json([], { headers: { "Content-Range": "*/0" } });
         }
         if (table === "students") return Response.json([{ id: "student", family_id: "family", student_profiles: null }]);
@@ -135,7 +151,8 @@ describe("full college catalog", () => {
     fixture.role = role;
     expect(await getStudentCollegeList()).toBeNull();
     expect(await getMyCollegeNote("1399")).toBeNull();
-    expect(await getStudentResearch(["00000000-0000-0000-0000-000000000001"])).toBeNull();
+    expect(await getStudentResearch([sourceId])).toBeNull();
+    expect(await getStudentResearch([sourceId], { similar: true })).toBeNull();
     expect(requests).toEqual([]);
   });
 
@@ -163,6 +180,35 @@ describe("full college catalog", () => {
     expect(JSON.stringify(data)).not.toContain("Private research");
     expect(await getStudentResearch([id(2), id(3)])).toBeNull();
     expect(requests).not.toContain("student_college_suggestions");
+  });
+
+  it("only widens an explicit single-school request, respecting both privacy and the interview", async () => {
+    fixture.alternatives = true;
+    expect(await getStudentResearch([sourceId, sourceId.replace(/1$/, "2")], { similar: true })).toBeNull();
+    expect(requests).toEqual([]);
+    const ordinary = await getStudentResearch([sourceId]);
+    expect(ordinary?.alternatives).toEqual([]);
+    expect(offsets).toEqual([0]);
+    offsets.length = 0;
+    const data = await getStudentResearch([sourceId], { similar: true });
+    expect(offsets).toEqual([0, 500, 1000]);
+    expect(data?.schools.map((s) => s.college.id)).toEqual([sourceId]);
+    // The other FL schools are saved, applying, removed or previously declined.
+    expect(data?.alternatives.map((c) => c.college.id)).toEqual(["1395"]);
+    expect(JSON.stringify(data)).not.toContain("Private research");
+    expect(await getStudentResearch([sourceId.replace(/1$/, "9")], { similar: true })).toBeNull();
+  });
+
+  it("allows pre-interview comparisons without exposing profile or interview data", async () => {
+    fixture.alternatives = true;
+    fixture.finished = false;
+    const data = await getStudentResearch([sourceId], { similar: true });
+    // Without personal fit, the GA campus can appear for its higher admit rate.
+    // Its out-of-state price alone would not be a valid contrast.
+    expect(data?.alternatives.map((row) => row.college.id)).toEqual(["1395", "1396", "1394"]);
+    expect(data?.alternatives[0].college).toMatchObject({ fitComparisons: [], factors: [], score: 0 });
+    expect(requests).not.toContain("student_college_suggestions");
+    expect(requests).not.toContain("families");
   });
 
   it("clamps malformed and out-of-range pages", () => {

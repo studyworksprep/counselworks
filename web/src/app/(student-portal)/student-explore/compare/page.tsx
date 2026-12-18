@@ -2,7 +2,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Button } from "@/components/ui/button";
 import { getStudentResearch } from "@/lib/db/queries";
-import { comparisonIds, researchBackLink } from "@/lib/colleges/research-links";
+import { comparisonIds, researchBackLink, researchField } from "@/lib/colleges/research-links";
 import { parseFilters } from "@/lib/colleges/student-filters";
 import { ComparisonTable, DataNotes } from "../research-facts";
 
@@ -13,10 +13,7 @@ export default async function CollegeComparisonPage({ searchParams }: Props) {
   const ids = comparisonIds(query.ids);
   const back = researchBackLink(query.from, false);
   const research = ids.length ? await getStudentResearch(ids) : null;
-  const origin = "https://counselworks.io";
-  const selection = new URL(back, origin).searchParams;
-  const initial = selection.get("field") ?? new URL(selection.get("from") || "/", origin).searchParams.get("field");
-  const field = parseFilters({ field: query.field ?? initial ?? undefined }).field;
+  const field = query.field === undefined ? researchField(back) : parseFilters({ field: query.field }).field;
   const params = new URLSearchParams({ ids: ids.join(","), from: back, field: field ?? "" });
   const from = `/student-explore/compare?${params}`;
   return (
