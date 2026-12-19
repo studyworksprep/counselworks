@@ -4,9 +4,8 @@ import { balanceHref, PLAN_HREF, profileHref } from "@/lib/colleges/research-lin
 import { ADMIT_RATE_RANGES, displayCategory, listGuidance } from "@/lib/colleges/list-guidance";
 import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
 import { CollegePlan } from "./college-plan";
-import { CollegeCardProgress, CollegeListSummary } from "@/components/colleges/college-next-steps";
+import { CollegeCardResearch, CollegeListSummary } from "@/components/colleges/college-list-research";
 import { summarizeCollegePlan } from "@/lib/colleges/plan";
-import { QuickLinks } from "@/components/ui/quick-links";
 import { CollegeListTabs, CounselorRequests, SavedColleges, SavedPlanSummary } from "./college-research";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -67,9 +66,9 @@ type CollegeList = NonNullable<Awaited<ReturnType<typeof getStudentCollegeList>>
 
 export default async function StudentCollegesPage({ searchParams }: Props) {
   const { tab, view } = await searchParams;
-  // Application and writing progress feed both layouts of "On my list" (the
-  // summary and each card's next steps), so read it unless another tab was
-  // asked for by name.
+  // The student's plan rows feed both layouts of "On my list" (the research
+  // summary and each card's interest, questions and application link), so
+  // read them unless another tab was asked for by name.
   const data = await getStudentCollegeList(tab !== "saved" && tab !== "counselor");
   if (!data) redirect("/sign-in");
 
@@ -167,21 +166,13 @@ async function OfficialList({ data, removed, notes, unlocked, progress, planning
               </div>
             )}
           </CollegeBalance>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <nav aria-label="College list layout" className="pill-tabs">
               <Link href="/student-colleges?tab=list" className="pill-tab" prefetch={false}
                 aria-current={!plan ? "page" : undefined}>Cards</Link>
               <Link href={PLAN_HREF} className="pill-tab" prefetch={false}
                 aria-current={plan ? "page" : undefined}>Planning view</Link>
             </nav>
-            <QuickLinks
-              label="Related pages"
-              links={[
-                { href: "/student-applications", label: "Applications", icon: "applications", prefetch: false },
-                { href: "/student-readiness", label: "Application readiness", icon: "readiness", prefetch: false },
-                { href: "/student-essays/planning", label: "Essay planning", icon: "essayPlanning", prefetch: false },
-              ]}
-            />
           </div>
           {plan ? <CollegePlan rows={plan} /> : sortedCategories.map((category) => {
             const items = grouped[category];
@@ -234,7 +225,7 @@ async function OfficialList({ data, removed, notes, unlocked, progress, planning
                           </>
                         }
                       >
-                        {progressById.has(item.id) && <CollegeCardProgress row={progressById.get(item.id)!} />}
+                        {progressById.has(item.id) && <CollegeCardResearch row={progressById.get(item.id)!} />}
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                           <ArrowLink prefetch={false} href={profileHref(c.id, "/student-colleges?tab=list")}>Research profile</ArrowLink>
                           <CompareToggle collegeId={c.id} collegeName={c.name} />

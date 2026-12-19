@@ -12,11 +12,13 @@ After Stage 1, the link opens **Explore** with published schoolwide admit rates 
 
 Explore ranks up to 12 new schools in the selected range using the usual fit rules. Each needs a matching Stage 1 choice or a historical degree related to a field the student selected. A test score or graduation rate alone is insufficient. The same exclusions as similar colleges apply, and unresolved requirements stay visible on the cards. Opening a profile or comparison preserves the selected range on return. Regular search and recommendations remain available separately.
 
-## List progress
+## List research summary
 
-**On my list** opens with four cards built from the same student-facing rows as the Planning view (`buildCollegePlan`, summarized by `summarizeCollegePlan` in `web/src/lib/colleges/plan.ts`): colleges on the list, the next open application deadline, applications submitted, and essays approved or final. The deadline, applications and writing cards link to that application, **Applications** and **Essay planning**. An overdue open deadline stays "next" until the application is submitted.
+**My College List** is where a student manages the pool of colleges they are exploring and researching. The step-by-step work of applying (deadlines, checklists, next steps, writing) is tracked on **Applications**, so the Cards layout does not repeat it.
 
-In the Cards layout, each college with a linked application or assigned writing shows its deadline, application stage with checklist progress, the next application step (final review, follow-through, or decision) and writing progress, each linking to where the student works on it. A college with neither shows only its research links. Interest ratings and open questions stay in the Planning view.
+**On my list** opens with four cards built from the same student-facing rows as the Planning view (`buildCollegePlan`, summarized by `summarizeCollegePlan` in `web/src/lib/colleges/plan.ts`): colleges on the list (with how many are still being researched), how many the student has rated for interest, how many have open questions, and how many have an application. The interest and questions cards open the Planning view, where both are edited. The last card is the handoff to **Applications**.
+
+In the Cards layout, each college shows the student's private interest rating and open questions (`CollegeCardResearch`), with a link to rate or edit them in the Planning view. A college with a linked application adds one link to it on Applications, labeled with its stage. Nothing else about the application appears on the card.
 
 ## How alternatives are chosen
 

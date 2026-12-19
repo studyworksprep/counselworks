@@ -123,27 +123,19 @@ export function sortCollegePlan(rows: CollegePlanRow[], sort: string) {
 }
 
 /**
- * The list as a whole, for the summary cards above it: how far applications
- * and writing have come, and the deadline to act on next. An overdue open
- * deadline is "next" until the application is submitted, so it stays in
- * front of the student.
+ * The list as a whole, for the summary cards above it. My College List is
+ * where the student weighs the pool of colleges, so this counts research
+ * (still researching, interest rated, open questions). Applications are
+ * tracked on their own page; the only figure kept is how many colleges have
+ * one, as the handoff to it.
  */
 export function summarizeCollegePlan(rows: CollegePlanRow[]) {
-  const withApplication = rows.filter((row) => row.application);
-  const dated = withApplication
-    .filter((row) => row.application?.deadline)
-    .sort((a, b) =>
-      a.application!.deadline!.date.localeCompare(b.application!.deadline!.date) || a.name.localeCompare(b.name));
-  const next = dated[0];
   return {
     total: rows.length,
-    applications: withApplication.length,
-    submitted: withApplication.filter((row) => !row.application!.open).length,
-    writing: rows.reduce(
-      (sum, row) => ({ ready: sum.ready + (row.writing?.ready ?? 0), total: sum.total + (row.writing?.total ?? 0) }),
-      { ready: 0, total: 0 },
-    ),
-    nextDeadline: next ? { name: next.name, href: next.application!.href, ...next.application!.deadline! } : null,
+    researching: rows.filter((row) => row.researching).length,
+    rated: rows.filter((row) => row.interest != null).length,
+    questions: rows.filter((row) => row.questions.trim()).length,
+    applications: rows.filter((row) => row.application).length,
   };
 }
 
