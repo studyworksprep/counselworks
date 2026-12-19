@@ -3,7 +3,8 @@ import { StatCard } from "@/components/cards/stat-card";
 import { Icon } from "@/components/ui/icon";
 import { StatusIcon } from "@/components/ui/status-chip";
 import type { CollegePlanRow, CollegePlanSummary } from "@/lib/colleges/plan";
-import { PLAN_HREF } from "@/lib/colleges/research-links";
+import { PrivatePlanForm } from "./private-plan-form";
+import { StartApplicationButton } from "./student-list-actions";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,10 +27,9 @@ export function CollegeListSummary({ summary }: { summary: CollegePlanSummary })
       <StatCard
         title="Interest rated"
         value={`${summary.rated} of ${total}`}
-        subtitle={summary.rated < total ? "Rate the rest" : "All rated"}
+        subtitle={summary.rated < total ? `${total - summary.rated} still to rate` : "All rated"}
         icon="approve"
         tone="teal"
-        href={PLAN_HREF}
       />
       <StatCard
         title="Open questions"
@@ -37,7 +37,6 @@ export function CollegeListSummary({ summary }: { summary: CollegePlanSummary })
         subtitle={summary.questions === 1 ? "college to look into" : "colleges to look into"}
         icon="search"
         tone="amber"
-        href={PLAN_HREF}
       />
       <StatCard
         title="Applying"
@@ -54,8 +53,9 @@ export function CollegeListSummary({ summary }: { summary: CollegePlanSummary })
 /**
  * The foot of a college card: the student's own read on this college
  * (interest and open questions, both private to them) and, once there is
- * an application, one link over to it. Deadlines, checklists and writing
- * are tracked on Applications, not here.
+ * an application, one link over to it. Both are edited in place. Deadlines, checklists and writing
+ * are tracked on Applications, not here; a college without an application
+ * offers "Start application" to send it there.
  */
 export function CollegeCardResearch({ row }: { row: CollegePlanRow }) {
   const app = row.application;
@@ -75,15 +75,23 @@ export function CollegeCardResearch({ row }: { row: CollegePlanRow }) {
             <span className="text-gray-600">Not rated</span>
           )}
         </p>
-        <Link prefetch={false} href={PLAN_HREF} className="font-medium text-primary-700 hover:underline"
-          aria-label={`${row.interest ? "Edit" : "Rate"} my interest in ${row.name}`}>
-          {row.interest ? "Edit" : "Rate"}
-        </Link>
       </div>
       {row.questions && (
         <p className="line-clamp-2 whitespace-pre-wrap text-gray-700">
           <span className="font-medium text-gray-800">Open questions · </span>{row.questions}
         </p>
+      )}
+      <details>
+        <summary className="cursor-pointer font-medium text-primary-700">
+          {row.interest || row.questions ? "Edit interest and questions" : "Rate interest, add questions"}
+          <span className="sr-only"> for {row.name}</span>
+        </summary>
+        <PrivatePlanForm row={row} stacked className="mt-2 border border-gray-200 bg-white" />
+      </details>
+      {!app && (
+        <div className="border-t border-gray-200 pt-2">
+          <StartApplicationButton studentCollegeId={row.id} collegeName={row.name} round={row.roundValue} />
+        </div>
       )}
       {app && (
         <Link prefetch={false} href={app.href}

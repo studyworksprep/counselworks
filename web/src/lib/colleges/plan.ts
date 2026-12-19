@@ -30,7 +30,10 @@ type Application = {
 };
 
 type Essay = { student_college_id: string | null; application_id: string | null; status: string };
-type PrivatePlan = { college_id: string; private_interest: number | null; open_questions: string; updated_at: string };
+type PrivatePlan = {
+  college_id: string; private_interest: number | null; open_questions: string; updated_at: string;
+  list_position?: number | null;
+};
 
 function applicationProgress(app: Application, today: string) {
   const { stage } = app;
@@ -98,11 +101,13 @@ export function buildCollegePlan(
       applying: application?.open ?? (school.status === "applying"),
       researching: !app && (school.status === "researching" || school.status === "considering"),
       round: round ? ROUND_SHORT_LABELS[round] ?? round.toUpperCase() : null,
+      roundValue: round ?? null,
       application,
       writing: writing.get(school.id) ?? null,
       interest: plan?.private_interest ?? null,
       questions: plan?.open_questions ?? "",
       revision: plan?.updated_at,
+      position: plan?.list_position ?? null,
     };
   });
 }

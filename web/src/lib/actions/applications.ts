@@ -7,6 +7,8 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "../db/client";
 import { resolveUserAndFirm } from "../auth/resolve";
 import { recordAuditEvent } from "../audit";
+import { requireOwnStudent } from "../auth/college-suggestions";
+import { notifyStudentListChange } from "../notifications/student-list";
 import {
   AuthorizationError,
   requireStaff,
@@ -313,6 +315,61 @@ export async function createApplicationFromList(
     firmId: ctx.firmId, actorUserId: ctx.dbUserId, entityType: "application", entityId: data.id,
     actionType: "application_created", label: `Application created (${round.toUpperCase()})`,
   });
+  revalidateCollegeWorkspaces();
+  revalidatePath("/dashboard");
+  return { id: data.id as string, created: Boolean(data.created) };
+}
+
+/**
+ * A student starts the application for a college on their own list
+ * (migration 00080), straight from My College List. The database function
+ * re-checks that the caller is the linked student. The deadline is the
+ * round's anchored estimate for the counselor to confirm, and the counselor
+ * is notified. Idempotent like createApplicationFromList.
+ */
+export async function startMyApplication(
+  studentCollegeId: string,
+  round: string,
+): Promise<{ error: string } | { id: string; created: boolean }> {
+  if (!z.uuid().safeParse(studentCollegeId).success) return { error: "College not found" };
+  if (!ROUND_VALUES.has(round)) return { error: "Choose an application round." };
+  const ctx = await resolveUserAndFirm();
+  if (!ctx) return { error: "Please sign in." };
+  const db = getDb();
+  let studentId: string;
+  try {
+    studentId = await requireOwnStudent(db, ctx);
+  } catch (error) {
+    if (error instanceof AuthorizationError) return { error: "Only the linked student can start this application." };
+    throw error;
+  }
+  const { data: sc, error: readError } = await db.from("student_colleges")
+    .select("id, status, colleges(name)").eq("id", studentCollegeId)
+    .eq("firm_id", ctx.firmId).eq("student_id", studentId).maybeSingle();
+  if (readError || !sc || sc.status === "removed") return { error: "College not found" };
+  const deadline = await resolveAnchoredDeadline(db, ctx.firmId, studentId, round);
+  const { data, error } = await db.rpc("student_start_application", {
+    p_firm: ctx.firmId, p_actor: ctx.dbUserId, p_college: studentCollegeId,
+    p_round: round, p_deadline: deadline, p_checklist: buildDefaultChecklist({ round }),
+  });
+  if (error || !data?.id) {
+    console.error("Student failed to start application:", error?.message);
+    return { error: "Unable to start this application. Please try again." };
+  }
+  if (data.created) {
+    const college = Array.isArray(sc.colleges) ? sc.colleges[0] : sc.colleges;
+    const name = (college as { name?: string } | null)?.name ?? "a college";
+    await recordAuditEvent(db, {
+      firmId: ctx.firmId, actorUserId: ctx.dbUserId, entityType: "application", entityId: data.id,
+      actionType: "application_created", label: `Application started by the student (${round.toUpperCase()})`,
+    });
+    await notifyStudentListChange(db, ctx.firmId, studentId, {
+      kind: "student_started_application",
+      title: (student) => `${student} started an application to ${name}`,
+      body: "Confirm the round and deadline, and assign its writing.",
+      href: `/applications/${data.id}`,
+    });
+  }
   revalidateCollegeWorkspaces();
   revalidatePath("/dashboard");
   return { id: data.id as string, created: Boolean(data.created) };

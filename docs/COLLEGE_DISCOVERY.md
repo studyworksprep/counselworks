@@ -22,9 +22,22 @@ Explore ranks up to 12 new schools in the selected range using the usual fit rul
 
 **My College List** is where a student manages the pool of colleges they are exploring and researching. The step-by-step work of applying (deadlines, checklists, next steps, writing) is tracked on **Applications**, so the Cards layout does not repeat it.
 
-**On my list** opens with four cards built from the same student-facing rows as the Planning view (`buildCollegePlan`, summarized by `summarizeCollegePlan` in `web/src/lib/colleges/plan.ts`): colleges on the list (with how many are still being researched), how many the student has rated for interest, how many have open questions, and how many have an application. The interest and questions cards open the Planning view, where both are edited. The Planning view (sortable rows with interest, round, deadline, application and writing progress) lives on the student **Applications** page at `/student-applications?view=plan`; the old `/student-colleges?tab=list&view=plan` address redirects there. The last card is the handoff to **Applications**.
+**On my list** opens with four cards built from the same student-facing rows as the Planning view (`buildCollegePlan`, summarized by `summarizeCollegePlan` in `web/src/lib/colleges/plan.ts`): colleges on the list (with how many are still being researched), how many the student has rated for interest, how many have open questions, and how many have an application. The Planning view (sortable rows with interest, round, deadline, application and writing progress) lives on the student **Applications** page at `/student-applications?view=plan`; the old `/student-colleges?tab=list&view=plan` address redirects there. The last card is the handoff to **Applications**.
 
-In the Cards layout, each college shows the student's private interest rating and open questions (`CollegeCardResearch`), with a link to rate or edit them in the Planning view. A college with a linked application adds one link to it on Applications, labeled with its stage. Nothing else about the application appears on the card.
+**On my list** has two layouts. **List** (the default) is one compact row per college so a list of 15 to 25 schools reads at a glance (`CollegeListBoard`, `web/src/components/colleges/college-list-board.tsx`):
+
+- **Columns.** Category, round, admit rate, average net price, my interest and status show by default. The Columns menu adds location, intended major, school type, setting, undergraduates, SAT and ACT averages, graduation and retention rates, median earnings, tuition and US News rank. The catalog of columns is `COLLEGE_LIST_COLUMNS` in `web/src/lib/colleges/list-columns.ts`; no counselor-private field is a column.
+- **Sort.** By the student's own order, college name or any column, in either direction, with missing values last. "Group by category" bands the rows by category.
+- **My order.** The student drags rows or uses the arrow buttons. The order is saved by `saveCollegeOrder` to `student_saved_colleges.list_position` (migration 00079), the student's private row, so it never changes the counselor's `sort_order` and nobody else can read it. Colleges the student has not placed follow in the counselor's order. "Make this my order" keeps any sorted view as the student's order.
+- **Details.** A row opens a side panel with the same card the Cards layout shows.
+- **Compare.** The checkbox on each row feeds the existing comparison tray.
+
+- **Add a college.** "Add college" in the page header opens a catalog search (the same matcher as Explore, `searchCollegesToAdd`) and adds a school without leaving the page (`addCollegeToMyList`). The college joins the list at once as **Unclassified**; the counselor is notified, sees it marked "Added by student" on the staff list, and must choose a category when editing it. The family list shows it under Unclassified. A college the counselor removed, or one waiting in **With my counselor**, cannot be added this way.
+- **Start application.** A college without an application offers "Start application" in its row and on its card. The student picks the round; the application is created with that round's estimated deadline (`startMyApplication`), the list entry moves to Applying, the counselor is notified, and the student lands on it in **Applications**. Writing for it is assigned by the counselor.
+
+The sort, grouping and column choices are a per-browser preference (local storage, keyed by firm and user), like the staff planning table's columns. **Cards** (`?view=cards`) shows the full cards grouped by category.
+
+On a card, each college shows the student's private interest rating and open questions (`CollegeCardResearch`), both edited in place with the shared `PrivatePlanForm`. A college with a linked application adds one link to it on Applications, labeled with its stage. Nothing else about the application appears on the card.
 
 ## How alternatives are chosen
 
