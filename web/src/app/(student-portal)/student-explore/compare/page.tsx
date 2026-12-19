@@ -1,3 +1,4 @@
+import { WrittenDealbreakers } from "../card-fit";
 import { PageShell } from "@/components/layout/page-shell";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export default async function CollegeComparisonPage({ searchParams }: Props) {
         </div>
       ) : (
         <div className="min-w-0 space-y-4">
+          {research.hasWrittenDealbreakers && <WrittenDealbreakers />}
           <form method="get" action="/student-explore/compare" className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="ids" value={ids.join(",")} />
             <input type="hidden" name="from" value={back} />

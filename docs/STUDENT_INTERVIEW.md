@@ -39,7 +39,7 @@ Every question now has one job. **Stage 1 builds the college list**; stage 2 gat
 
 | Scored now (catalog data) | Checked per college until the data exists |
 | --- | --- |
-| Size bands, setting (city / suburb / rural; "college town" is checked, because federal "Town" means a remote town), region want and avoid, weather (approximate, by state), public/private and in-state public (family home state), average net price, admit rate as academic intensity, city/outdoors Saturday picks | Fields of study, direct admission, class size, distance from home, Greek life, sports, housing, student body, support services, special programs, activities |
+| Size bands, setting (city / suburb / rural; "college town" is checked, because federal "Town" means a remote town), region want and avoid, weather (approximate, by state), public/private and in-state public (family home state), average net price, city/outdoors Saturday picks | Fields of study, direct admission, class size, academic workload, distance from home, Greek life, sports, housing, student body, support services, special programs, activities |
 
 A college is **excluded** only when it is ruled out by the student or a deal-breaker contradicts known catalog data; unknown data never excludes or penalizes. Excluded colleges are summarized by reason on the recommendations page, with the best-scoring ones listed and addable. Colleges the student names always appear, badged. Students with only v2 answers keep the earlier v2 scoring until they answer the new stage 1.
 

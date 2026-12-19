@@ -22,6 +22,7 @@ export default async function RecommendPage({ searchParams }: Props) {
       recommendations={result?.recommendations ?? []}
       excluded={result && "excluded" in result ? (result.excluded ?? null) : null}
       interviewVersion={result && "interviewVersion" in result ? 3 : 2}
+      hasWrittenDealbreakers={result?.hasWrittenDealbreakers ?? false}
     />
   );
 }

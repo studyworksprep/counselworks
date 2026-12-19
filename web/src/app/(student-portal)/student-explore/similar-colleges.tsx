@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
-import { StatusChip } from "@/components/ui/status-chip";
+import { cardComparisons, RequirementChecks } from "./card-fit";
 import { pairHref, profileHref, similarHref } from "@/lib/colleges/research-links";
 import type { ExploreCollege, getStudentResearch } from "@/lib/db/queries";
 
@@ -29,9 +29,7 @@ export function SimilarColleges({ source, back, alternatives }: Props) {
           </p>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {alternatives.map(({ college, label, difference, shared }) => {
-              const preference = college.fitComparisons.find((item) => item.status === "match");
-              const mismatch = college.fitComparisons.find((item) => item.status === "mismatch");
-              const checks = college.unverifiedRequirements;
+              const { matches: [preference], differences: [mismatch] } = cardComparisons(college);
               return (
                 <article key={college.id} className="tile-box flex min-w-0 flex-col gap-3 p-4 text-sm text-gray-700">
                   <div>
@@ -52,14 +50,7 @@ export function SimilarColleges({ source, back, alternatives }: Props) {
                   </div>
                   {preference && <p><strong>Matches your interview</strong> · {preference.reason}</p>}
                   {mismatch && <p><strong>Outside your preferences</strong> · {mismatch.reason}</p>}
-                  {!!checks.length && (
-                    <div className="space-y-1">
-                      <StatusChip tone="attention">Requirements to check</StatusChip>
-                      <ul className="list-disc space-y-1 pl-4">
-                        {checks.map((reason, i) => <li key={i}>{reason}</li>)}
-                      </ul>
-                    </div>
-                  )}
+                  <RequirementChecks reasons={college.unverifiedRequirements} />
                   <div className="mt-auto">
                     <LinkButton size="sm" variant="outline" prefetch={false} href={pairHref(source.id, college.id, from)}>
                       Compare both

@@ -72,6 +72,7 @@ export function RecommendClient({
   recommendations,
   excluded,
   interviewVersion,
+  hasWrittenDealbreakers,
 }: {
   students: { id: string; name: string }[];
   selectedStudentId: string | null;
@@ -79,6 +80,7 @@ export function RecommendClient({
   recommendations: Recommendation[];
   excluded: Excluded | null;
   interviewVersion: 2 | 3;
+  hasWrittenDealbreakers: boolean;
 }) {
   const router = useRouter();
 
@@ -134,6 +136,11 @@ export function RecommendClient({
       {selectedStudentId&&(interviewVersion===3
         ?<p className="mb-4 text-sm text-gray-600">Ranked by the student’s interview, academic profile and college data. Known conflicts with deal-breakers are excluded. Check any flagged requirements before recommending a school. Average net price is a general guide to cost.</p>
         :<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
+      {hasWrittenDealbreakers && (
+        <p className="mb-4 text-sm text-gray-700">
+          Review the student’s written deal-breakers in the interview. They don’t filter these results.
+        </p>
+      )}
       {!selectedStudentId ? (
         <EmptyState
           icon={<Icon name="students" />}

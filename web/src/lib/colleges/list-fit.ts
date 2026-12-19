@@ -177,14 +177,9 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       const value = type === "Public" ? "public" : type === "Private nonprofit" ? "private" : "for_profit";
       return { status: picks.includes(value) ? "match" : "mismatch", reason: `${type}.` };
     }
-    case "LIST_INTENSITY": {
-      const rate = c.acceptance_rate ?? null;
-      if (rate == null) return { status: "unknown", reason: "Admit rate is not in the catalog." };
-      if (a.importance === "requirement") return { status: "verify", reason: "Check academic workload. The admit rate alone cannot establish intensity." };
-      const pick = picks[0];
-      const fits = pick === "max" ? rate < 0.25 : pick === "challenging" ? rate >= 0.15 && rate <= 0.6 : rate > 0.4;
-      return { status: fits ? "match" : "mismatch", reason: `Admit rate ${(rate * 100).toFixed(0)}%, used as a rough guide to academic intensity.` };
-    }
+    case "LIST_INTENSITY":
+      // Admissions selectivity cannot establish the workload students experience.
+      return { status: "verify", reason: `Check the academic workload at ${name}.` };
     case "LIST_COST": {
       const pick = picks[0];
       const net = c.net_price_avg ?? null;
@@ -257,13 +252,7 @@ export function scoreCollegeWithListProfile(
   const comparisons: ListFitComparison[] = [], excludedReasons: string[] = [];
   for (const a of Object.values(list.answers)) {
     if (a.unsure) continue;
-    if (a.questionKey === "LIST_DEALBREAKERS" && a.text.trim()) {
-      // Never infer a filter from free text, or copy private text into every card.
-      comparisons.push({ questionKey: a.questionKey, answerId: a.answerId, revision: a.revision, version: a.version,
-        criterion: "dealbreakers", importance: "requirement", status: "verify", points: 0,
-        reason: "Review the written deal-breakers from stage 1 with your counselor." });
-      continue;
-    }
+    // Written deal-breakers have no structured criterion and are reviewed once for the list.
     if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
     const verdict =
       a.questionKey === "LIST_ACTIVITIES"

@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CardFit } from "@/app/(student-portal)/student-explore/card-fit";
 import { describe, expect, it } from "vitest";
 import { readableResponse, validateStructuredResponse } from "@/lib/interview/conversation";
 import { listProfile, parentListConflicts } from "@/lib/interview/list-profile";
@@ -262,6 +265,46 @@ describe("parent and student differences", () => {
 
 
 describe("student and counselor requirement handling", () => {
+  it.each([0.05, 0.5, 0.95, null])("keeps academic workload neutral at admit rate %s", (acceptance_rate) => {
+    for (const importance of ["preference", "important", "requirement"] as const) {
+      const list = listProfile([
+        answer("LIST_INTENSITY", ["max"], importance),
+        answer("LIST_SIZE", ["medium"], "important"),
+      ]);
+      const result = scoreCollegeWithListProfile(null, { id: id(1), acceptance_rate }, list, null);
+      expect(result).toMatchObject({
+        score: 0, factors: [], excludedReasons: [], requirementMismatches: 0,
+        fitComparisons: [
+          { criterion: "intensity", status: "verify", points: 0, reason: expect.stringMatching(/academic workload/) },
+          { criterion: "size", status: "unknown", points: 0 },
+        ],
+        unverifiedRequirements: importance === "requirement" ? [expect.stringMatching(/academic workload/)] : [],
+      });
+      expect(result.fitComparisons[0].reason).not.toMatch(/admit rate/i);
+    }
+  });
+
+  it("keeps written deal-breakers in the interview without changing individual college results", () => {
+    const written = answer("LIST_DEALBREAKERS", [], "preference", {
+      structured_response: { version: 2, optionIds: [], text: "Robotics", importance: "preference" },
+    });
+    const requirement = answer("LIST_TYPE", ["public"], "requirement");
+    const list = listProfile([requirement, written]);
+    expect(list.answers.LIST_DEALBREAKERS.text).toBe("Robotics");
+    expect(list.hasWrittenDealbreakers).toBe(true);
+    for (const change of [
+      { respondent_kind: "parent" }, { state: "unsure" }, { state: "declined" }, { template_version: 2 },
+      { structured_response: { ...written.structured_response!, text: "  " } },
+    ] satisfies Partial<InterviewAnswer>[]) {
+      expect(listProfile([{ ...written, ...change }]).hasWrittenDealbreakers).toBe(false);
+    }
+    for (const institution_type of ["Public", "Private nonprofit", null]) {
+      const school = college(1, { institution_type });
+      expect(scoreCollegeWithListProfile(null, school, list, null))
+        .toEqual(scoreCollegeWithListProfile(null, school, listProfile([requirement]), null));
+    }
+  });
+
   it("separates missing data from conflicts and keeps confirmed schools first", () => {
     const list = listProfile([
       answer("LIST_TYPE", ["in_state"], "requirement"),
@@ -317,23 +360,87 @@ describe("student and counselor requirement handling", () => {
     expect(scoreCollegeWithListProfile(null, college(2, {state_region:null}), avoid, null).unverifiedRequirements).toHaveLength(1);
   });
 
-  it("surfaces every unresolved requirement, with no guessed major, direct entry or free-text exclusions", () => {
+  it("surfaces every unresolved structured requirement, with no guessed major or direct entry", () => {
     const list = listProfile([
       answer("LIST_MAJOR_STATUS", ["set"]),
       answer("LIST_FIELDS", ["nursing"], "requirement"),
       answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
       answer("LIST_DISTANCE", ["drive"], "requirement"),
       answer("LIST_COST", ["need_aid"], "requirement"),
-      answer("LIST_DEALBREAKERS", [], "preference", {
-        structured_response: { version: 2, optionIds: [], text: "Robotics", importance: "preference" },
-      }),
       answer("LIST_SUPPORT", ["flexible"], "requirement"),
       answer("LIST_WEATHER", [], "requirement", {state:"unsure"}),
     ]);
     const result = scoreCollegeWithListProfile(null, college(6), list, "FL");
     expect(result.excludedReasons).toEqual([]);
-    expect(result.unverifiedRequirements).toHaveLength(5);
-    expect(result.unverifiedRequirements.join(" ")).toMatch(/Nursing.*directly.*travel.*net price.*written deal-breakers/);
-    expect(result.unverifiedRequirements.join(" ")).not.toContain("Robotics");
+    expect(result.unverifiedRequirements).toHaveLength(4);
+    expect(result.unverifiedRequirements.join(" ")).toMatch(/Nursing.*directly.*travel.*net price/);
+  });
+});
+
+describe("Explore card evidence", () => {
+  function renderCard(answers: InterviewAnswer[], field: string | null = null) {
+    const campus = {
+      ...college(1), name: "Emory University", state_region: "GA", scorecard_id: 139658,
+      undergraduate_size: 7275, acceptance_rate: 0.111, net_price_avg: 23911,
+    };
+    const fit = scoreCollegeWithListProfile(null, campus, listProfile(answers), null);
+    const info = { ...campus, ...fit, fitComparisons: fit.fitComparisons.sort((a, b) => b.points - a.points) };
+    return renderToStaticMarkup(createElement(CardFit, { college: info, field }));
+  }
+
+  it("leads with evidence and keeps current major and direct entry as two separate checks", () => {
+    const markup = renderCard([
+      answer("LIST_MAJOR_STATUS", ["set"]),
+      answer("LIST_FIELDS", ["cs"], "requirement"),
+      answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
+      answer("LIST_SETTING", ["big_city"]),
+      answer("LIST_REGIONS", ["south"]),
+      answer("LIST_CLASSES", ["mix"]),
+      answer("LIST_SATURDAY", ["big_event"]),
+      answer("LIST_INTENSITY", ["challenging"]),
+    ], "Computer Science");
+    const [visible, details] = markup.split("<details");
+    expect(visible).toContain("City campus.");
+    expect(visible).toContain("GA (South)");
+    expect(visible).toContain("Past bachelor’s degrees include Computer Science.");
+    expect(visible.match(/Computer Science/g)).toHaveLength(1);
+    expect(visible).toContain("11.1% admitted");
+    expect(visible).not.toMatch(/check|catalog|offers|directly|big city|unknown/i);
+    expect(details).toMatch(/2 requirements to check.*offers Computer science.*directly into the major/);
+    expect(details).not.toMatch(/\bopen\b/);
+    expect(markup).not.toMatch(/workload|class sizes|social scene|intensity|worth checking/i);
+  });
+
+  it("keeps confirmed conflicts outside disclosures and labels a single unresolved must-have", () => {
+    const markup = renderCard([
+      answer("LIST_SIZE", ["small"], "requirement"),
+      answer("LIST_SETTING", ["big_city"], "requirement"),
+    ]);
+    const [visible, details] = markup.split("<details");
+    expect(visible).toMatch(/Outside your requirements.*7,275 undergraduates/);
+    expect(visible.match(/7,275 undergraduates/g)).toHaveLength(1);
+    expect(visible).not.toMatch(/city size|Other differences/);
+    expect(details).toMatch(/1 requirement to check.*city size/);
+    expect(details).not.toContain("undergraduates");
+  });
+
+  it("leaves missing values and guessed personal costs out of the highlights", () => {
+    const campus = college(2, { institution_type: "Unknown", locale_type: "Unknown" });
+    const list = listProfile([answer("LIST_COST", ["need_aid"]), answer("LIST_SETTING", ["rural"])]);
+    const fit = scoreCollegeWithListProfile(null, campus, list, null);
+    const markup = renderToStaticMarkup(createElement(CardFit, { college: { ...campus, ...fit }, field: null }));
+    expect(markup).not.toMatch(/unknown|Other differences|calculator|<details/i);
+    expect(markup.match(/\$35,000/g)).toHaveLength(1);
+  });
+
+  it("caps highlights at four, shows each fact once and omits empty disclosures", () => {
+    const markup = renderCard([
+      answer("LIST_TYPE", ["private"]), answer("LIST_SIZE", ["medium"]),
+      answer("LIST_REGIONS", ["south"]), answer("LIST_SETTING", ["small_city"]),
+      answer("LIST_CLASSES", ["mix"]),
+    ]);
+    expect(markup.match(/<li>/g)).toHaveLength(4);
+    expect(markup.match(/7,275 undergraduates/g)).toHaveLength(1);
+    expect(markup).not.toMatch(/<details|class sizes|graduation rate/);
   });
 });

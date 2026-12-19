@@ -1950,6 +1950,7 @@ export async function getCollegeRecommendations(studentId: string) {
           .map((c) => ({ id: c.id, name: c.name, state_region: c.state_region, score: c.score, reasons: c.excludedReasons, namedByStudent: c.namedByStudent })),
       },
       interviewVersion: 3 as const,
+      hasWrittenDealbreakers: list.hasWrittenDealbreakers,
     };
   }
 
@@ -2057,6 +2058,7 @@ export async function getStudentResearch(ids: string[], options?: SimilarRequest
   if (!normalized.every((id) => schools.has(id))) return null;
   return {
     unlocked: data.unlocked,
+    hasWrittenDealbreakers: data.hasWrittenDealbreakers,
     alternatives: data.alternatives,
     schools: normalized.map((id) => ({
       college: schools.get(id)!,
@@ -2126,11 +2128,13 @@ async function loadStudentExplore(
   }
 
   const list = listProfile(unlocked ? answers : []);
+  // A written note alone gives us nothing to match against the catalog.
+  const hasListAnswers = Object.values(list.answers).some((answer) => answer.options.length > 0);
   const listedIds = new Set(listed.map((r) => r.college_id as string));
   const requests = suggestions as StudentCollegeSuggestion[];
   const requestedIds = new Set(requests.map((row) => row.college_id));
   const card = (college: CatalogCollege) => exploreCard(college,
-    list.hasAny ? scoreCollegeWithListProfile(profile, college, list, homeState) : undefined
+    hasListAnswers ? scoreCollegeWithListProfile(profile, college, list, homeState) : undefined
   );
   // Search pages score only visible rows. Recommendations must consider every
   // eligible campus before selecting the first twelve.
@@ -2148,7 +2152,7 @@ async function loadStudentExplore(
   // A balance link is for discovering new options. Require evidence from
   // an actual answer or a related degree, not just a positive test or
   // graduation-rate signal. Filter before ranking the full eligible pool.
-  const candidates = list.hasAny && !browsing ? catalog.filter((c) =>
+  const candidates = hasListAnswers && !browsing ? catalog.filter((c) =>
     c.scorecard_synced_at && (focus
       ? !known.has(c.id) && inAdmitRateRange(c.acceptance_rate, focus)
       : !listedIds.has(c.id))
@@ -2160,7 +2164,8 @@ async function loadStudentExplore(
     unlocked,
     answeredCount: answers.filter((a) => LIST_STAGE_KEYS.has(a.question_key) && !answerIsOutdated(a) && a.state !== "deferred").length,
     totalCount: LIST_STAGE_KEYS.size,
-    hasListAnswers: list.hasAny,
+    hasListAnswers,
+    hasWrittenDealbreakers: list.hasWrittenDealbreakers,
     suggested: picks.filter((c) => !c.unverifiedRequirements.length),
     toVerify: picks.filter((c) => c.unverifiedRequirements.length),
     browsing,
