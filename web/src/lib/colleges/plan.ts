@@ -121,3 +121,30 @@ export function sortCollegePlan(rows: CollegePlanRow[], sort: string) {
     return alpha.compare(left, right) || byName;
   });
 }
+
+/**
+ * The list as a whole, for the summary cards above it: how far applications
+ * and writing have come, and the deadline to act on next. An overdue open
+ * deadline is "next" until the application is submitted, so it stays in
+ * front of the student.
+ */
+export function summarizeCollegePlan(rows: CollegePlanRow[]) {
+  const withApplication = rows.filter((row) => row.application);
+  const dated = withApplication
+    .filter((row) => row.application?.deadline)
+    .sort((a, b) =>
+      a.application!.deadline!.date.localeCompare(b.application!.deadline!.date) || a.name.localeCompare(b.name));
+  const next = dated[0];
+  return {
+    total: rows.length,
+    applications: withApplication.length,
+    submitted: withApplication.filter((row) => !row.application!.open).length,
+    writing: rows.reduce(
+      (sum, row) => ({ ready: sum.ready + (row.writing?.ready ?? 0), total: sum.total + (row.writing?.total ?? 0) }),
+      { ready: 0, total: 0 },
+    ),
+    nextDeadline: next ? { name: next.name, href: next.application!.href, ...next.application!.deadline! } : null,
+  };
+}
+
+export type CollegePlanSummary = ReturnType<typeof summarizeCollegePlan>;

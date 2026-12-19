@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CollegePlan } from "@/app/(student-portal)/student-colleges/college-plan";
 import { ApplicationCard } from "@/components/applications/application-card";
-import { buildCollegePlan, sortCollegePlan } from "@/lib/colleges/plan";
+import { buildCollegePlan, sortCollegePlan, summarizeCollegePlan } from "@/lib/colleges/plan";
 import { PLAN_HREF, researchBackLink } from "@/lib/colleges/research-links";
 
 vi.mock("@/lib/actions/saved-colleges", () => ({ saveCollegePlan: vi.fn() }));
@@ -47,6 +47,20 @@ describe("student college planning", () => {
       category: "Unclassified", status: "Applying", researching: false, interest: null,
       questions: "", round: null, application: null, writing: null,
     });
+  });
+
+  it("summarizes the list: the earliest open deadline comes first, submitted applications and ready essays are counted", () => {
+    const later = { ...school, id: "later", college_id: "later-catalog", colleges: { name: "River University" } };
+    const sent = { ...school, id: "sent", college_id: "sent-catalog", colleges: { name: "Hill College" } };
+    const rows = buildCollegePlan([school, later, sent, { ...school, id: "bare", college_id: "bare-catalog" }], [], [
+      { ...app, deadline_at: "2027-01-15T00:00:00+00:00", deadline_source: "explicit" },
+      { ...app, id: "app2", student_college_id: later.id, college_id: later.college_id, deadline_at: "2027-01-02T00:00:00+00:00" },
+      { ...app, id: "app3", student_college_id: sent.id, college_id: sent.college_id, stage: "submitted", submitted_at: "2026-12-01T00:00:00Z" },
+    ], [essay, { ...essay, application_id: "app2", student_college_id: later.id, status: "draft" }], today);
+    const summary = summarizeCollegePlan(rows);
+    expect(summary).toMatchObject({ total: 4, applications: 3, submitted: 1, writing: { ready: 1, total: 2 } });
+    expect(summary.nextDeadline).toMatchObject({ name: "River University", date: "2027-01-02", href: "/student-applications#application-app2" });
+    expect(summarizeCollegePlan([])).toMatchObject({ total: 0, applications: 0, nextDeadline: null, writing: { ready: 0, total: 0 } });
   });
 
   it("does not prompt writing for unlinked colleges marked applied", () => {

@@ -12,6 +12,12 @@ After Stage 1, the link opens **Explore** with published schoolwide admit rates 
 
 Explore ranks up to 12 new schools in the selected range using the usual fit rules. Each needs a matching Stage 1 choice or a historical degree related to a field the student selected. A test score or graduation rate alone is insufficient. The same exclusions as similar colleges apply, and unresolved requirements stay visible on the cards. Opening a profile or comparison preserves the selected range on return. Regular search and recommendations remain available separately.
 
+## List progress
+
+**On my list** opens with four cards built from the same student-facing rows as the Planning view (`buildCollegePlan`, summarized by `summarizeCollegePlan` in `web/src/lib/colleges/plan.ts`): colleges on the list, the next open application deadline, applications submitted, and essays approved or final. The deadline, applications and writing cards link to that application, **Applications** and **Essay planning**. An overdue open deadline stays "next" until the application is submitted.
+
+In the Cards layout, each college with a linked application or assigned writing shows its deadline, application stage with checklist progress, the next application step (final review, follow-through, or decision) and writing progress, each linking to where the student works on it. A college with neither shows only its research links. Interest ratings and open questions stay in the Planning view.
+
 ## How alternatives are chosen
 
 Ordinary profiles read one catalog record. Comparisons read two to four. Only opening the similar panel loads a full, paginated catalog for that profile. Selection runs on the server. The browser receives the displayed results, never the whole catalog or a list of raw interview answers.

@@ -4,8 +4,12 @@ import { balanceHref, PLAN_HREF, profileHref } from "@/lib/colleges/research-lin
 import { ADMIT_RATE_RANGES, displayCategory, listGuidance } from "@/lib/colleges/list-guidance";
 import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
 import { CollegePlan } from "./college-plan";
+import { CollegeCardProgress, CollegeListSummary } from "@/components/colleges/college-next-steps";
+import { summarizeCollegePlan } from "@/lib/colleges/plan";
+import { QuickLinks } from "@/components/ui/quick-links";
 import { CollegeListTabs, CounselorRequests, SavedColleges, SavedPlanSummary } from "./college-research";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/link-button";
@@ -63,7 +67,10 @@ type CollegeList = NonNullable<Awaited<ReturnType<typeof getStudentCollegeList>>
 
 export default async function StudentCollegesPage({ searchParams }: Props) {
   const { tab, view } = await searchParams;
-  const data = await getStudentCollegeList(tab === "list" && view === "plan");
+  // Application and writing progress feed both layouts of "On my list" (the
+  // summary and each card's next steps), so read it unless another tab was
+  // asked for by name.
+  const data = await getStudentCollegeList(tab !== "saved" && tab !== "counselor");
   if (!data) redirect("/sign-in");
 
   const { listed, suggestions, saved, unlocked } = data;
@@ -92,20 +99,26 @@ export default async function StudentCollegesPage({ searchParams }: Props) {
           <CounselorRequests suggestions={suggestions} listIds={listIds} unlocked={unlocked}
             savedIds={new Set(researching.map((s) => s.college_id))} />
         ) : (
-          <OfficialList data={active} removed={removed} notes={saved} unlocked={unlocked} plan={data.plan} />
+          <OfficialList data={active} removed={removed} notes={saved} unlocked={unlocked}
+            progress={data.plan} planning={view === "plan"} />
         )}
       </div>
     </PageShell>
   );
 }
 
-async function OfficialList({ data, removed, notes, unlocked, plan }: {
-  plan: CollegeList["plan"];
+async function OfficialList({ data, removed, notes, unlocked, progress, planning }: {
+  /** Student-facing application and writing progress for each listed college. */
+  progress: CollegeList["plan"];
+  /** The sortable planning layout instead of cards. */
+  planning: boolean;
   data: CollegeList["listed"];
   removed: CollegeList["listed"];
   notes: CollegeList["saved"];
   unlocked: boolean;
 }) {
+  const plan = planning ? progress : null;
+  const progressById = new Map((progress ?? []).map((row) => [row.id, row]));
   const byCollege = new Map(notes.map((note) => [note.college_id, note]));
   // Anonymized firm history at each listed college (fix plan 13.2).
   const collegeIds = data.map((item) => item.college_id as string);
@@ -139,6 +152,7 @@ async function OfficialList({ data, removed, notes, unlocked, plan }: {
         />
       ) : (
         <div className="space-y-8">
+          {progress && <CollegeListSummary summary={summarizeCollegePlan(progress)} />}
           <CollegeBalance counts={counts}>
             {guidance && (
               <div className="mt-3 space-y-2 border-t border-gray-100 pt-3 text-sm text-gray-700">
@@ -153,12 +167,22 @@ async function OfficialList({ data, removed, notes, unlocked, plan }: {
               </div>
             )}
           </CollegeBalance>
-          <nav aria-label="College list layout" className="flex flex-wrap gap-2">
-            <LinkButton href="/student-colleges?tab=list" size="sm" variant={plan ? "outline" : "primary"}
-              prefetch={false} aria-current={!plan ? "page" : undefined}>Cards</LinkButton>
-            <LinkButton href={PLAN_HREF} size="sm" variant={plan ? "primary" : "outline"}
-              prefetch={false} aria-current={plan ? "page" : undefined}>Planning view</LinkButton>
-          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label="College list layout" className="pill-tabs">
+              <Link href="/student-colleges?tab=list" className="pill-tab" prefetch={false}
+                aria-current={!plan ? "page" : undefined}>Cards</Link>
+              <Link href={PLAN_HREF} className="pill-tab" prefetch={false}
+                aria-current={plan ? "page" : undefined}>Planning view</Link>
+            </nav>
+            <QuickLinks
+              label="Related pages"
+              links={[
+                { href: "/student-applications", label: "Applications", icon: "applications", prefetch: false },
+                { href: "/student-readiness", label: "Application readiness", icon: "readiness", prefetch: false },
+                { href: "/student-essays/planning", label: "Essay planning", icon: "essayPlanning", prefetch: false },
+              ]}
+            />
+          </div>
           {plan ? <CollegePlan rows={plan} /> : sortedCategories.map((category) => {
             const items = grouped[category];
             return (
@@ -210,6 +234,7 @@ async function OfficialList({ data, removed, notes, unlocked, plan }: {
                           </>
                         }
                       >
+                        {progressById.has(item.id) && <CollegeCardProgress row={progressById.get(item.id)!} />}
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                           <ArrowLink prefetch={false} href={profileHref(c.id, "/student-colleges?tab=list")}>Research profile</ArrowLink>
                           <CompareToggle collegeId={c.id} collegeName={c.name} />
