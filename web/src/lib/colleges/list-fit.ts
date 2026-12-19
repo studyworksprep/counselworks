@@ -1,6 +1,8 @@
 import { questionFor } from "../interview/template";
 import type { ListAnswer, ListProfile } from "../interview/list-profile";
 import type { RecommendationProfile, ScorableCollege } from "./recommendation";
+import { campusSetting, settingLabel, settingVerdict } from "./ipeds-locale";
+import { PROGRAM_YEAR } from "./ipeds-programs";
 import { listSignals } from "./list-signals";
 
 /**
@@ -108,10 +110,6 @@ function labels(key: string, ids: string[]) {
   const q = questionFor(key, "student");
   return ids.map((id) => q?.options?.find((o) => o.id === id)?.label ?? id).join("; ");
 }
-function campusSetting(value: string | null | undefined) {
-  const setting = value?.trim().toLowerCase();
-  return setting && ["city", "suburb", "town", "rural"].includes(setting) ? setting : null;
-}
 function sizeBand(size: number) {
   return size < 2000 ? "xs" : size < 5000 ? "small" : size < 15000 ? "medium" : size < 30000 ? "large" : "xl";
 }
@@ -129,18 +127,8 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       const band = sizeBand(c.undergraduate_size);
       return { status: picks.includes(band) ? "match" : "mismatch", reason: `${c.undergraduate_size.toLocaleString("en-US")} undergraduates (${labels(a.questionKey, [band])}).` };
     }
-    case "LIST_SETTING": {
-      const locale = campusSetting(c.locale_type);
-      if (!locale) return { status: "unknown", reason: "Campus setting is not in the catalog." };
-      const fits = locale === "city" ? ["big_city", "small_city"] : locale === "suburb" ? ["suburb"] : locale === "rural" ? ["rural"] : [];
-      if (a.importance === "requirement" && locale === "city" && picks.includes("big_city") !== picks.includes("small_city"))
-        return { status: "verify", reason: "Check the city size. The catalog only identifies a city campus." };
-      if (picks.some((p) => fits.includes(p)))
-        return { status: "match", reason: locale === "city" ? "City campus. The catalog does not yet say how big the city is." : `${c.locale_type} campus.` };
-      if (picks.includes("college_town") && (locale === "city" || locale === "town"))
-        return { status: "verify", reason: `Check whether ${name} is in a college town. Federal data calls it "${c.locale_type}", which can mean a small city or a remote town.` };
-      return { status: "mismatch", reason: `${c.locale_type} campus.` };
-    }
+    case "LIST_SETTING":
+      return settingVerdict(c, picks);
     case "LIST_REGIONS": {
       if (!state || !REGION_OF_STATE[state]) return { status: "unknown", reason: "The catalog can’t confirm a match to your preferred regions." };
       return { status: picks.includes(REGION_OF_STATE[state]) ? "match" : "mismatch", reason: `In ${state} (${labels(a.questionKey, [REGION_OF_STATE[state]])}).` };
@@ -209,16 +197,16 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
     case "LIST_CLASSES":
       return { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
     case "LIST_SATURDAY": {
-      const locale = campusSetting(c.locale_type);
+      const locale = campusSetting(c);
       if (a.importance === "requirement") return { status: "verify", reason: `Check weekend life at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
       const city = picks.includes("city"), outdoors = picks.includes("outdoors");
       const cityFit = locale === "city", outdoorsFit = locale === "rural" || locale === "town";
       if ((city && cityFit) || (outdoors && outdoorsFit))
-        return { status: "match", reason: city && cityFit ? `${c.locale_type} campus, with a city nearby.` : `${c.locale_type} campus, closer to the outdoors.` };
+        return { status: "match", reason: city && cityFit ? `${settingLabel(c)} campus.` : `${settingLabel(c)}, closer to the outdoors.` };
       const open = picks.filter((p) => !["city", "outdoors", "friends", "activity"].includes(p));
       if (open.length)
         return { status: "verify", reason: `Check the social scene at ${name}: ${labels(a.questionKey, open).toLowerCase()}.` };
-      if ((city || outdoors) && locale) return { status: "mismatch", reason: `${c.locale_type} campus.` };
+      if ((city || outdoors) && locale) return { status: "mismatch", reason: `${settingLabel(c)} campus.` };
       return { status: "flexible", reason: "These fit most campuses; no ranking effect." };
     }
     case "LIST_GREEK":
@@ -254,6 +242,29 @@ export function scoreCollegeWithListProfile(
     if (a.unsure) continue;
     // Written deal-breakers have no structured criterion and are reviewed once for the list.
     if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
+    const criterion = a.criterion ?? "activities";
+    const factor = priorityFactor(list.priorities, AREA_OF_CRITERION[criterion] ?? "");
+    const weight = Math.round(BASE_WEIGHT[a.importance] * factor);
+    const source = {
+      questionKey: a.questionKey, answerId: a.answerId, revision: a.revision, version: a.version,
+      criterion, importance: a.importance,
+    };
+    // One question can have up to three choices. Score it at most once and
+    // keep checks for the remaining fields separate from the positive evidence.
+    if (a.questionKey === "LIST_FIELDS" && base.programs.reported.length) {
+      const { reported, unresolved } = base.programs;
+      const points = Math.round(weight * reported.length / a.options.length);
+      score += points;
+      comparisons.push({
+        ...source, status: "match", points,
+        reason: `Bachelor’s ${reported.length === 1 ? "program" : "programs"} · ${reported.join(" · ")} (IPEDS ${PROGRAM_YEAR}).`,
+      });
+      if (unresolved.length) {
+        const check = evaluate({ ...a, options: unresolved }, college, homeState);
+        if (check) comparisons.push({ ...source, ...check, points: 0 });
+      }
+      continue;
+    }
     const verdict =
       a.questionKey === "LIST_ACTIVITIES"
         ? a.options.length && !a.options.includes("flexible")
@@ -261,9 +272,6 @@ export function scoreCollegeWithListProfile(
           : null
         : evaluate(a, college, homeState);
     if (!verdict) continue;
-    const criterion = a.criterion ?? "activities";
-    const factor = priorityFactor(list.priorities, AREA_OF_CRITERION[criterion] ?? "");
-    const weight = Math.round(BASE_WEIGHT[a.importance] * factor);
     // Avoided regions only ever subtract; nothing is earned for being elsewhere.
     const points = verdict.status === "match" ? weight : verdict.status === "mismatch" ? -weight : 0;
     score += points;
@@ -271,7 +279,7 @@ export function scoreCollegeWithListProfile(
       requirementMismatches++;
       excludedReasons.push(verdict.reason);
     }
-    comparisons.push({ questionKey: a.questionKey, answerId: a.answerId, revision: a.revision, version: a.version, criterion, importance: a.importance, status: verdict.status, points, reason: verdict.reason });
+    comparisons.push({ ...source, ...verdict, points });
   }
   // Priorities that read catalog outcome data directly.
   const rankAnswer = list.answers.LIST_PRIORITIES;

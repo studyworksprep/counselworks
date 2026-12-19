@@ -1,4 +1,4 @@
-import { filterParams, parseFilters, type StudentFilters } from "./student-filters";
+import { filterParams, parseFilters, type StudentFilters } from "./filter-params";
 import type { BalanceFocus } from "./list-guidance";
 
 export const PLAN_HREF = "/student-colleges?tab=list&view=plan";
