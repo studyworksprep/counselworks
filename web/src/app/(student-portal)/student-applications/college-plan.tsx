@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, useTransition } from "react";
+import { useState } from "react";
 import { CompareToggle } from "@/components/colleges/comparison-picker";
-import { Button } from "@/components/ui/button";
+import { PrivatePlanForm } from "@/components/colleges/private-plan-form";
 import { Select } from "@/components/ui/select";
 import { StatusIcon } from "@/components/ui/status-chip";
-import { Textarea } from "@/components/ui/textarea";
-import { saveCollegePlan } from "@/lib/actions/saved-colleges";
 import { sortCollegePlan, type CollegePlanRow } from "@/lib/colleges/plan";
 import { PLAN_HREF, profileHref } from "@/lib/colleges/research-links";
 import { formatCalendarDate } from "@/lib/utils";
@@ -19,45 +17,7 @@ const sorts = [
   { value: "round", label: "Round (A–Z)" },
   { value: "name", label: "College name" },
 ];
-const ratings = [
-  { value: "", label: "Unrated" },
-  { value: "1", label: "1 – Low" },
-  { value: "2", label: "2" },
-  { value: "3", label: "3" },
-  { value: "4", label: "4" },
-  { value: "5", label: "5 – High" },
-];
-
 function PrivatePlan({ row }: { row: CollegePlanRow }) {
-  const id = useId();
-  const [pending, start] = useTransition();
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const original = { interest: row.interest?.toString() ?? "", questions: row.questions, revision: row.revision };
-  // Keep the original revision with unsaved edits through sorts and refreshes.
-  const [draft, setDraft] = useState<typeof original | null>(null);
-  const fields = draft ?? original;
-  function edit(change: Partial<Pick<typeof fields, "interest" | "questions">>) {
-    setSaved(false);
-    setDraft({ ...fields, ...change });
-  }
-  function submit() {
-    if (!draft) return;
-    const form = new FormData();
-    form.set("college_id", row.collegeId);
-    if (draft.revision) form.set("updated_at", draft.revision);
-    form.set("private_interest", draft.interest);
-    form.set("open_questions", draft.questions.trim());
-    setError("");
-    start(async () => {
-      const result = await saveCollegePlan(form);
-      if ("error" in result) setError(result.error);
-      else {
-        setDraft(null);
-        setSaved(true);
-      }
-    });
-  }
   return (
     <details className="mt-2">
       <summary className="cursor-pointer py-1 text-sm font-medium text-primary-700">
@@ -66,22 +26,7 @@ function PrivatePlan({ row }: { row: CollegePlanRow }) {
           <span className="mt-1 line-clamp-1 whitespace-pre-wrap font-normal text-gray-700">{row.questions}</span>
         )}
       </summary>
-      <form className="inset mt-2 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-        onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <Select id={id} label={`My interest in ${row.name}`} options={ratings} disabled={pending}
-          value={fields.interest} onChange={(event) => edit({ interest: event.target.value })} />
-        <Textarea id={`${id}-questions`} label={`Open questions about ${row.name}`} rows={2} maxLength={2000}
-          placeholder="What do you still want to find out?" disabled={pending} value={fields.questions}
-          onChange={(event) => edit({ questions: event.target.value })} />
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <Button type="submit" size="sm" loading={pending}
-            disabled={fields.interest === original.interest && fields.questions.trim() === original.questions}>Save plan</Button>
-          {draft && <Button type="button" variant="ghost" size="sm" disabled={pending}
-            onClick={() => { setDraft(null); setError(""); }}>Cancel</Button>}
-          {saved && <span role="status">Saved privately</span>}
-          {error && <span role="alert" className="text-danger-700">{error}</span>}
-        </div>
-      </form>
+      <PrivatePlanForm row={row} className="mt-2" />
     </details>
   );
 }

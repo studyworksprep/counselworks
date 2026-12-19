@@ -10,7 +10,8 @@ import {
   CollegeCategoryHeading,
   PortalCollegeCard,
 } from "@/components/colleges/portal-college-card";
-import { COLLEGE_LIST_CATEGORIES } from "@/lib/constants/colleges";
+import { COLLEGE_BALANCE_CATEGORIES } from "@/lib/constants/colleges";
+import { displayCategory } from "@/lib/colleges/list-guidance";
 
 interface CollegeType {
   id: string;
@@ -24,7 +25,9 @@ interface CollegeType {
   usnews_national_rank: number | null;
 }
 
-const categoryOrder: string[] = COLLEGE_LIST_CATEGORIES.map((c) => c.value);
+// Includes "unclassified": a college the student added themself shows to the
+// family before the counselor gives it a category.
+const categoryOrder: string[] = COLLEGE_BALANCE_CATEGORIES.map((c) => c.value);
 
 export default async function FamilyCollegesPage() {
   const data = await getParentCollegeLists();
@@ -87,7 +90,7 @@ export default async function FamilyCollegesPage() {
             // Group this student's colleges by category
             const grouped: Record<string, typeof studentColleges> = {};
             for (const item of studentColleges) {
-              const cat = item.category ?? "target";
+              const cat = displayCategory(item.category);
               if (!grouped[cat]) grouped[cat] = [];
               grouped[cat].push(item);
             }

@@ -295,6 +295,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    id: randomUUID(), name: `${name} College ${suffix}`, slug: `plan-${name.toLowerCase()}-${student}`,
   }));
   const [research, applying, removed] = schools;
+  // In the catalog only: the student adds it and starts its application.
+  const extra = { id: randomUUID(), name: `Dogwood College ${suffix}`, slug: `plan-dogwood-${student}` };
   const listIds = schools.map(() => randomUUID()), app = randomUUID();
   const author = { firm_id: firm, student_id: student, created_by_user_id: counselor, updated_by_user_id: counselor };
   const owner = { firm_id: firm, student_id: student, user_id: studentUser };
@@ -302,7 +304,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
   const staffNote = `Counselor assessment ${suffix}`, hiddenTitle = `Staff draft ${suffix}`, body = `Private writing ${suffix}`;
   const familyContext = await browser.newContext();
   try {
-   await done(await db.from("colleges").insert(schools));
+   await done(await db.from("colleges").insert([...schools, extra]));
    await done(await db.from("student_colleges").insert(schools.map((school, i) => ({
     ...author, id: listIds[i], college_id: school.id, category: "target", status: ["considering", "applying", "removed"][i],
     interest_level: 5, counselor_fit_rating: 3, notes: staffNote,
@@ -357,20 +359,63 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(input).toHaveValue(questions);
    const html = await page.content();
    for (const privateText of [staffNote, hiddenTitle, body]) expect(html).not.toContain(privateText);
+   // The big-picture list: the student's own order is saved privately, and a
+   // row opens the full card (with the private note) in a side panel.
    await page.goto("/student-colleges?tab=list");
+   const board = page.getByTestId("college-list-board");
+   await expect(board.getByRole("link", { name: research.name, exact: true })).toBeVisible();
+   await expect(board.getByRole("link", { name: removed.name, exact: true })).toHaveCount(0);
+   const down = board.getByRole("button", { name: `Move ${research.name} down`, exact: true });
+   await (await down.isEnabled() ? down : board.getByRole("button", { name: `Move ${research.name} up`, exact: true })).click();
+   await expect(board.getByRole("status")).toHaveText("Order saved");
+   await expect.poll(async () => (await db.from("student_saved_colleges").select("note, list_position")
+    .match({ ...owner, college_id: research.id }).single()).data).toMatchObject({ note, list_position: expect.any(Number) });
+   await board.getByLabel("Sort by").selectOption("name");
+   await board.getByRole("button", { name: `Show details for ${research.name}`, exact: true }).click();
+   const details = page.getByRole("dialog", { name: `${research.name} details`, exact: true });
+   await expect(details.getByText(note, { exact: true })).toBeVisible();
+   await details.getByRole("button", { name: "Close", exact: true }).click();
+   await expect(details).toHaveCount(0);
+   // Add a college without leaving the page, then send it to Applications.
+   await page.getByRole("button", { name: "Add college", exact: true }).click();
+   const adder = page.getByRole("dialog", { name: "Add a college to your list", exact: true });
+   await adder.getByLabel("Search colleges").fill(extra.name);
+   await adder.getByRole("button", { name: `Add ${extra.name}`, exact: true }).click();
+   await expect(adder.getByRole("status")).toHaveText("Added");
+   await adder.getByRole("button", { name: "Done", exact: true }).click();
+   const added = { firm_id: firm, student_id: student, college_id: extra.id };
+   await expect.poll(async () => (await db.from("student_colleges").select("category, status, created_by_user_id")
+    .match(added).maybeSingle()).data).toEqual({ category: "unclassified", status: "researching", created_by_user_id: studentUser });
+   await expect(board.getByRole("link", { name: extra.name, exact: true })).toBeVisible();
+   await board.getByRole("button", { name: `Start application to ${extra.name}`, exact: true }).click();
+   const starter = page.getByRole("dialog", { name: `Start your application to ${extra.name}`, exact: true });
+   await starter.getByLabel("Application round").selectOption("ea");
+   await starter.getByRole("button", { name: "Start application", exact: true }).click();
+   await expect(page).toHaveURL(/\/student-applications#application-[0-9a-f-]+$/);
+   await expect.poll(async () => (await db.from("applications").select("application_type, stage, deadline_source, created_by_user_id")
+    .match(added).maybeSingle()).data).toEqual({ application_type: "ea", stage: "not_started", deadline_source: "estimate", created_by_user_id: studentUser });
+   await expect.poll(async () => new Set((await db.from("notifications").select("kind").eq("firm_id", firm)
+    .like("title", `%${extra.name}%`)).data?.map((row) => row.kind))).toEqual(new Set(["student_added_college", "student_started_application"]));
+   await page.goto("/student-colleges?tab=list");
+   await page.getByRole("link", { name: "Cards", exact: true }).click();
    await expect(page.getByText(note, { exact: true })).toBeVisible();
 
    const parent = await familyContext.newPage();
    await signInAs(parent, emails.parent1, "/family-colleges");
    await expect(parent.getByRole("link", { name: research.name, exact: true })).toBeVisible();
+   // The college the student added shows to the family before it has a category.
+   await expect(parent.getByRole("link", { name: extra.name, exact: true })).toBeVisible();
    const familyHtml = await parent.content();
    for (const privateText of [questions, note, "private_interest"]) expect(familyHtml).not.toContain(privateText);
   } finally {
    await familyContext.close();
    await done(await db.from("essay_drafts").delete().eq("firm_id", firm).eq("application_id", app));
    await done(await db.from("applications").delete().eq("firm_id", firm).eq("id", app));
+   await done(await db.from("notifications").delete().eq("firm_id", firm).like("title", `%${extra.name}%`));
+   await done(await db.from("applications").delete().eq("firm_id", firm).eq("college_id", extra.id));
+   await done(await db.from("student_colleges").delete().eq("firm_id", firm).eq("college_id", extra.id));
    await done(await db.from("student_colleges").delete().eq("firm_id", firm).in("id", listIds));
-   await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
+   await done(await db.from("colleges").delete().in("id", [...schools, extra].map((s) => s.id)));
   }
  });
  test("a college-list question keeps its choices and sharing together on mobile",async({page})=>{
