@@ -1,4 +1,5 @@
 import { StatusChip } from "@/components/ui/status-chip";
+import { Icon } from "@/components/ui/icon";
 import type { ExploreCollege } from "@/lib/db/queries";
 import { humanizeToken } from "@/lib/utils";
 
@@ -22,8 +23,9 @@ function size(v: number | null) {
 
 export function WrittenDealbreakers() {
   return (
-    <p className="text-sm text-gray-700">
-      Review your written deal-breakers with your counselor. They don’t filter these results.
+    <p className="inset flex items-start gap-2 text-sm text-gray-700">
+      <Icon name="warning" className="mt-0.5 h-4 w-4 text-warning-700" />
+      <span>Review your written deal-breakers with your counselor. They don’t filter these results.</span>
     </p>
   );
 }
@@ -31,11 +33,11 @@ export function WrittenDealbreakers() {
 export function RequirementChecks({ reasons }: { reasons: string[] }) {
   if (!reasons.length) return null;
   return (
-    <details className="border-t border-gray-100 text-sm">
-      <summary className="py-2 font-semibold text-primary-800 hover:underline">
+    <details className="rounded-xl bg-warning-50 px-3 text-sm">
+      <summary className="cursor-pointer py-2 font-semibold text-warning-700 hover:underline">
         {reasons.length} {reasons.length === 1 ? "requirement" : "requirements"} to check
       </summary>
-      <ul className="list-disc space-y-1 pl-5 text-gray-700">
+      <ul className="list-disc space-y-1 pb-2.5 pl-5 text-gray-700">
         {reasons.map((reason, i) => <li key={i}>{reason}</li>)}
       </ul>
     </details>
@@ -84,10 +86,17 @@ export function CardFit({ college, field }: { college: Card; field: string | nul
   ].filter(Boolean);
   return (
     <>
+      {facts.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Key facts">
+          {facts.map((fact) => (
+            <li key={String(fact)} className="rounded-full bg-canvas px-2.5 py-1 text-xs font-medium text-gray-700">{fact}</li>
+          ))}
+        </ul>
+      )}
       {college.excludedReasons.length > 0 && (
-        <div className="inset text-sm">
+        <div className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-sm">
           <StatusChip tone="problem">Outside your requirements</StatusChip>
-          <ul className="mt-1 space-y-1 text-gray-700">
+          <ul className="mt-1.5 space-y-1 text-gray-700">
             {college.excludedReasons.map((reason, i) => <li key={i}>{reason}</li>)}
           </ul>
         </div>
@@ -98,17 +107,24 @@ export function CardFit({ college, field }: { college: Card; field: string | nul
       {fits.length > 0 && (
         <div className="text-sm">
           <p className="eyebrow">Why it’s worth a look</p>
-          <ul className="mt-1 space-y-1 text-gray-700">
-            {fits.map((reason) => <li key={reason}>{reason}</li>)}
+          <ul className="mt-1.5 space-y-1.5 text-gray-700">
+            {fits.map((reason) => (
+              <li key={reason} className="flex items-start gap-2">
+                <Icon name="check" className="mt-0.5 h-4 w-4 text-success-700" /><span>{reason}</span>
+              </li>
+            ))}
           </ul>
         </div>
       )}
-      {facts.length > 0 && <p className="text-sm text-gray-600">{facts.join(" · ")}</p>}
       {differences.length > 0 && (
         <div className="text-sm">
           <p className="eyebrow">Other differences</p>
-          <ul className="mt-1 space-y-1 text-gray-700">
-            {differences.map((item) => <li key={item.questionKey}>{item.reason}</li>)}
+          <ul className="mt-1.5 space-y-1.5 text-gray-700">
+            {differences.map((item) => (
+              <li key={item.questionKey} className="flex items-start gap-2">
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gray-400" /><span>{item.reason}</span>
+              </li>
+            ))}
           </ul>
         </div>
       )}

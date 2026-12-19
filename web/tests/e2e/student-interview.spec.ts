@@ -297,6 +297,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
   const [research, applying, removed] = schools;
   // In the catalog only: the student adds it and starts its application.
   const extra = { id: randomUUID(), name: `Dogwood College ${suffix}`, slug: `plan-dogwood-${student}` };
+  // In the catalog only: the student adds it straight from Explore colleges.
+  const found = { id: randomUUID(), name: `Elmwood College ${suffix}`, slug: `plan-elmwood-${student}` };
   const listIds = schools.map(() => randomUUID()), app = randomUUID();
   const author = { firm_id: firm, student_id: student, created_by_user_id: counselor, updated_by_user_id: counselor };
   const owner = { firm_id: firm, student_id: student, user_id: studentUser };
@@ -304,7 +306,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
   const staffNote = `Counselor assessment ${suffix}`, hiddenTitle = `Staff draft ${suffix}`, body = `Private writing ${suffix}`;
   const familyContext = await browser.newContext();
   try {
-   await done(await db.from("colleges").insert([...schools, extra]));
+   await done(await db.from("colleges").insert([...schools, extra, found]));
    await done(await db.from("student_colleges").insert(schools.map((school, i) => ({
     ...author, id: listIds[i], college_id: school.id, category: "target", status: ["considering", "applying", "removed"][i],
     interest_level: 5, counselor_fit_rating: 3, notes: staffNote,
@@ -396,6 +398,15 @@ test.describe.serial("Student interview and narrative bank",()=>{
     .match(added).maybeSingle()).data).toEqual({ application_type: "ea", stage: "not_started", deadline_source: "estimate", created_by_user_id: studentUser });
    await expect.poll(async () => new Set((await db.from("notifications").select("kind").eq("firm_id", firm)
     .like("title", `%${extra.name}%`)).data?.map((row) => row.kind))).toEqual(new Set(["student_added_college", "student_started_application"]));
+   // A search result in Explore colleges can join the list in one press.
+   await page.goto(`/student-explore?page=1&q=${encodeURIComponent(found.name)}`);
+   const result = page.locator(`article[data-college="${found.id}"]`);
+   await result.getByRole("button", { name: `Add ${found.name} to my list`, exact: true }).click();
+   await expect(result.getByRole("link", { name: "On your list", exact: true })).toBeVisible();
+   await expect.poll(async () => (await db.from("student_colleges").select("category, status, created_by_user_id")
+    .match({ firm_id: firm, student_id: student, college_id: found.id }).maybeSingle()).data)
+    .toEqual({ category: "unclassified", status: "researching", created_by_user_id: studentUser });
+   await expect(page.getByRole("navigation", { name: "My college research" }).getByRole("link", { name: /On my list/ })).toBeVisible();
    await page.goto("/student-colleges?tab=list");
    await page.getByRole("link", { name: "Cards", exact: true }).click();
    await expect(page.getByText(note, { exact: true })).toBeVisible();
@@ -412,10 +423,11 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("essay_drafts").delete().eq("firm_id", firm).eq("application_id", app));
    await done(await db.from("applications").delete().eq("firm_id", firm).eq("id", app));
    await done(await db.from("notifications").delete().eq("firm_id", firm).like("title", `%${extra.name}%`));
+   await done(await db.from("notifications").delete().eq("firm_id", firm).like("title", `%${found.name}%`));
    await done(await db.from("applications").delete().eq("firm_id", firm).eq("college_id", extra.id));
-   await done(await db.from("student_colleges").delete().eq("firm_id", firm).eq("college_id", extra.id));
+   await done(await db.from("student_colleges").delete().eq("firm_id", firm).in("college_id", [extra.id, found.id]));
    await done(await db.from("student_colleges").delete().eq("firm_id", firm).in("id", listIds));
-   await done(await db.from("colleges").delete().in("id", [...schools, extra].map((s) => s.id)));
+   await done(await db.from("colleges").delete().in("id", [...schools, extra, found].map((s) => s.id)));
   }
  });
  test("a college-list question keeps its choices and sharing together on mobile",async({page})=>{
