@@ -632,6 +632,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await savedCard.getByLabel(`Private note for ${schoolName}`).fill(privateNote);
   await savedCard.getByRole("button",{name:"Save note",exact:true}).click();
   await expect(savedCard.getByText(privateNote,{exact:true})).toBeVisible();
+  // The note is stored before the page is read again, so a failure below is a read problem.
+  await expect.poll(async()=> (await db.from("student_saved_colleges").select("note").eq("firm_id",firm).eq("student_id",student).eq("college_id",matchCatalog)).data).toEqual([{note:privateNote}]);
   await page.reload();
   await expect(savedCard).toContainText(privateNote);
   await savedCard.getByRole("link",{name:schoolName,exact:true}).click();
