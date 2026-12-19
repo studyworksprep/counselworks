@@ -4,6 +4,7 @@ import { EssayWritingContext } from "@/components/essays/essay-writing-context";
 import { EssayVersionCompare } from "@/components/essays/essay-version-compare";
 import type { EssayDraftingData } from "@/lib/essays/drafting";
 
+import { WordMeter } from "@/components/essays/word-meter";
 import { EssayPromptSource } from "@/components/essays/prompt-source";
 
 import { useState, useTransition, useCallback, useEffect, useRef } from "react";
@@ -421,7 +422,7 @@ export function EssayEditorClient({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={handleTitleBlur}
-                className="w-full text-xl font-semibold text-gray-900 focus:outline-none"
+                className="w-full font-display text-xl font-bold text-ink-900 focus:outline-none"
                 placeholder="Essay title..."
               />
               <div className="mt-1 flex items-center gap-3 text-xs text-gray-500">
@@ -439,13 +440,13 @@ export function EssayEditorClient({
 
             {/* Prompt */}
             {essay.prompt_text && (
-              <div className="border-b border-gray-100 bg-gray-50 px-6 py-3">
-                <p className="text-xs font-medium text-gray-500 mb-1">
-                  Prompt
-                </p>
-                <p className="text-sm text-gray-700 italic">
-                  {essay.prompt_text}
-                </p>
+              <div className="px-6 pt-4">
+                <div className="inset">
+                  <p className="eyebrow">Prompt</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                    {essay.prompt_text}
+                  </p>
+                </div>
               </div>
             )}
 
@@ -480,18 +481,7 @@ export function EssayEditorClient({
                 {essay.character_count_limit && <span className={`text-sm ${body.length > essay.character_count_limit ? "font-medium text-danger-600" : "text-gray-500"}`}>
                   {body.length} / {essay.character_count_limit} characters{body.length > essay.character_count_limit && " — over limit"}
                 </span>}
-                {wordLimit && (
-                  <div className="w-32 h-1.5 rounded-full bg-gray-200">
-                    <div
-                      className={`h-1.5 rounded-full transition-all ${
-                        overLimit ? "bg-danger-500" : "bg-success-500"
-                      }`}
-                      style={{
-                        width: `${Math.min((wordCount / wordLimit) * 100, 100)}%`,
-                      }}
-                    />
-                  </div>
-                )}
+                {wordLimit && <WordMeter count={wordCount} limit={wordLimit} className="w-32" />}
               </div>
               {hasUnsaved && (
                 <span className="text-xs text-warning-700">Unsaved changes</span>

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { StatCard } from "@/components/cards/stat-card";
+import { WordMeter } from "@/components/essays/word-meter";
 import { Icon, type IconName } from "@/components/ui/icon";
 import type { AreaTone } from "@/components/ui/area-tones";
 import { Badge } from "@/components/ui/badge";
@@ -191,22 +192,6 @@ const STATUS_SUMMARY: Record<string, { icon: IconName; tone: AreaTone }> = {
   final: { icon: "check", tone: "teal" },
 };
 
-/** Word count against its limit: a thin bar that turns red past the limit. */
-function WordProgress({ count, target }: { count: number; target: number }) {
-  const over = count > target;
-  return (
-    <span
-      aria-hidden="true"
-      className="mt-1 block h-1 w-20 overflow-hidden rounded-full bg-gray-200"
-    >
-      <span
-        className={`block h-full rounded-full ${over ? "bg-danger-500" : "bg-primary-600"}`}
-        style={{ width: `${Math.min(100, Math.round((count / target) * 100))}%` }}
-      />
-    </span>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -285,7 +270,7 @@ export function EssaysClient({
             )}
           </span>
           {row.word_count_target ? (
-            <WordProgress count={row.word_count} target={row.word_count_target} />
+            <WordMeter count={row.word_count} limit={row.word_count_target} className="mt-1 w-20" />
           ) : null}
         </span>
       ),
