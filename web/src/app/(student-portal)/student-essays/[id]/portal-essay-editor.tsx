@@ -42,6 +42,7 @@ import {
   type EssayDraftFieldHandle,
 } from "@/components/essays/essay-draft-field";
 import type { EssayFeedbackRow } from "@/lib/db/queries";
+import { WordMeter } from "@/components/essays/word-meter";
 import { EssayPromptSource } from "@/components/essays/prompt-source";
 import { EssayPromptAnalysis } from "@/components/essays/prompt-analysis";
 import { promptQuestionText } from "@/lib/essays/prompt-text";
@@ -342,7 +343,7 @@ export function PortalEssayEditor({
                   </span>
                 </div>
                 {prompt && (
-                  <div className="mt-3">
+                  <div className="inset mt-3">
                     <p className="eyebrow">
                       Prompt
                     </p>
@@ -373,13 +374,13 @@ export function PortalEssayEditor({
               </div>
 
               {finalized && (
-                <p className="border-b border-gray-100 px-5 py-3 text-sm text-gray-500">
+                <p className="callout callout-success mx-5 mt-4">
                   This essay has been finalized by your counselor and is now
                   read-only.
                 </p>
               )}
               {viewOnly && !finalized && (
-                <p className="border-b border-gray-100 px-5 py-3 text-sm text-gray-500">
+                <p className="callout callout-info mx-5 mt-4">
                   Your counselor has made this essay view-only.
                 </p>
               )}
@@ -419,17 +420,7 @@ export function PortalEssayEditor({
                       {wordCount}
                       {limit ? ` / ${limit}` : ""} words
                     </span>
-                    {limit && (
-                      <span className="hidden h-1.5 w-24 rounded-full bg-gray-200 sm:block" aria-hidden="true">
-                        <span
-                          className={cn(
-                            "block h-1.5 rounded-full transition-all",
-                            overWords ? "bg-danger-500" : "bg-success-500",
-                          )}
-                          style={{ width: `${Math.min((wordCount / limit) * 100, 100)}%` }}
-                        />
-                      </span>
-                    )}
+                    {limit && <WordMeter count={wordCount} limit={limit} className="hidden w-24 sm:block" />}
                     {essay.character_count_limit ? (
                       <span className={`text-sm ${overCharacters ? "font-medium text-danger-600" : "text-gray-500"}`}>
                         {body.length} / {essay.character_count_limit} characters{overCharacters && " — over limit"}

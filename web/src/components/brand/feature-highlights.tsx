@@ -1,4 +1,5 @@
 import { Icon, type IconName } from "@/components/ui/icon";
+import { IconTile } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/utils";
 
 const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
@@ -15,11 +16,34 @@ const HIGHLIGHTS: { icon: IconName; title: string; text: string }[] = [
 ];
 
 /**
- * The product's feature areas, for the dark brand panel (`auth-panel`) on
- * the landing page and beside the sign-in form. One list, so the two pages
- * cannot drift. `className` sets the grid columns.
+ * The product's feature areas. One list, so the landing page and the
+ * sign-in frame cannot drift. `tone="dark"` is for the dark brand panel
+ * (`auth-panel`); `tone="light"` draws each area as a bordered tile with
+ * its area color (area-tones.ts), the way the app's own pages do.
+ * `className` sets the grid columns.
  */
-export function FeatureHighlights({ className }: { className?: string }) {
+export function FeatureHighlights({
+  className,
+  tone = "dark",
+}: {
+  className?: string;
+  tone?: "dark" | "light";
+}) {
+  if (tone === "light") {
+    return (
+      <ul className={cn("grid gap-4", className)}>
+        {HIGHLIGHTS.map((h) => (
+          <li key={h.title} className="tile-box flex items-start gap-3 p-4">
+            <IconTile icon={h.icon} />
+            <span>
+              <span className="block text-sm font-semibold text-ink-900">{h.title}</span>
+              <span className="block text-sm text-gray-600">{h.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <ul className={cn("grid gap-x-8 gap-y-5", className)}>
       {HIGHLIGHTS.map((h) => (

@@ -3,8 +3,14 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { StatCard } from "@/components/cards/stat-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { WordMeter } from "@/components/essays/word-meter";
+import { TONE_EDGE, type AreaTone } from "@/components/ui/area-tones";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import { getStudentEssays } from "@/lib/db/queries";
 import { formatDate } from "@/lib/utils";
 import {
@@ -14,7 +20,20 @@ import {
   resolveWordLimit,
 } from "@/lib/constants/essays";
 import { promptQuestionText } from "@/lib/essays/prompt-text";
-import { countWords, groupStudentEssays } from "@/lib/essays/student-list";
+import {
+  STUDENT_ESSAY_GROUPS,
+  countWords,
+  groupStudentEssays,
+  type StudentEssayGroupKey,
+} from "@/lib/essays/student-list";
+
+/** How each group reads on the page: its icon and color, and a short card title. */
+const GROUP_STYLE: Record<StudentEssayGroupKey, { icon: IconName; tone: AreaTone; short: string }> = {
+  needs_you: { icon: "undo", tone: "amber", short: "Needs you" },
+  in_progress: { icon: "edit", tone: "indigo", short: "In progress" },
+  with_counselor: { icon: "preview", tone: "sky", short: "With counselor" },
+  finished: { icon: "approve", tone: "emerald", short: "Finished" },
+};
 
 export default async function StudentEssaysPage() {
   const essays = await getStudentEssays();
@@ -31,27 +50,44 @@ export default async function StudentEssaysPage() {
     >
       {essays.length === 0 ? (
         <Card>
-          <CardContent>
-            <p className="py-4 text-sm text-gray-500">
-              No essays yet. Your counselor will set up essay drafts for you,
-              and they&apos;ll appear here ready to write.
-            </p>
-          </CardContent>
+          <EmptyState
+            icon={<Icon name="essays" className="h-6 w-6" />}
+            title="No essays yet"
+            description="Your counselor will set up essay drafts for you, and they'll appear here ready to write."
+          />
         </Card>
       ) : (
         <div className="space-y-8">
+          {/* Not a list of essays: the cards only count each group and jump
+              to it, so an essay's link appears once on the page. */}
+          <nav aria-label="Essays by stage" className="grid auto-rows-fr grid-cols-2 gap-3 lg:grid-cols-4">
+            {STUDENT_ESSAY_GROUPS.map((group) => {
+              const count = groups.find((g) => g.key === group.key)?.essays.length ?? 0;
+              return (
+                <StatCard
+                  key={group.key}
+                  title={GROUP_STYLE[group.key].short}
+                  value={count}
+                  icon={GROUP_STYLE[group.key].icon}
+                  tone={GROUP_STYLE[group.key].tone}
+                  href={count > 0 ? `#essays-${group.key}` : undefined}
+                />
+              );
+            })}
+          </nav>
           {groups.map((group) => (
             <section key={group.key} aria-labelledby={`essays-${group.key}`}>
-              <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <IconTile icon={GROUP_STYLE[group.key].icon} tone={GROUP_STYLE[group.key].tone} size="sm" />
                 <h2
-                  id={`essays-${group.key}`} className="subsection-title"
+                  id={`essays-${group.key}`} className="subsection-title scroll-mt-6"
                 >
                   {group.title}{" "}
                   <span className="font-normal text-gray-500">
                     ({group.essays.length})
                   </span>
                 </h2>
-                <p className="text-sm text-gray-500">{group.description}</p>
+                <p className="text-sm text-gray-600">{group.description}</p>
               </div>
               <ul className="space-y-3">
                 {group.essays.map((essay) => {
@@ -71,7 +107,12 @@ export default async function StudentEssaysPage() {
                       {/* The title link stretches over the card, so the whole
                           card opens the essay while staying one link for
                           keyboard and screen-reader users. */}
-                      <Card className="relative transition-colors hover:border-primary-300 focus-within:border-primary-400">
+                      <div
+                        className={cn(
+                          "accent-card relative transition-shadow hover:shadow-lift focus-within:shadow-lift",
+                          TONE_EDGE[GROUP_STYLE[group.key].tone]
+                        )}
+                      >
                         <CardContent>
                           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                             <div className="min-w-0">
@@ -101,20 +142,23 @@ export default async function StudentEssaysPage() {
                             </p>
                           )}
 
-                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-                            <span
-                              className={
-                                limit && wordCount > limit
-                                  ? "font-medium text-danger-600"
-                                  : undefined
-                              }
-                            >
-                              {wordCount === 0
-                                ? `Not started${limit ? ` · ${limit} word limit` : ""}`
-                                : `${wordCount}${limit ? ` / ${limit}` : ""} words`}
+                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+                            <span className="flex items-center gap-2">
+                              {limit ? <WordMeter count={wordCount} limit={limit} className="w-24" /> : null}
+                              <span
+                                className={
+                                  limit && wordCount > limit
+                                    ? "font-medium text-danger-600"
+                                    : undefined
+                                }
+                              >
+                                {wordCount === 0
+                                  ? `Not started${limit ? ` · ${limit} word limit` : ""}`
+                                  : `${wordCount}${limit ? ` / ${limit}` : ""} words`}
+                              </span>
                             </span>
                             {essay.open_comment_count > 0 && (
-                              <span className="inline-flex items-center gap-1 font-medium text-warning-800">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-warning-50 px-2 py-0.5 font-medium text-warning-800 ring-1 ring-inset ring-warning-200">
                                 <Icon name="messages" className="h-3.5 w-3.5" />
                                 {essay.open_comment_count}{" "}
                                 {essay.open_comment_count === 1
@@ -123,10 +167,10 @@ export default async function StudentEssaysPage() {
                                 waiting on you
                               </span>
                             )}
-                            <span>Updated {formatDate(essay.updated_at)}</span>
+                            <span className="ml-auto">Updated {formatDate(essay.updated_at)}</span>
                           </div>
                         </CardContent>
-                      </Card>
+                      </div>
                     </li>
                   );
                 })}
