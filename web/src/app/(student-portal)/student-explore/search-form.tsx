@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
+import { Icon } from "@/components/ui/icon";
 import { REGIONS, SETTINGS, SIZES, filterParams, type StudentFilters } from "@/lib/colleges/student-filters";
 
 type Props = {
@@ -72,14 +73,17 @@ export function StudentSearchForm({ search, filters, browsing }: Props) {
         )}
       </div>
       <p className="meta mt-2" id="field-help">
-        Leave the college name blank to search by field. Results use past bachelor’s degree data. Check current majors and direct admission with each school.
+        Leave the name blank to search by field. Field matches use past bachelor’s degree data, so check current majors and direct admission with each school.
       </p>
       <div className="mt-3">
         <details className="min-w-0" open={count > (filters.field ? 1 : 0)}>
-          <summary className="cursor-pointer py-2 text-sm font-semibold text-ink-900">
-            Filters{count > 0 ? ` (${count})` : ""} · Campus, cost and outcomes
+          <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-[10px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-ink-800 shadow-sm hover:border-primary-300 hover:bg-primary-50 [&::-webkit-details-marker]:hidden">
+            <Icon name="filter" className="h-4 w-4" />
+            Filters
+            {count > 0 && <span className="rounded-full bg-primary-100 px-2 text-xs font-bold text-primary-800">{count}</span>}
+            <span className="font-normal text-gray-600">Campus, cost and outcomes</span>
           </summary>
-          <div className="inset mt-1 space-y-3">
+          <div className="mt-2 space-y-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Choice name="region" label="Region" choices={REGIONS} value={filters.region} />
               <Choice name="setting" label="Campus setting" choices={SETTINGS} value={filters.setting} />

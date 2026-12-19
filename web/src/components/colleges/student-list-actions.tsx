@@ -179,3 +179,27 @@ export function StartApplicationButton({ studentCollegeId, collegeName, round, c
     </>
   );
 }
+
+/**
+ * "Add to my list" on a college card in Explore: one press, no dialog. The
+ * same action as the Add college dialog, so the counselor is notified and
+ * sets the category. The page refreshes to show the college as listed.
+ */
+export function AddToMyListButton({ collegeId, collegeName }: { collegeId: string; collegeName: string }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <div>
+      <Button size="sm" icon="add" loading={pending} aria-label={`Add ${collegeName} to my list`} onClick={() => {
+        setError("");
+        start(async () => {
+          const result = await addCollegeToMyList(collegeId);
+          if ("error" in result) setError(result.error);
+          else router.refresh();
+        });
+      }}>Add to my list</Button>
+      {error && <p role="alert" className="mt-1 text-sm text-danger-700">{error}</p>}
+    </div>
+  );
+}

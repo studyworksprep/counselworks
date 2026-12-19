@@ -6,6 +6,8 @@ Students open **Find similar colleges** on a research profile or **Similar colle
 
 Cards show up to four highlights. The strongest direct comparisons come first, followed by supporting evidence such as past bachelor’s degrees. Known conflicts stay visible in search and exclude schools from recommendations. A single expandable count lists unresolved requirements, including those on similar colleges. The full college profile keeps the remaining questions under **How it fits**. A college’s admission rate provides no evidence of its academic workload.
 
+The page opens with three counts that link into My College List: **Saved** (private saves that are not on the list), **Sent** (suggestions still waiting on the counselor) and **On my list**. Each card then reads top to bottom: name and location, key facts as chips, why it fits, differences, and actions. **Add to my list** adds the college in one press through the same `addCollegeToMyList` action as the Add college dialog (Unclassified until the counselor sets a category; counselor notified). It is hidden while a suggestion for that college is waiting. **Save privately** and **Suggest to my counselor** work as before.
+
 Students and counselors see one reminder per page for an active written deal-breaker. Only a yes/no flag leaves the interview for this reminder. Written answers never filter colleges, count as unresolved requirements or trigger student recommendations by themselves.
 
 ## List balance guidance

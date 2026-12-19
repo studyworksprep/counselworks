@@ -7,7 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { saveCollege, removeSavedCollege, updateSavedCollegeNote } from "@/lib/actions/saved-colleges";
 import type { PrivateCollegeNote } from "@/lib/db/queries";
 
-export function SaveCollegeButton({ collegeId, saved }: { collegeId: string; saved: boolean }) {
+export function SaveCollegeButton({ collegeId, saved, variant }: {
+  collegeId: string;
+  saved: boolean;
+  /** Quieter beside another primary action. */
+  variant?: "outline";
+}) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   if (saved) {
@@ -19,7 +24,7 @@ export function SaveCollegeButton({ collegeId, saved }: { collegeId: string; sav
   }
   return (
     <div>
-      <Button size="sm" loading={pending} onClick={() => {
+      <Button size="sm" variant={variant} loading={pending} onClick={() => {
         const form = new FormData();
         form.set("college_id", collegeId);
         setError("");
