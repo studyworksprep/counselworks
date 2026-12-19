@@ -8,6 +8,7 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
 import Link from "next/link";
 import { CompareToggle } from "@/components/colleges/comparison-picker";
+import { CardFit, WrittenDealbreakers } from "./card-fit";
 import { StudentSearchForm } from "./search-form";
 import { filterParams, matchedField, parseFilters } from "@/lib/colleges/student-filters";
 import { balanceHref, parseBalanceFocus, profileHref, resultsHref, similarHref } from "@/lib/colleges/research-links";
@@ -17,23 +18,11 @@ import {
   COLLEGE_SUGGESTION_STATUS_LABELS,
   COLLEGE_SUGGESTION_STATUS_TONES,
 } from "@/lib/constants/colleges";
-import { formatDate, humanizeToken } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { SuggestCollegeButton, WithdrawSuggestionButton } from "./explore-actions";
 
 interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-function pct(v: number | null) {
-  return v == null ? null : `${v.toLocaleString("en-US", { style: "percent", maximumFractionDigits: 2 })} admitted`;
-}
-
-function usd(v: number | null) {
-  return v == null ? null : `$${Math.round(v).toLocaleString("en-US")} average net price`;
-}
-
-function size(v: number | null) {
-  return v == null ? null : `${v.toLocaleString("en-US")} undergraduates`;
 }
 
 /** One college, with why it fits from the student's own stage 1 answers. */
@@ -54,17 +43,7 @@ function CollegeCard({
   saved: boolean;
   canSuggest: boolean;
 }) {
-  const matches = college.fitComparisons.filter((c) => c.status === "match").map((c) => c.reason);
-  const fits = [...matches.slice(0, 2), ...college.factors, ...matches.slice(2)].slice(0, 3);
-  const misses = college.fitComparisons.filter((c) => c.status === "mismatch" && !college.excludedReasons.includes(c.reason)).slice(0, 2);
-  const checks = college.fitComparisons.filter((c) => c.importance !== "requirement" && c.status === "verify").slice(0, 2);
-  const facts = [
-    size(college.undergraduate_size),
-    college.locale_type ? humanizeToken(college.locale_type) : null,
-    college.institution_type ? humanizeToken(college.institution_type) : null,
-    pct(college.acceptance_rate),
-    usd(college.net_price_avg),
-  ].filter(Boolean);
+  const location = [college.city, college.state_region].filter(Boolean).join(", ");
   const answered = suggestion && suggestion.status !== "withdrawn" && suggestion.status !== "declined";
   return (
     <article className="tile-box flex min-w-0 flex-col gap-3 p-4 [overflow-wrap:anywhere]" data-college={college.id}>
@@ -74,61 +53,14 @@ function CollegeCard({
             {college.name}
           </Link>
         </h3>
-        <p className="meta">{[college.city, college.state_region].filter(Boolean).join(", ") || "Location not listed"}</p>
+        {location && <p className="meta">{location}</p>}
         {college.namedByStudent && (
           <StatusChip tone="active" className="mt-2">
             You named this college
           </StatusChip>
         )}
       </div>
-      {field && <p className="inset text-sm"><strong>Reported field</strong> · {field}</p>}
-      {facts.length > 0 && <p className="text-sm text-gray-700">{facts.join(" · ")}</p>}
-      {college.excludedReasons.length > 0 && (
-        <div className="inset text-sm">
-          <StatusChip tone="problem">Outside your requirements</StatusChip>
-          <ul className="mt-1 space-y-1 text-gray-700">
-            {college.excludedReasons.map((r, i) => (
-              <li key={i}>{r}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {college.unverifiedRequirements.length > 0 && (
-        <div className="inset text-sm">
-          <StatusChip tone="attention">Requirements to check</StatusChip>
-          <ul className="mt-2 list-disc space-y-1 pl-4 text-gray-700">
-            {college.unverifiedRequirements.map((reason, i) => <li key={i}>{reason}</li>)}
-          </ul>
-        </div>
-      )}
-      {fits.length > 0 && (
-        <div className="text-sm">
-          <p className="eyebrow">Why it’s worth a look</p>
-          <ul className="mt-1 space-y-1 text-gray-700">
-            {fits.map((reason, i) => <li key={i}>{reason}</li>)}
-          </ul>
-        </div>
-      )}
-      {misses.length > 0 && (
-        <div className="text-sm">
-          <p className="eyebrow">Other differences</p>
-          <ul className="mt-1 space-y-1 text-gray-700">
-            {misses.map((c) => (
-              <li key={c.questionKey}>{c.reason}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {checks.length > 0 && (
-        <div className="text-sm">
-          <p className="eyebrow">Worth checking</p>
-          <ul className="mt-1 space-y-1 text-gray-700">
-            {checks.map((c) => (
-              <li key={c.questionKey}>{c.reason}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <CardFit college={college} field={field} />
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         <CompareToggle collegeId={college.id} collegeName={college.name} />
         <ArrowLink href={similarHref(college.id, from)} prefetch={false}
@@ -221,6 +153,8 @@ export default async function StudentExplorePage({ searchParams }: Props) {
           />
         )}
 
+        {data.hasWrittenDealbreakers && <WrittenDealbreakers />}
+
         <SectionCard title="Search all colleges" icon="search" tone="violet" headingId="search-colleges"
           action={data.browsing && <ArrowLink back href="/student-explore" prefetch={false}>
             {data.hasListAnswers ? "Back to recommendations" : "Clear search"}
@@ -276,12 +210,12 @@ export default async function StudentExplorePage({ searchParams }: Props) {
                 <p className="mt-2">
                   We start with your interview and give extra weight to your top priorities.
                   We leave out schools already on your list, those you ruled out and known deal-breaker conflicts.
-                  We flag requirements that still need checking.
+                  Expand the requirement count on a card to see what still needs checking.
                 </p>
                 <p className="mt-2">
                   Your profile, past degrees and graduation rates can help order the results.
                   We count your closest SAT or ACT match once. Rankings count only if reputation is a top priority.
-                  Open a college to see how it fits, or choose Similar colleges to explore alternatives.
+                  Open a college for the full list of preferences and questions to research.
                 </p>
               </details>
               <ArrowLink href="/student-interview" icon="interview">Update preferences</ArrowLink>
@@ -294,7 +228,7 @@ export default async function StudentExplorePage({ searchParams }: Props) {
             {data.toVerify.length > 0 && (
               <SectionCard title="Schools to verify" icon="search" tone="violet" count={data.toVerify.length} headingId="schools-to-verify">
                 <p className="meta mb-4">
-                  These schools have at least one requirement we can’t confirm. Check the college website or ask your counselor before counting on a match.
+                  These colleges have requirements to confirm. Expand the count on a card to see which ones.
                 </p>
                 {cards(data.toVerify)}
               </SectionCard>

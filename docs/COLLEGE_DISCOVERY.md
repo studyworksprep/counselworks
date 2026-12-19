@@ -2,6 +2,12 @@
 
 Students open **Find similar colleges** on a research profile or **Similar colleges** on an Explore card. **Compare both** opens the starting college and its alternative in that order. It leaves the student's separate comparison tray intact. The return link preserves the open panel, original results page and filters. Deeper links are deliberately bounded by the return URL allowlist.
 
+## Reading Explore cards
+
+Cards show up to four highlights. The strongest direct comparisons come first, followed by supporting evidence such as past bachelor’s degrees. Known conflicts stay visible in search and exclude schools from recommendations. A single expandable count lists unresolved requirements, including those on similar colleges. The full college profile keeps the remaining questions under **How it fits**. A college’s admission rate provides no evidence of its academic workload.
+
+Students and counselors see one reminder per page for an active written deal-breaker. Only a yes/no flag leaves the interview for this reminder. Written answers never filter colleges, count as unresolved requirements or trigger student recommendations by themselves.
+
 ## List balance guidance
 
 On **My College List → On my list**, only active, counselor-assigned categories count. The chart keeps all five labels. For guidance, Reach includes Far Reach and Likely includes Safety. An unknown category stays visible as Unclassified and prompts a counselor review. Saved schools, requests and removed entries never fill a gap.

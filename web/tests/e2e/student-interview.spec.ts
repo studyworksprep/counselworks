@@ -192,7 +192,18 @@ test.describe.serial("Student interview and narrative bank",()=>{
   }));
   const [reach, farReach, target, match, conflict] = schools;
   const respondent = { firm_id: firm, student_id: student, respondent_user_id: studentUser };
-  const answer = randomUUID();
+  const privateText = `Private deal-breaker ${suffix}`;
+  const answers = [
+   ["LIST_SIZE", "small", "requirement"],
+   ["LIST_CLASSES", "mix", "requirement"],
+   ["LIST_COST", "merit", "requirement"],
+   ["LIST_GREEK", "maybe", "preference"],
+   ["LIST_DEALBREAKERS", "", "preference", privateText],
+  ].map(([question_key, option, importance, text = ""]) => ({
+   ...respondent, id: randomUUID(), respondent_kind: "student", question_key, template_version: 3,
+   state: "answered", audience: "counselor",
+   structured_response: { version: 2, text, optionIds: option ? [option] : [], importance },
+  }));
   try {
    await done(await db.from("colleges").insert(schools));
    // Deliberately identical admit rates. Only the counselor's categories should count.
@@ -200,30 +211,72 @@ test.describe.serial("Student interview and narrative bank",()=>{
     firm_id: firm, student_id: student, college_id: schools[i].id, category,
     created_by_user_id: counselor, updated_by_user_id: counselor,
    }))));
-   await done(await db.from("student_interview_answers").insert({
-    ...respondent, id: answer, respondent_kind: "student", question_key: "LIST_SIZE", template_version: 3,
-    state: "answered", audience: "counselor",
-    structured_response: { version: 2, text: "", optionIds: ["small"], importance: "requirement" },
-   }));
+   await done(await db.from("student_interview_answers").insert(answers));
    await signInAs(page, emails.student, "/student-colleges");
    const explore = page.getByRole("link", { name: "Explore colleges with admit rates above 60%", exact: true });
    await expect(page.getByRole("link", { name: target.name, exact: true })).toBeVisible();
    await expect(explore).toHaveCount(0);
+   const catalog = page.getByRole("region", { name: "Search all colleges" });
+   await page.goto(`/student-explore?q=${encodeURIComponent(match.name)}`);
+   const locked = catalog.locator(`article[data-college="${match.id}"]`);
+   await expect(locked).toContainText("3,200 undergraduates");
+   await expect(locked).not.toContainText(/3,200 undergraduates \(|class sizes|merit scholarships/i);
+   await expect(locked.locator("summary").filter({ hasText: /requirement/i })).toHaveCount(0);
+   await expect(page.locator("main")).not.toContainText(/written deal-breakers/i);
+   await expect(page.locator("main")).not.toContainText(privateText);
    await done(await db.from("student_interview_checkpoints").insert({ ...respondent, stage: 1 }));
-   await page.reload();
+   await page.goto("/student-colleges");
    await explore.click();
    const focused = /\/student-explore\?balance=broader#list-recommendations$/;
    await expect(page).toHaveURL(focused);
    const results = page.getByRole("region", { name: /^Colleges with admit rates above 60%/ });
    const card = results.locator(`article[data-college="${match.id}"]`);
-   await expect(card).toContainText("3,200 undergraduates");
+   await expect(card).toBeVisible();
+   await expect(page.getByText(/written deal-breakers/i)).toBeVisible();
+   await expect(page.locator("main")).not.toContainText(privateText);
+   await expect(card).not.toContainText(/written deal-breakers|worth checking|fraternities/i);
+   const fit = card.getByText(/3,200 undergraduates \(/);
+   const checks = card.locator("details").filter({ hasText: /requirement/i });
+   const summary = checks.locator("summary");
+   await expect(fit).toBeVisible();
+   await expect(summary).toBeVisible();
+   await expect(fit.or(summary)).toHaveText([/3,200 undergraduates/, /requirement/i]);
+   await expect(checks).toHaveJSProperty("open", false);
+   await expect(checks.getByText(/class sizes/i)).toBeHidden();
+   const originalViewport = page.viewportSize();
+   await page.setViewportSize({ width: 390, height: 844 });
+   await summary.press("Enter");
+   await expect(checks).toHaveJSProperty("open", true);
+   await expect(checks.getByText(/class sizes/i)).toBeVisible();
+   await expect(checks.getByText(/merit scholarships/i)).toBeVisible();
+   await expect(checks.getByRole("listitem")).toHaveCount(2);
+   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+   expect((await new AxeBuilder({ page }).include(`article[data-college="${match.id}"]`).analyze()).violations).toEqual([]);
+   await summary.press("Space");
+   await expect(checks).toHaveJSProperty("open", false);
+   if (originalViewport) await page.setViewportSize(originalViewport);
    for (const excluded of [reach, farReach, target, conflict]) {
     await expect(results.locator(`article[data-college="${excluded.id}"]`)).toHaveCount(0);
    }
    await card.getByRole("link", { name: match.name, exact: true }).click();
+   const fitDetails = page.getByRole("region", { name: "How it fits" });
+   await expect(fitDetails.getByText(/class sizes/i)).toBeVisible();
+   await fitDetails.locator("summary").filter({ hasText: "Other preferences" }).click();
+   await expect(fitDetails.getByText(/fraternities/i)).toBeVisible();
+   await expect(page.getByText(/written deal-breakers/i)).toHaveCount(1);
+   await expect(page.locator("main")).not.toContainText(privateText);
    await page.getByRole("link", { name: "Back to results", exact: true }).click();
    await expect(page).toHaveURL(focused);
    await expect(card).toBeVisible();
+   // Explicit search filters can surface a known conflict. Keep its reason visible.
+   await catalog.getByLabel("College name", { exact: true }).fill(conflict.name);
+   await catalog.locator("summary").filter({ hasText: "Filters" }).click();
+   await catalog.getByLabel("Undergraduates", { exact: true }).selectOption("xl");
+   await catalog.getByRole("button", { name: "Apply filters" }).click();
+   const outside = catalog.locator(`article[data-college="${conflict.id}"]`);
+   await expect(outside.getByText("Outside your requirements", { exact: true })).toBeVisible();
+   await expect(outside.getByText(/32,000 undergraduates \(/)).toBeVisible();
+   await expect(outside.getByText(/class sizes/i)).toBeHidden();
    await done(await db.from("student_colleges").update({ status: "removed" })
     .eq("firm_id", firm).eq("student_id", student).eq("college_id", farReach.id));
    await page.goto("/student-colleges?tab=list");
@@ -231,7 +284,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(explore).toHaveCount(0);
   } finally {
    await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent, stage: 1 }));
-   await done(await db.from("student_interview_answers").delete().eq("firm_id", firm).eq("id", answer));
+   await done(await db.from("student_interview_answers").delete().eq("firm_id", firm).in("id", answers.map((a) => a.id)));
    await done(await db.from("student_colleges").delete().eq("firm_id", firm).eq("student_id", student)
     .in("college_id", [reach.id, farReach.id, target.id]));
    await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
@@ -533,18 +586,29 @@ test.describe.serial("Student interview and narrative bank",()=>{
     expect(result.data).toHaveLength(0);
   }
   await page.goto("/student-interview");await stage(page,1);
-  const last=await openQuestion(page,"LIST_DEALBREAKERS",false);await last.getByLabel("Your response",{exact:true}).fill("Schools without a robotics club");
+  const dealBreaker="Schools without a robotics club";
+  const last=await openQuestion(page,"LIST_DEALBREAKERS",false);await last.getByLabel("Your response",{exact:true}).fill(dealBreaker);
   await last.getByRole("button",{name:"Save and continue",exact:true}).click();
   const milestone=page.getByRole("region",{name:"Your college list profile is ready"});
   await expect(milestone).toContainText("Your counselor is told.");
   await milestone.getByRole("button",{name:"Finish stage 1 and explore colleges",exact:true}).click();
   await expect(page).toHaveURL(/\/student-explore$/);
   await expect.poll(notices).toBe(2);
-  await expect(page.getByRole("region",{name:/Schools to verify/})).toContainText("written deal-breakers");
+  const checkReminder = async () => {
+   const reminder = page.getByText(/written deal-breakers/i);
+   await expect(reminder).toHaveCount(1);
+   await expect(reminder).toBeVisible();
+   await expect(page.locator("article[data-college]").filter({ hasText: /written deal-breakers/i })).toHaveCount(0);
+   await expect(page.locator("main")).not.toContainText(dealBreaker);
+   await expect(page.locator("main")).not.toContainText(privateNote);
+  };
+  await checkReminder();
   // Search, see the fit from the student's own answers, and suggest.
   const search=page.getByRole("region",{name:"Search all colleges"});
   await search.getByLabel("College name",{exact:true}).fill(`Interview Match ${suffix}`);await search.getByRole("button",{name:"Search",exact:true}).click();
   const card=search.locator(`article[data-college="${matchCatalog}"]`);await expect(card).toContainText("3,200 undergraduates");
+  await checkReminder();
+  await expect(card.locator("summary").filter({ hasText: /requirement/i })).toHaveCount(0);
   await card.getByRole("button",{name:"Suggest to my counselor",exact:true}).click();
   const message = card.getByLabel(`Why Interview Match ${suffix}? (optional)`,{exact:true});
   await expect(message).toHaveValue("");

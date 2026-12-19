@@ -24,6 +24,7 @@ export type ListProfile = {
   priorities: string[];
   likedCollegeIds: string[];
   ruledOutCollegeIds: string[];
+  hasWrittenDealbreakers: boolean;
   hasAny: boolean;
 };
 
@@ -54,11 +55,13 @@ export function listProfile(answers: InterviewAnswer[]): ListProfile {
       unsure: a.state === "unsure",
     };
   }
+  const note = result.LIST_DEALBREAKERS;
   return {
     answers: result,
     priorities: result.LIST_PRIORITIES?.options ?? [],
     likedCollegeIds: result.LIST_COLLEGES_LIKED?.options ?? [],
     ruledOutCollegeIds: result.LIST_COLLEGES_RULED_OUT?.options ?? [],
+    hasWrittenDealbreakers: Boolean(note && !note.unsure && note.text.trim()),
     hasAny: Object.keys(result).length > 0,
   };
 }
@@ -69,7 +72,7 @@ export const LIST_USES: Record<string, string> = {
   LIST_FIELDS: "Past degrees help identify schools to research. Confirm current majors at each college.",
   LIST_DIRECT_ADMIT: "Checked at each college",
   LIST_CLASSES: "Checked at each college",
-  LIST_INTENSITY: "Admit rate is a rough guide. Check required workload separately.",
+  LIST_INTENSITY: "Check academic workload with each college",
   LIST_SIZE: "Scored against enrollment",
   LIST_SETTING: "Scored against campus setting; college towns are checked",
   LIST_DISTANCE: "Check travel time from home for each college",

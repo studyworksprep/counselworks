@@ -10,6 +10,7 @@ const fixture = vi.hoisted(() => ({
   removed: false,
   alternatives: false,
   guidance: false,
+  noteOnly: false,
 }));
 vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
 vi.mock("@/lib/auth/resolve", () => ({
@@ -57,6 +58,7 @@ beforeEach(() => {
   fixture.removed = false;
   fixture.alternatives = false;
   fixture.guidance = false;
+  fixture.noteOnly = false;
   const client = createClient("https://mock.invalid", "test", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -143,6 +145,11 @@ beforeEach(() => {
         if (table === "student_interview_answers") {
           expect(query.get("respondent_user_id")).toBe("eq.user");
           expect(query.get("respondent_kind")).toBe("eq.student");
+          if (fixture.noteOnly) return Response.json([{
+            id: "written", question_key: "LIST_DEALBREAKERS", respondent_kind: "student", state: "answered",
+            template_version: 3, revision: 1,
+            structured_response: { version: 2, text: "Private example", optionIds: [], importance: "preference" },
+          }]);
           if (fixture.guidance) {
             const answer = (key: string, optionIds: string[]) => ({
               id: key, question_key: key, respondent_kind: "student", state: "answered",
@@ -176,6 +183,20 @@ describe("full college catalog", () => {
     expect((await getStudentExplore("UF"))?.results[0].id).toBe("1399");
     expect((await getStudentExplore("College 0123"))?.results[0].excludedReasons).toHaveLength(1);
     expect((await getCollegesForSelect()).length).toBe(1400);
+  });
+
+  it("surfaces a written note only as a reminder after stage 1, never as a source of matches", async () => {
+    fixture.noteOnly = true;
+    const page = await getStudentExplore();
+    expect(page).toMatchObject({ hasWrittenDealbreakers: true, hasListAnswers: false, suggested: [], toVerify: [] });
+    const results = await getStudentExplore("UF");
+    const research = await getStudentResearch([sourceId]);
+    expect(results).toMatchObject({ hasWrittenDealbreakers: true, results: [{ factors: [], unverifiedRequirements: [] }] });
+    expect(research?.hasWrittenDealbreakers).toBe(true);
+    expect(JSON.stringify([page, results, research])).not.toContain("Private example");
+    fixture.finished = false;
+    expect((await getStudentExplore("UF"))?.hasWrittenDealbreakers).toBe(false);
+    expect((await getStudentResearch([sourceId]))?.hasWrittenDealbreakers).toBe(false);
   });
 
   it("browses before the checkpoint without fit or counselor suggestions", async () => {

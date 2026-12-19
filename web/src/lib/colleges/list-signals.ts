@@ -75,7 +75,7 @@ export function listSignals(
   const fieldEvidence = priorField(list, college.scorecard_id);
   if (fieldEvidence) {
     score += Math.round(4 * academicPriority);
-    factors.push(`Past bachelor’s degrees include ${fieldEvidence}. Check current majors with the college.`);
+    factors.push(`Past bachelor’s degrees include ${fieldEvidence}.`);
   }
   const state = college.state_region?.trim().toUpperCase();
   if (!list.answers.LIST_REGIONS && state && profile?.geographic_preferences?.some((s) => s.trim().toUpperCase() === state)) {

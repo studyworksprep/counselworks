@@ -29,7 +29,9 @@ export function ResearchLinks({ college }: { college: ExploreCollege }) {
 export function FitEvidence({ college, compact = false }: { college: ExploreCollege; compact?: boolean }) {
   const rows = college.fitComparisons.filter((item) => item.status !== "flexible");
   const required = rows.filter((item) => item.importance === "requirement");
-  const others = rows.filter((item) => item.importance !== "requirement");
+  const others = rows.filter((item) => item.importance !== "requirement" &&
+    (!compact || item.status === "match" || item.status === "mismatch")
+  );
   function evidence(items: typeof rows) {
     return (
       <ul className="divide-y divide-gray-100">

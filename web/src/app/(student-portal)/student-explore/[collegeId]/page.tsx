@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { WrittenDealbreakers } from "../card-fit";
 import { PageShell } from "@/components/layout/page-shell";
 import { SectionCard } from "@/components/cards/section-card";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -100,6 +101,7 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
           )}
           {canSuggest && <SuggestCollegeButton collegeId={college.id} collegeName={college.name} />}
         </div>
+        {research.hasWrittenDealbreakers && <WrittenDealbreakers />}
         {active && workspace && <ApplicationFocus data={workspace} />}
         {expanded && <SimilarColleges source={college} back={back} alternatives={research.alternatives} />}
         <div className="grid items-start gap-5 lg:grid-cols-5">
