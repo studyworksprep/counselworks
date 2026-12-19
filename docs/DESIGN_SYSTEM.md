@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 14, 2026 (theme refresh, phases 1–2).
+Living document. Last verified December 17, 2026 (theme refresh, phases 1–2; interview polish).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -29,7 +29,9 @@ element still overrides one (for example `field mt-1 max-w-xs`).
   writing rose, planning amber, messages/documents/calendar sky, billing
   emerald, setup slate. Use `IconTile`, `StatCard`, `FeatureBanner` or
   `ShortcutTiles`, or read `TONE_TILE` / `TONE_TEXT` / `TONE_PANEL` /
-  `TONE_ACTIVE` / `TONE_BAR`. Raw palette classes are allowed only in that
+  `TONE_ACTIVE` / `TONE_BAR` / `TONE_TRACK` / `TONE_STROKE` / `TONE_EDGE` /
+  `TONE_SOLID`. The interview colors each stage by the area its answers feed
+  (`components/interview/stage-tones.ts`). Raw palette classes are allowed only in that
   file; `tests/unit/design-guards.test.ts` rejects them in `.tsx`.
 
 ## Type
@@ -73,6 +75,11 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `tab-bar`, `tab` | Section tabs; the current tab carries `aria-current="page"` |
 | `pill-tabs`, `pill-tab` | Segmented filters; current one by `aria-selected`, `aria-pressed`, `aria-current` or `data-active` |
 | `choice` | One option in a set of pickable buttons; current one by `data-active` or `aria-pressed` |
+| `option-card` | A pickable answer: a whole-row `label` around its checkbox or radio; the checked row highlights itself |
+| `meter` | A slim progress bar: the track with one child as the fill; color from `TONE_TRACK` / `TONE_BAR` |
+| `step-badge` | A numbered step marker; tint from `TONE_TILE`, finished from `TONE_SOLID` |
+| `accent-card` | A white card with a colored top edge (pair with `TONE_EDGE`) |
+| `outline-row` | A row in an outline or step list that is itself a button; current one by `aria-current`, tinted with `TONE_ACTIVE` |
 | `dialog`, `dialog-header`, `dialog-footer` | Modal chrome (`components/modals/modal.tsx`) |
 
 A form control written with no `class` at all gets the field look from the
