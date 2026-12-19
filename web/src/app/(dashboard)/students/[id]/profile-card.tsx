@@ -1,12 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
-import { formatDate } from "@/lib/utils";
 import { updateStudentProfile } from "@/lib/actions/profile";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import {
@@ -19,17 +16,16 @@ import {
 } from "@/components/profile/profile-fields";
 
 /**
- * Counselor-facing profile & preferences card: the write path for every
- * field the recommendation scorer and fit analysis read, plus intake status.
+ * Counselor-facing profile editor: the write path for every field the
+ * recommendation scorer and fit analysis read. The button sits on the
+ * Profile tab's completeness strip; the page shows the saved values.
  */
-export function ProfileCard({
+export function ProfileEditButton({
   studentId,
   profile,
-  intakeSubmittedAt,
 }: {
   studentId: string;
   profile: ProfileValues;
-  intakeSubmittedAt: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,72 +45,12 @@ export function ProfileCard({
     });
   }
 
-  const geo = (profile.geographic_preferences ?? []).join(", ");
-
   return (
-    <Card>
-      <CardHeader icon="profile">
-        <div className="flex items-center justify-between">
-          <h3>Profile & Preferences</h3>
-          <Button icon="edit" size="sm" variant="outline" onClick={() => setOpen(true)}>
-            Edit
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-          <div>
-            <dt className="text-gray-500">Best SAT</dt>
-            <dd className="font-medium text-gray-900">
-              {profile.sat_score ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Best ACT</dt>
-            <dd className="font-medium text-gray-900">
-              {profile.act_score ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Geography</dt>
-            <dd className="font-medium text-gray-900">{geo || "—"}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">School type</dt>
-            <dd className="font-medium capitalize text-gray-900">
-              {profile.target_school_type ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Budget</dt>
-            <dd className="font-medium text-gray-900">
-              {profile.budget_range ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Aid interest</dt>
-            <dd className="font-medium capitalize text-gray-900">
-              {profile.financial_aid_interest ?? "—"}
-              {profile.financial_aid_needed ? " (need-based required)" : ""}
-            </dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="text-gray-500">Citizenship</dt>
-            <dd className="font-medium text-gray-900">
-              {profile.citizenship_status ?? "—"}
-            </dd>
-          </div>
-        </dl>
-        <div className="mt-3 border-t border-gray-100 pt-3">
-          {intakeSubmittedAt ? (
-            <Badge variant="success">
-              Intake submitted {formatDate(intakeSubmittedAt)}
-            </Badge>
-          ) : (
-            <Badge variant="warning">Intake not yet submitted</Badge>
-          )}
-        </div>
-      </CardContent>
+    <>
+      {/* The golden-path E2E opens the editor by this exact name. */}
+      <Button icon="edit" onClick={() => setOpen(true)}>
+        Edit
+      </Button>
 
       <Modal
         open={open}
@@ -145,6 +81,6 @@ export function ProfileCard({
           </div>
         </form>
       </Modal>
-    </Card>
+    </>
   );
 }
