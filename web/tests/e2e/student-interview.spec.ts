@@ -682,6 +682,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await expect(request).toContainText("Added to your list");
   await expect(request).toContainText("Added as a target");
   await page.getByRole("navigation",{name:"College list views"}).getByRole("link",{name:/On my list/}).click();
+  // The list layout keeps private notes out of the table; the cards layout shows them.
+  await page.getByRole("navigation",{name:"College list layout"}).getByRole("link",{name:"Cards",exact:true}).click();
   await expect(page.getByText(privateNote,{exact:true})).toBeVisible();
   await page.getByRole("link",{name:schoolName,exact:true}).click();
   await expect(page.getByTestId("college-workspace")).toContainText(privateNote);
