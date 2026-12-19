@@ -2,12 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
-import { formatDate } from "@/lib/utils";
 import { submitStudentIntake } from "@/lib/actions/profile";
 import {
   TestingAndPreferenceFields,
@@ -19,7 +16,8 @@ import {
 
 /**
  * Student intake: scores, preferences, activities, and awards — the
- * onboarding questionnaire the counselor reviews on the student page.
+ * onboarding questionnaire the counselor reviews on the student page. The
+ * button sits on the Profile page's completeness strip.
  */
 export function StudentIntakeForm({
   profile,
@@ -49,32 +47,10 @@ export function StudentIntakeForm({
   }
 
   return (
-    <Card>
-      <CardContent>
-        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-          <div>
-            <p className="text-sm font-medium text-gray-900">
-              Keep your profile up to date
-            </p>
-            <p className="text-xs text-gray-500">
-              Your scores, activities, and preferences power your counselor&apos;s
-              college matching.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {intakeSubmittedAt ? (
-              <Badge variant="success">
-                Updated {formatDate(intakeSubmittedAt)}
-              </Badge>
-            ) : (
-              <Badge variant="warning">Not completed yet</Badge>
-            )}
-            <Button icon="edit" size="sm" onClick={() => setOpen(true)}>
-              {intakeSubmittedAt ? "Update my info" : "Complete my profile"}
-            </Button>
-          </div>
-        </div>
-      </CardContent>
+    <>
+      <Button icon="edit" onClick={() => setOpen(true)}>
+        {intakeSubmittedAt ? "Update my info" : "Complete my profile"}
+      </Button>
 
       <Modal
         open={open}
@@ -105,6 +81,6 @@ export function StudentIntakeForm({
           </div>
         </form>
       </Modal>
-    </Card>
+    </>
   );
 }
