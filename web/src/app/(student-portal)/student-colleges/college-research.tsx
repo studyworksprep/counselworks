@@ -46,6 +46,19 @@ function ResearchEmpty({ title, children }: { title: string; children: React.Rea
   );
 }
 
+// A school can leave the active list via removal or deletion. Keep the
+// student's own plan readable in either destination, outside the active rows.
+export function SavedPlanSummary({ entry }: { entry?: SavedCollege }) {
+  if (!entry?.private_interest && !entry?.open_questions) return null;
+  return (
+    <details className="my-2 text-sm [overflow-wrap:anywhere]">
+      <summary className="cursor-pointer font-medium text-gray-700">Private interest and open questions</summary>
+      {entry.private_interest && <p className="mt-2">My interest · {entry.private_interest}/5</p>}
+      {entry.open_questions && <p className="mt-2 whitespace-pre-wrap">{entry.open_questions}</p>}
+    </details>
+  );
+}
+
 export function SavedColleges({ saved, suggestions, unlocked }: {
   saved: SavedCollege[];
   suggestions: CollegeSuggestionThread[];
@@ -86,6 +99,7 @@ export function SavedColleges({ saved, suggestions, unlocked }: {
                 </h3>
                 <p className="meta mt-1">{facts.join(" · ")}</p>
               </div>
+              <SavedPlanSummary entry={entry} />
               <PrivateCollegeNoteEditor saved={entry} collegeId={c.id} collegeName={c.name} removable />
               <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
                 <CompareToggle collegeId={c.id} collegeName={c.name} />

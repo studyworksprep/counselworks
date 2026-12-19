@@ -86,7 +86,7 @@ export function PrivateCollegeNoteEditor({ collegeId, collegeName, saved, remova
         </form>
       ) : removing ? (
         <div className="space-y-2">
-          <p>Remove {collegeName} from Saved{saved?.note ? " and delete your private note" : ""}? Any suggestion you sent will stay with your counselor.</p>
+          <p>Remove {collegeName} from Saved? This deletes any private note, interest rating and open questions for this college. Any suggestion you sent will stay with your counselor.</p>
           <div className="flex gap-2">
             <Button size="sm" variant="danger" loading={pending} onClick={submit}>Remove</Button>
             <Button size="sm" variant="ghost" disabled={pending} onClick={reset}>Cancel</Button>

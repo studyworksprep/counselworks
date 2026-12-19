@@ -1,6 +1,8 @@
 import { filterParams, parseFilters, type StudentFilters } from "./student-filters";
 import type { BalanceFocus } from "./list-guidance";
 
+export const PLAN_HREF = "/student-colleges?tab=list&view=plan";
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function comparisonIds(value?: string | string[]): string[] {
@@ -55,6 +57,7 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
   const params = new URLSearchParams(query);
   if (path === "/student-colleges") {
     const tab = params.get("tab");
+    if (tab === "list" && params.get("view") === "plan") return PLAN_HREF;
     return tab && ["list", "counselor", "saved"].includes(tab) ? `${path}?tab=${tab}` : path;
   }
   if (path === fallback) {

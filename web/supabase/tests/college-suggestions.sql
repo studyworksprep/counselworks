@@ -103,13 +103,31 @@ DO $$
 DECLARE saved student_saved_colleges;
 BEGIN
   SELECT * INTO STRICT saved FROM student_saved_colleges WHERE college_id='c7500000-0000-4000-8000-0000000000c1';
+  -- 00078. Plans start empty and share the private note's optimistic revision.
+  IF saved.private_interest IS NOT NULL OR saved.open_questions IS DISTINCT FROM ''
+    THEN RAISE EXCEPTION 'Private plan was prefilled'; END IF;
+  UPDATE student_saved_colleges SET private_interest=5, open_questions='Can I visit?'
+    WHERE id=saved.id AND updated_at=saved.updated_at;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE id=saved.id AND updated_at>saved.updated_at
+      AND note=saved.note AND private_interest=5 AND open_questions='Can I visit?')
+    THEN RAISE EXCEPTION 'Plan save lost a note or revision'; END IF;
+  UPDATE student_saved_colleges SET note='Stale' WHERE id=saved.id AND updated_at=saved.updated_at;
+  IF FOUND THEN RAISE EXCEPTION 'Stale note edit succeeded'; END IF;
+  SELECT * INTO STRICT saved FROM student_saved_colleges WHERE college_id='c7500000-0000-4000-8000-0000000000c1';
   UPDATE student_saved_colleges SET note=repeat('x',2000) WHERE id=saved.id AND updated_at=saved.updated_at;
   IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE id=saved.id AND updated_at>saved.updated_at
-      AND created_at=saved.created_at AND length(note)=2000) THEN RAISE EXCEPTION 'Save did not advance revision'; END IF;
+      AND created_at=saved.created_at AND length(note)=2000 AND private_interest=5 AND open_questions='Can I visit?')
+    THEN RAISE EXCEPTION 'Note save lost a plan or revision'; END IF;
+  UPDATE student_saved_colleges SET private_interest=NULL, open_questions='' WHERE id=saved.id AND updated_at=saved.updated_at;
+  IF FOUND THEN RAISE EXCEPTION 'Stale plan edit succeeded'; END IF;
   DELETE FROM student_saved_colleges WHERE id=saved.id AND updated_at=saved.updated_at;
   IF FOUND THEN RAISE EXCEPTION 'Stale removal succeeded'; END IF;
 END $$;
 SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET note=repeat('x',2001)$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET private_interest=0$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET private_interest=6$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET open_questions=NULL$q$);
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET open_questions=repeat('x',2001)$q$);
 SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET college_id='c7500000-0000-4000-8000-0000000000c2'$q$);
 SELECT pg_temp.must_fail($q$INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id)
  SELECT firm_id,student_id,user_id,college_id FROM student_saved_colleges$q$);
@@ -135,7 +153,7 @@ BEGIN
                                 'test_clerk_alpha_student','test_clerk_alpha_owner'] LOOP
     PERFORM set_config('request.jwt.claims',json_build_object('sub',actor)::text,true);
     IF EXISTS (SELECT 1 FROM student_saved_colleges) THEN RAISE EXCEPTION 'Private save visible to %',actor; END IF;
-    UPDATE student_saved_colleges SET note='Overwritten';
+    UPDATE student_saved_colleges SET note='Overwritten', private_interest=1, open_questions='Overwritten';
     IF FOUND THEN RAISE EXCEPTION 'Private save editable by %',actor; END IF;
     DELETE FROM student_saved_colleges;
     IF FOUND THEN RAISE EXCEPTION 'Private save removable by %',actor; END IF;
@@ -202,6 +220,8 @@ SET LOCAL ROLE service_role;
 INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id,note)
  VALUES ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000041',
          'a0000000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c2','Private idea');
+UPDATE student_saved_colleges SET private_interest=1, open_questions='Cost?'
+ WHERE user_id='a0000000-0000-4000-8000-000000000015' AND college_id='c7500000-0000-4000-8000-0000000000c2';
 SELECT pg_temp.must_fail($q$INSERT INTO student_saved_colleges(firm_id,student_id,user_id,college_id)
  VALUES ('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000041',
          'b0000000-0000-4000-8000-000000000015','c7500000-0000-4000-8000-0000000000c1')$q$);
@@ -340,7 +360,8 @@ END $$;
 RESET ROLE;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE user_id='a0000000-0000-4000-8000-000000000015'
-      AND college_id='c7500000-0000-4000-8000-0000000000c2' AND note='Private idea')
-  THEN RAISE EXCEPTION 'Relinking overwrote a private note'; END IF;
+      AND college_id='c7500000-0000-4000-8000-0000000000c2' AND note='Private idea'
+      AND private_interest=1 AND open_questions='Cost?')
+  THEN RAISE EXCEPTION 'Relinking overwrote a private note or plan'; END IF;
 END $$;
 ROLLBACK;

@@ -67,6 +67,13 @@ export const OPEN_STAGE_VALUES: ReadonlySet<string> = new Set<ApplicationStage>(
   "not_started",
   "in_progress",
 ]);
+/** Moving a submitted application back to an open stage preserves the
+ * previous submission date. Wait for confirmation before showing urgency. */
+export function submissionState(app: { stage: string; submitted_at: string | null }) {
+  if (!OPEN_STAGE_VALUES.has(app.stage)) return "closed";
+  return app.submitted_at ? "confirm" : "open";
+}
+
 export const AWAITING_DECISION_STAGE_VALUES: ReadonlySet<string> = new Set<ApplicationStage>([
   "submitted",
   "under_review",

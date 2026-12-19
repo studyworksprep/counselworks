@@ -5,6 +5,7 @@ import {
   DECISION_TONES,
   ROUND_FULL_LABELS,
   parseChecklist,
+  submissionState,
 } from "@/lib/constants/applications";
 import { StatusChip } from "@/components/ui/status-chip";
 import { StageTrack } from "@/components/structure/stage-track";
@@ -63,18 +64,22 @@ const ICONS: Record<Phase, React.ReactNode> = {
 export function ApplicationCard({
   app,
   surface,
-}: {
-  app: ApplicationCardData;
-  surface: "student" | "family";
-}) {
+  today,
+}: { app: ApplicationCardData } & (
+  | { surface: "student"; today: string }
+  | { surface: "family"; today?: never }
+)) {
   const base = surface === "student" ? "/student-applications" : "/family-applications";
   const collegeBase = surface === "student" ? "/student-colleges" : "/family-colleges";
   const checklist = parseChecklist(app.checklist_json) ?? [];
   const done = checklist.filter((item) => item.done).length;
   const decided = app.stage === "decision_received" || app.stage === "withdrawn";
-  const overdue =
-    !!app.deadline_at && !app.submitted_at && !decided && isOverdue(app.deadline_at);
-  const phase = currentPhase(app.stage);
+  const state = submissionState(app);
+  const confirm = surface === "student" && state === "confirm";
+  const overdue = !!app.deadline_at && (surface === "student"
+    ? state === "open" && app.deadline_at.slice(0, 10) < today
+    : !app.submitted_at && !decided && isOverdue(app.deadline_at));
+  const phase = confirm ? null : currentPhase(app.stage);
   const views: { key: Phase; href: string; label: string }[] = [
     { key: "review", href: `${base}/${app.id}/review`, label: "Final review" },
     { key: "follow", href: `${base}/${app.id}/follow-through`, label: "Follow-through" },
@@ -128,7 +133,9 @@ export function ApplicationCard({
             <span className="font-medium tabular-nums text-gray-900">
               {app.deadline_at ? formatCalendarDate(app.deadline_at) : "Not recorded"}
             </span>
-            {app.submitted_at ? (
+            {confirm ? (
+              <StatusChip tone="attention">Confirm submission with your counselor</StatusChip>
+            ) : app.submitted_at ? (
               <StatusChip tone="done">Submitted {formatDate(app.submitted_at)}</StatusChip>
             ) : overdue ? (
               <StatusChip tone="problem">Overdue</StatusChip>

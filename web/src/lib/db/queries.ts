@@ -12,6 +12,7 @@ import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoun
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
 import { inAdmitRateRange, type BalanceFocus } from "../colleges/list-guidance";
 import { similarColleges } from "../colleges/similar";
+import { buildCollegePlan } from "../colleges/plan";
 import { catalogPage, readCollegeCatalog } from "../colleges/catalog";
 import { searchColleges } from "../colleges/catalog-search";
 import { matchesFilters, type StudentFilters } from "../colleges/student-filters";
@@ -797,6 +798,8 @@ export async function getParentConversations() {
 export type PrivateCollegeNote = { college_id: string; note: string; updated_at: string };
 type CollegeSummary = { id: string; name: string; city: string | null; state_region: string | null; website_url: string | null };
 export type SavedCollege = PrivateCollegeNote & {
+  private_interest: number | null;
+  open_questions: string;
   college: CollegeSummary & { undergraduate_size: number | null; institution_type: string | null; net_price_avg: number | null };
 };
 
@@ -829,11 +832,11 @@ export async function getMyCollegeNote(collegeId: string): Promise<PrivateColleg
   return data;
 }
 
-export async function getStudentCollegeList() {
+export async function getStudentCollegeList(planning = false) {
   const owner = await collegeListOwner();
   if (!owner) return null;
   const { db, ctx, studentId } = owner;
-  const [listed, saves, suggestions, unlocked] = await Promise.all([
+  const [listed, saves, suggestions, unlocked, progress] = await Promise.all([
     readCollegeCatalog((from, to, options) => db.from("student_colleges")
       .select(
         `id, college_id, category, round_type, intended_major, status,
@@ -849,11 +852,26 @@ export async function getStudentCollegeList() {
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false }).order("id").range(from, to)),
     readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
-      .select(`${PRIVATE_NOTE_COLUMNS}, college:colleges(id, name, city, state_region, website_url, undergraduate_size, institution_type, net_price_avg)`, options)
+      .select(`${PRIVATE_NOTE_COLUMNS}, private_interest, open_questions, college:colleges(id, name, city, state_region, website_url, undergraduate_size, institution_type, net_price_avg)`, options)
       .eq("firm_id", ctx.firmId).eq("student_id", studentId).eq("user_id", ctx.dbUserId)
       .order("created_at", { ascending: false }).order("id").range(from, to)),
     suggestionThreads(db, ctx.firmId, studentId, true),
     hasFinishedListStage(db, ctx.firmId, studentId, ctx.dbUserId),
+    // Read progress only for the planning view. Interest comes exclusively
+    // from the student's private saves, never from either staff rating.
+    planning ? Promise.all([
+      readCollegeCatalog((from, to, options) => db.from("applications")
+        .select("id, student_college_id, college_id, application_type, stage, deadline_at, deadline_source, submitted_at, checklist_json", options)
+        .eq("firm_id", ctx.firmId).eq("student_id", studentId)
+        .order("id").range(from, to)),
+      readCollegeCatalog((from, to, options) => db.from("essay_drafts")
+        .select("student_college_id, application_id, status", options)
+        .eq("firm_id", ctx.firmId).eq("student_id", studentId)
+        .in("visibility_scope", ["student", "family", "firm"]).eq("application_phase", "application")
+        .or("student_college_id.not.is.null,application_id.not.is.null")
+        .order("id").range(from, to)),
+      getFirmTodayIso(),
+    ]) : null,
   ]);
   // The untyped Supabase client infers an array for a to-one relationship.
   const saved = saves.map((row) => {
@@ -861,7 +879,8 @@ export async function getStudentCollegeList() {
     if (!college) throw new Error("Unable to load a saved college");
     return { ...row, college } as SavedCollege;
   });
-  return { listed, saved, suggestions, unlocked };
+  const plan = progress && buildCollegePlan(listed, saved, ...progress);
+  return { listed, saved, suggestions, unlocked, plan };
 }
 
 // ---------------------------------------------------------------------------
