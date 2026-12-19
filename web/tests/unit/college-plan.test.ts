@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CollegePlan } from "@/app/(student-portal)/student-colleges/college-plan";
+import { CollegePlan } from "@/app/(student-portal)/student-applications/college-plan";
 import { ApplicationCard } from "@/components/applications/application-card";
-import { buildCollegePlan, sortCollegePlan } from "@/lib/colleges/plan";
+import { buildCollegePlan, sortCollegePlan, summarizeCollegePlan } from "@/lib/colleges/plan";
 import { PLAN_HREF, researchBackLink } from "@/lib/colleges/research-links";
 
 vi.mock("@/lib/actions/saved-colleges", () => ({ saveCollegePlan: vi.fn() }));
@@ -37,7 +37,8 @@ describe("student college planning", () => {
     });
     expect(JSON.stringify(rows)).not.toMatch(/Staff|Separate private note|interest_level|counselor_fit_rating/);
     expect(researchBackLink(PLAN_HREF + "&next=https://bad.invalid")).toBe(PLAN_HREF);
-    expect(researchBackLink("/student-colleges?tab=list&view=bad")).toBe("/student-colleges?tab=list");
+    expect(researchBackLink("/student-applications?view=bad")).toBe("/student-applications");
+    expect(researchBackLink("/student-colleges?tab=list&view=plan")).toBe("/student-colleges?tab=list");
   });
 
   it("keeps unlinked applying schools visible without inferring a rating, round, deadline or application", () => {
@@ -47,6 +48,21 @@ describe("student college planning", () => {
       category: "Unclassified", status: "Applying", researching: false, interest: null,
       questions: "", round: null, application: null, writing: null,
     });
+  });
+
+  it("summarizes the list as research: still researching, rated, open questions, and only a count of applications", () => {
+    const later = { ...school, id: "later", college_id: "later-catalog", colleges: { name: "River University" } };
+    const sent = { ...school, id: "sent", college_id: "sent-catalog", colleges: { name: "Hill College" } };
+    const rows = buildCollegePlan([school, later, sent, { ...school, id: "bare", college_id: "bare-catalog" }], [], [
+      { ...app, deadline_at: "2027-01-15T00:00:00+00:00", deadline_source: "explicit" },
+      { ...app, id: "app2", student_college_id: later.id, college_id: later.college_id, deadline_at: "2027-01-02T00:00:00+00:00" },
+      { ...app, id: "app3", student_college_id: sent.id, college_id: sent.college_id, stage: "submitted", submitted_at: "2026-12-01T00:00:00Z" },
+    ], [essay, { ...essay, application_id: "app2", student_college_id: later.id, status: "draft" }], today);
+    const summary = summarizeCollegePlan(rows);
+    expect(summary).toEqual({ total: 4, researching: 1, rated: 0, questions: 0, applications: 3 });
+    expect(summarizeCollegePlan([{ ...rows[0], interest: 3, questions: " Can I double major? " }]))
+      .toMatchObject({ rated: 1, questions: 1 });
+    expect(summarizeCollegePlan([])).toEqual({ total: 0, researching: 0, rated: 0, questions: 0, applications: 0 });
   });
 
   it("does not prompt writing for unlinked colleges marked applied", () => {

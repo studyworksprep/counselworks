@@ -3,6 +3,7 @@ import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { profileHref } from "@/lib/colleges/research-links";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
+import { IconTile } from "@/components/ui/icon-tile";
 import { StatusChip, StatusIcon } from "@/components/ui/status-chip";
 import { EarlierSuggestions } from "@/components/colleges/suggestion-history";
 import { PrivateCollegeNoteEditor, SaveCollegeButton } from "@/components/colleges/private-college-note";
@@ -39,6 +40,7 @@ export function CollegeListTabs({ active, counts }: { active: Tab; counts: Recor
 function ResearchEmpty({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="surface px-5 py-10 text-center">
+      <IconTile icon="colleges" size="lg" className="mb-3" />
       <h2 className="section-title">{title}</h2>
       <p className="mx-auto mb-5 mt-2 max-w-md text-sm text-gray-600">{children}</p>
       <LinkButton href="/student-explore" icon="search" variant="outline">Explore colleges</LinkButton>

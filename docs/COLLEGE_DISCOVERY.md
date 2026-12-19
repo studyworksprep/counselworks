@@ -18,6 +18,14 @@ After Stage 1, the link opens **Explore** with published schoolwide admit rates 
 
 Explore ranks up to 12 new schools in the selected range using the usual fit rules. Each needs a matching Stage 1 choice or a historical degree related to a field the student selected. A test score or graduation rate alone is insufficient. The same exclusions as similar colleges apply, and unresolved requirements stay visible on the cards. Opening a profile or comparison preserves the selected range on return. Regular search and recommendations remain available separately.
 
+## List research summary
+
+**My College List** is where a student manages the pool of colleges they are exploring and researching. The step-by-step work of applying (deadlines, checklists, next steps, writing) is tracked on **Applications**, so the Cards layout does not repeat it.
+
+**On my list** opens with four cards built from the same student-facing rows as the Planning view (`buildCollegePlan`, summarized by `summarizeCollegePlan` in `web/src/lib/colleges/plan.ts`): colleges on the list (with how many are still being researched), how many the student has rated for interest, how many have open questions, and how many have an application. The interest and questions cards open the Planning view, where both are edited. The Planning view (sortable rows with interest, round, deadline, application and writing progress) lives on the student **Applications** page at `/student-applications?view=plan`; the old `/student-colleges?tab=list&view=plan` address redirects there. The last card is the handoff to **Applications**.
+
+In the Cards layout, each college shows the student's private interest rating and open questions (`CollegeCardResearch`), with a link to rate or edit them in the Planning view. A college with a linked application adds one link to it on Applications, labeled with its stage. Nothing else about the application appears on the card.
+
 ## How alternatives are chosen
 
 Ordinary profiles read one catalog record. Comparisons read two to four. Only opening the similar panel loads a full, paginated catalog for that profile. Selection runs on the server. The browser receives the displayed results, never the whole catalog or a list of raw interview answers.

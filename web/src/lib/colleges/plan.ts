@@ -121,3 +121,22 @@ export function sortCollegePlan(rows: CollegePlanRow[], sort: string) {
     return alpha.compare(left, right) || byName;
   });
 }
+
+/**
+ * The list as a whole, for the summary cards above it. My College List is
+ * where the student weighs the pool of colleges, so this counts research
+ * (still researching, interest rated, open questions). Applications are
+ * tracked on their own page; the only figure kept is how many colleges have
+ * one, as the handoff to it.
+ */
+export function summarizeCollegePlan(rows: CollegePlanRow[]) {
+  return {
+    total: rows.length,
+    researching: rows.filter((row) => row.researching).length,
+    rated: rows.filter((row) => row.interest != null).length,
+    questions: rows.filter((row) => row.questions.trim()).length,
+    applications: rows.filter((row) => row.application).length,
+  };
+}
+
+export type CollegePlanSummary = ReturnType<typeof summarizeCollegePlan>;
