@@ -1,19 +1,40 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ApplicationsIcon } from "@/components/icons";
 import { ApplicationCard } from "@/components/applications/application-card";
 import { submissionState } from "@/lib/constants/applications";
-import { getFirmTodayIso, getStudentApplications } from "@/lib/db/queries";
+import { getFirmTodayIso, getStudentApplications, getStudentCollegeList } from "@/lib/db/queries";
+import { PLAN_HREF } from "@/lib/colleges/research-links";
+import { CollegePlan } from "./college-plan";
 import { formatCalendarDate } from "@/lib/utils";
 
 const SUBMITTED_STAGES = new Set(["submitted", "under_review", "decision_received"]);
 
-export default async function StudentApplicationsPage() {
-  const [applications, today] = await Promise.all([getStudentApplications(), getFirmTodayIso()]);
+type Props = { searchParams: Promise<{ view?: string | string[] }> };
+
+export default async function StudentApplicationsPage({ searchParams }: Props) {
+  const planning = (await searchParams).view === "plan";
+  const [applications, today, list] = await Promise.all([
+    getStudentApplications(),
+    getFirmTodayIso(),
+    // The Planning view lists every college on the list, with or without
+    // an application, so it reads the student-facing plan rows.
+    planning ? getStudentCollegeList(true) : null,
+  ]);
 
   if (!applications) redirect("/sign-in");
+  const plan = list?.plan ?? null;
+  const layout = (
+    <nav aria-label="Applications layout" className="pill-tabs">
+      <Link href="/student-applications" className="pill-tab" prefetch={false}
+        aria-current={!planning ? "page" : undefined}>Cards</Link>
+      <Link href={PLAN_HREF} className="pill-tab" prefetch={false}
+        aria-current={planning ? "page" : undefined}>Planning view</Link>
+    </nav>
+  );
 
   const submitted = applications.filter(
     (app) => SUBMITTED_STAGES.has(app.stage) || (app.stage === "withdrawn" && app.submitted_at)
@@ -33,7 +54,22 @@ export default async function StudentApplicationsPage() {
       title="My Applications"
       description="Track the status of your college applications"
     >
-      {applications.length === 0 ? (
+      {planning ? (
+        <div className="space-y-6">
+          {layout}
+          {plan?.length ? <CollegePlan rows={plan} /> : (
+            <Card className="max-w-3xl">
+              <EmptyState
+                icon={<ApplicationsIcon className="h-5 w-5" />}
+                title="No colleges on your list yet"
+                description="The planning view lists every college on your list with its deadline and next steps."
+                actionLabel="View your college list"
+                actionHref="/student-colleges"
+              />
+            </Card>
+          )}
+        </div>
+      ) : applications.length === 0 ? (
         <Card className="max-w-3xl">
           <EmptyState
             icon={<ApplicationsIcon className="h-5 w-5" />}
@@ -75,6 +111,7 @@ export default async function StudentApplicationsPage() {
             </div>
           </dl>
 
+          {layout}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {applications.map((app) => (
               <ApplicationCard key={app.id} app={app} surface="student" today={today} />

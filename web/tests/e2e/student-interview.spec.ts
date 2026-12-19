@@ -267,7 +267,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
     essay_type: "supplemental", visibility_scope: scope, body,
    }))));
 
-   await signInAs(page, emails.student, "/student-colleges");
+   await signInAs(page, emails.student, "/student-applications");
    await page.getByRole("link", { name: "Planning view", exact: true }).click();
    const plan = page.getByTestId("college-plan");
    const rows = plan.locator("li");
@@ -304,7 +304,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(input).toHaveValue(questions);
    const html = await page.content();
    for (const privateText of [staffNote, hiddenTitle, body]) expect(html).not.toContain(privateText);
-   await page.getByRole("link", { name: "Cards", exact: true }).click();
+   await page.goto("/student-colleges?tab=list");
    await expect(page.getByText(note, { exact: true })).toBeVisible();
 
    const parent = await familyContext.newPage();

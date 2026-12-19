@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CollegePlan } from "@/app/(student-portal)/student-colleges/college-plan";
+import { CollegePlan } from "@/app/(student-portal)/student-applications/college-plan";
 import { ApplicationCard } from "@/components/applications/application-card";
 import { buildCollegePlan, sortCollegePlan, summarizeCollegePlan } from "@/lib/colleges/plan";
 import { PLAN_HREF, researchBackLink } from "@/lib/colleges/research-links";
@@ -37,7 +37,8 @@ describe("student college planning", () => {
     });
     expect(JSON.stringify(rows)).not.toMatch(/Staff|Separate private note|interest_level|counselor_fit_rating/);
     expect(researchBackLink(PLAN_HREF + "&next=https://bad.invalid")).toBe(PLAN_HREF);
-    expect(researchBackLink("/student-colleges?tab=list&view=bad")).toBe("/student-colleges?tab=list");
+    expect(researchBackLink("/student-applications?view=bad")).toBe("/student-applications");
+    expect(researchBackLink("/student-colleges?tab=list&view=plan")).toBe("/student-colleges?tab=list");
   });
 
   it("keeps unlinked applying schools visible without inferring a rating, round, deadline or application", () => {
