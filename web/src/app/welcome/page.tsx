@@ -4,6 +4,7 @@ import {
   findClientLinkageByEmail,
   type ClientLinkage,
 } from "@/lib/auth/resolve";
+import { BrandFrame } from "@/components/brand/brand-frame";
 import { WelcomeClient } from "./welcome-client";
 
 /**
@@ -32,7 +33,7 @@ export default async function WelcomePage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+    <BrandFrame wide>
       <WelcomeClient
         email={affiliation.email}
         linkage={
@@ -45,6 +46,6 @@ export default async function WelcomePage() {
             : null
         }
       />
-    </main>
+    </BrandFrame>
   );
 }
