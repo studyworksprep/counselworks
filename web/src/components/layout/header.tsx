@@ -30,7 +30,7 @@ export function Header({ title, description, actions, icon }: HeaderProps) {
   // color, so a person always knows which part of the product they are in.
   const eyebrow = area ? (area.group ?? "Overview") : null;
   return (
-    <header className="px-4 pt-5 sm:px-8 sm:pt-7">
+    <header className="border-b border-gray-200 px-4 pb-4 pt-5 sm:px-8 sm:pb-5 sm:pt-7">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="order-1 flex min-w-0 flex-1 basis-0 items-center gap-4 [overflow-wrap:anywhere] sm:basis-auto">
           {areaIcon && <IconTile icon={areaIcon} size="lg" className="hidden sm:inline-flex" />}
