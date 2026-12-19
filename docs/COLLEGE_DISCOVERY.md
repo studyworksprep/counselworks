@@ -8,6 +8,18 @@ Cards show up to four highlights. The strongest direct comparisons come first, f
 
 Students and counselors see one reminder per page for an active written deal-breaker. Only a yes/no flag leaves the interview for this reminder. Written answers never filter colleges, count as unresolved requirements or trigger student recommendations by themselves.
 
+## Programs and setting
+
+Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. A program code can confirm the field for the reporting year. Direct admission, availability for a future entering class, class size and workload remain independent questions.
+
+In `ipeds-programs.ts`, a specific preference such as computer science uses 11.0701. General computing (11.0101) remains a lead. The nursing choice requires a registered nursing program (51.3801). Broader choices can match multiple disciplines, such as psychology or neuroscience. Preparatory and adjacent programs such as pre-engineering or art history stay searchable. They cannot satisfy an engineering or studio art requirement. Custom text never supplies a program match.
+
+Each field selection earns its share of a single weighted interview question. Three fields with two matches earn two thirds of the question weight, rounded once. The remaining choice stays open. When no field matches directly, a related historical degree group can add a smaller lead worth four points multiplied by the academic priority factor and divided by the number of selections. No record carries zero points and never excludes a college.
+
+Campus setting uses 12 NCES locale codes. A large city has at least 250,000 residents, a midsize city has 100,000 to 249,999 and a small city has fewer than 100,000. The interview groups small and midsize together. Search supports each size separately and preserves general city searches. A generic city record cannot settle a specific size. Conflicting federal records stay open. A town classification does not establish the role of the college in local life.
+
+See [the IPEDS refresh guide](IPEDS_REFRESH.md) for the annual update, validation and source data.
+
 ## List balance guidance
 
 On **My College List → On my list**, only active, counselor-assigned categories count. The chart keeps all five labels. For guidance, Reach includes Far Reach and Likely includes Safety. An unknown category stays visible as Unclassified and prompts a counselor review. Saved schools, requests and removed entries never fill a gap.
@@ -22,7 +34,7 @@ Explore ranks up to 12 new schools in the selected range using the usual fit rul
 
 Ordinary profiles read one catalog record. Comparisons read two to four. Only opening the similar panel loads a full, paginated catalog for that profile. Selection runs on the server. The browser receives the displayed results, never the whole catalog or a list of raw interview answers.
 
-Before Stage 1 is complete, the panel compares campus facts without personal fit. After completion, it uses the same current student answers as Explore. It omits the starting college, unsynced schools, saved and listed schools (including removed ones), prior counselor requests when available, schools the student already named or ruled out, and known conflicts with requirements. A search for a field carries through if the starting college has matching degree records. Other search filters stay on the return link so students can explore different settings. Unknown requirements remain visible.
+Before Stage 1 is complete, the panel compares campus facts without personal fit. After completion, it uses the same current student answers as Explore. It omits the starting college, unsynced schools, saved and listed schools (including removed ones), prior counselor requests when available, schools the student already named or ruled out, and known conflicts with requirements. A search for a field carries through if the starting college has matching program records. Other search filters stay on the return link so students can explore different settings. Unknown requirements remain visible.
 
 Each alternative needs at least two shared features and a clear difference. The differences are at least $1,000 less in reported average annual net price, a different known campus setting, or an overall admit rate at least five percentage points higher. For the price comparison, a public college must be in the student's known home state or, if unknown, the starting college's state. Average net prices cannot estimate an individual family's aid. Admit rates describe the whole school.
 
@@ -30,8 +42,8 @@ The following weights are product choices. They are intended to give students us
 
 | Shared feature | Weight |
 | --- | --- |
-| Historical evidence for the searched field or the same interview field | 4 |
-| Otherwise, at least five shared degree fields covering at least 40% of the union | 3 |
+| Reported programs matching the search or the same program related to the interview | 4 |
+| Otherwise, at least five shared program titles covering at least 40% of the union | 3 |
 | Smaller enrollment at least 70% of larger enrollment | 3 |
 | Same state or, failing that, same region | 2 or 1 |
 | Same campus setting | 2 |
@@ -43,6 +55,6 @@ A campus needs five similarity points before the interview can affect its positi
 
 ## How personal fit works
 
-Students and counselors use the same Stage 1 scoring rules for the current interview. A student's top priorities give extra weight to the related answers. The strongest SAT or ACT proximity contributes at most six points once. Reputation only contributes when it is a top-three priority. A related historical degree group can add four to six points once, using structured field choices only. A past degree cannot confirm current availability or direct admission. A missing degree record is neutral. Older interview scoring, reach/target/likely categories and counselor list approvals are unchanged.
+Students and counselors use the same Stage 1 scoring rules for the current interview. A student's top priorities give extra weight to the related answers. The strongest SAT or ACT proximity contributes at most six points once. Reputation only contributes when it is a top-three priority. Older interview scoring, reach/target/likely categories and counselor list approvals are unchanged.
 
-The selection logic is in `web/src/lib/colleges/similar.ts`. Interview weights and catalog evidence are in `list-fit.ts` and `list-signals.ts`. The historical data comes from the same IPEDS snapshot as the student profile. No migration, new API, external request or background job is needed.
+The selection logic is in `web/src/lib/colleges/similar.ts`. Interview weights and catalog evidence are in `list-fit.ts` and `list-signals.ts`. The offerings snapshot and the historical completions snapshot are kept separate. No migration, new API, external request or background job is needed.

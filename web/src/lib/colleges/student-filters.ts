@@ -1,35 +1,9 @@
 import { REGION_OF_STATE } from "./list-fit";
-import { fieldsFor } from "./research";
+import { campusSetting, citySize } from "./ipeds-locale";
+import { firstProgram, programsFor } from "./ipeds-programs";
+import type { StudentFilters } from "./filter-params";
 
-export const REGIONS = {
-  new_england: "New England",
-  mid_atlantic: "Mid-Atlantic",
-  south: "South",
-  midwest: "Midwest",
-  southwest: "Southwest",
-  mountain: "Mountain West",
-  west_coast: "West Coast, Alaska & Hawaii",
-  territories: "U.S. territories",
-};
-
-export const SETTINGS = { city: "City", suburb: "Suburb", town: "Town", rural: "Rural" };
-export const SIZES = {
-  xs: "Under 2,000",
-  small: "2,000–4,999",
-  medium: "5,000–14,999",
-  large: "15,000–29,999",
-  xl: "30,000 or more",
-};
-
-export type StudentFilters = {
-  field?: string;
-  region?: keyof typeof REGIONS;
-  setting?: keyof typeof SETTINGS;
-  size?: keyof typeof SIZES;
-  net?: number;
-  grad?: number;
-  earnings?: number;
-};
+export { filterParams, parseFilters, REGIONS, SETTINGS, SIZES, type StudentFilters } from "./filter-params";
 
 type Campus = {
   scorecard_id: number | null;
@@ -41,44 +15,8 @@ type Campus = {
   earnings_median_10yr: number | null;
 };
 
-function known<T extends Record<string, string>>(options: T, key: string): key is keyof T & string {
-  return Object.hasOwn(options, key);
-}
-
-export function parseFilters(params: Record<string, string | string[] | undefined>): StudentFilters {
-  function first(key: string) {
-    const raw = params[key];
-    return ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim();
-  }
-
-  const filters: StudentFilters = {};
-  const field = first("field").slice(0, 100).trim();
-  if (field.length >= 2) filters.field = field;
-  const region = first("region");
-  const setting = first("setting");
-  const size = first("size");
-  if (known(REGIONS, region)) filters.region = region;
-  if (known(SETTINGS, setting)) filters.setting = setting;
-  if (known(SIZES, size)) filters.size = size;
-  for (const key of ["net", "grad", "earnings"] as const) {
-    const value = first(key);
-    if (/^\d{1,7}$/.test(value) && Number(value) <= (key === "grad" ? 100 : 1000000)) {
-      filters[key] = Number(value);
-    }
-  }
-  return filters;
-}
-
-export function filterParams(filters: StudentFilters): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(filters)) {
-    if (value != null && value !== "") values[key] = String(value);
-  }
-  return values;
-}
-
-// Match historical field labels only. A broader label can suggest a school
-// worth checking, but must never clear an interview requirement.
+// Search includes related programs under their actual titles. The interview
+// uses its own, narrower set of program codes to evaluate requirements.
 const aliases = new Map<string, string>([
   ["arts", "art"],
   ["communications", "communication"],
@@ -91,19 +29,22 @@ const aliases = new Map<string, string>([
   ["econ", "economics"],
   ["poli sci", "political science"],
   ["psych", "psychology"],
-  ["pre med", "medical preparatory"],
-  ["premed", "medical preparatory"],
+  ["pre med", "pre medicine"],
+  ["premed", "pre medicine"],
+  ["prelaw", "pre law"],
   ["entrepreneurship", "entrepreneurial"],
 ]);
 
 // Some common searches occur as stray words in very different disciplines.
 // Use the NCES code groups for these terms and show the exact reported title.
 const groups = new Map<string, string[]>([
-  ["art", ["5007", "5001", "5004"]],
+  ["art", ["500701", "500702", "5007", "5001", "5004"]],
   ["communication", ["0901", "0907", "0909", "0904", "0999"]],
-  ["computer science", ["1107", "1101", "3008", "3016"]],
-  ["nursing", ["5138", "5116"]],
+  ["computer science", ["110701", "110101", "300801", "3016"]],
+  ["nursing", ["513801", "5138", "5116"]],
   ["law", ["2200", "2201", "2202", "2299"]],
+  ["pre medicine", ["511102"]],
+  ["pre law", ["220001"]],
 ]);
 
 function normalize(title: string) {
@@ -116,10 +57,14 @@ export function matchedField(c: Pick<Campus, "scorecard_id">, filters: StudentFi
   if (!raw) return null;
   const query = aliases.get(raw) ?? raw;
   const group = groups.get(query);
-  if (group) return fieldsFor(c.scorecard_id, group)[0] ?? null;
+  if (group) return firstProgram(c.scorecard_id, group);
+  const programs = programsFor(c.scorecard_id);
+  // Program links in profiles and comparisons should round-trip even when
+  // one title is a prefix of another at the same school.
+  if (programs.includes(filters.field)) return filters.field;
   const terms = query.split(" ");
   let related: string | null = null;
-  for (const title of fieldsFor(c.scorecard_id)) {
+  for (const title of programs) {
     const label = normalize(title);
     if (label === query || label.startsWith(query + " ")) return title;
     if (related) continue;
@@ -140,7 +85,7 @@ export function matchesFilters(c: Campus, filters: StudentFilters): boolean {
     const region = ["AS", "GU", "MP", "PR", "VI"].includes(state) ? "territories" : REGION_OF_STATE[state];
     if (region !== filters.region) return false;
   }
-  if (filters.setting && c.locale_type?.trim().toLowerCase() !== filters.setting) return false;
+  if (filters.setting && filters.setting !== campusSetting(c) && filters.setting !== citySize(c)) return false;
   if (filters.size && (c.undergraduate_size == null || sizeBand(c.undergraduate_size) !== filters.size)) return false;
 
   // A missing measurement cannot satisfy a threshold, even one of zero.

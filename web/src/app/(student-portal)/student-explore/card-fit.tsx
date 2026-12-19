@@ -1,5 +1,6 @@
 import { StatusChip } from "@/components/ui/status-chip";
 import type { ExploreCollege } from "@/lib/db/queries";
+import { settingLabel } from "@/lib/colleges/ipeds-locale";
 import { humanizeToken } from "@/lib/utils";
 
 const MAX_HIGHLIGHTS = 4;
@@ -42,7 +43,7 @@ export function RequirementChecks({ reasons }: { reasons: string[] }) {
   );
 }
 
-type Fit = Pick<ExploreCollege, "fitComparisons" | "locale_type">;
+type Fit = Pick<ExploreCollege, "fitComparisons">;
 
 // Comparisons arrive in descending point order. Leave climate, weekend
 // and individual aid estimates on the full profile, where their limitations can be explained.
@@ -50,13 +51,7 @@ export function cardComparisons(college: Fit) {
   const direct = college.fitComparisons.filter((item) =>
     !["LIST_WEATHER", "LIST_SATURDAY", "LIST_COST"].includes(item.questionKey)
   );
-  const matches = direct.filter((item) => item.status === "match").map((item) => {
-    // Federal data identifies the setting but doesn't distinguish city sizes.
-    if (item.questionKey === "LIST_SETTING" && college.locale_type?.trim().toLowerCase() === "city") {
-      return { ...item, reason: "City campus." };
-    }
-    return item;
-  });
+  const matches = direct.filter((item) => item.status === "match");
   const differences = direct
     .filter((item) => item.status === "mismatch" && item.importance !== "requirement")
     .slice(-2).reverse();
@@ -64,7 +59,7 @@ export function cardComparisons(college: Fit) {
 }
 
 type Card = Fit & Pick<ExploreCollege,
-  "undergraduate_size" | "institution_type" | "acceptance_rate" | "net_price_avg" |
+  "scorecard_id" | "locale_type" | "undergraduate_size" | "institution_type" | "acceptance_rate" | "net_price_avg" |
   "excludedReasons" | "unverifiedRequirements" | "factors" | "fieldEvidence"
 >;
 
@@ -75,9 +70,11 @@ export function CardFit({ college, field }: { college: Card; field: string | nul
   const fits = [...highlights.map((item) => item.reason), ...factors];
   const conflicts = college.fitComparisons.filter((item) => item.status === "mismatch" && item.importance === "requirement");
   const shown = new Set([...highlights, ...differences, ...conflicts].map((item) => item.questionKey));
+  const fieldShown = field && (highlights.some((item) => item.questionKey === "LIST_FIELDS" && item.reason.includes(field))
+    || (field === college.fieldEvidence && !matches.some((item) => item.questionKey === "LIST_FIELDS") && factors.length > 0));
   const facts = [
     !shown.has("LIST_SIZE") && size(college.undergraduate_size),
-    !shown.has("LIST_SETTING") && label(college.locale_type),
+    !shown.has("LIST_SETTING") && settingLabel(college),
     !shown.has("LIST_TYPE") && label(college.institution_type),
     pct(college.acceptance_rate),
     usd(college.net_price_avg),
@@ -92,8 +89,8 @@ export function CardFit({ college, field }: { college: Card; field: string | nul
           </ul>
         </div>
       )}
-      {field && (field !== college.fieldEvidence || !factors.length) && (
-        <p className="inset text-sm"><strong>Reported field</strong> · {field}</p>
+      {field && !fieldShown && (
+        <p className="inset text-sm"><strong>Reported program</strong> · {field}</p>
       )}
       {fits.length > 0 && (
         <div className="text-sm">

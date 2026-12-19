@@ -1,3 +1,4 @@
+import { PROGRAM_YEAR } from "@/lib/colleges/ipeds-programs";
 import { WrittenDealbreakers } from "../card-fit";
 import { PageShell } from "@/components/layout/page-shell";
 import { ArrowLink } from "@/components/ui/arrow-link";
@@ -42,7 +43,7 @@ export default async function CollegeComparisonPage({ searchParams }: Props) {
             <ArrowLink href="/student-explore">Explore colleges</ArrowLink>
           </form>
           <p className="meta">
-            A dash means data is unavailable. Check current majors directly with each school.
+            A dash means data is unavailable. Program results include related fields reported to IPEDS in {PROGRAM_YEAR}.
             <span className="lg:hidden"> Scroll across to see every school.</span>
           </p>
           <ComparisonTable schools={research.schools} field={field} from={from} />
