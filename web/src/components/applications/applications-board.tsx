@@ -260,6 +260,7 @@ export function ApplicationsBoard({ rows }: { rows: ApplicationRow[] }) {
   const shown = sortApplications(filter === "all" ? rows : rows.filter((row) => row.group === filter), sort);
   return (
     <section aria-label="Applications list" data-testid="applications-board" className="surface overflow-hidden">
+      <h2 className="sr-only">Applications list</h2>
       <div className="toolbar flex flex-wrap items-end justify-between gap-3">
         <div role="group" aria-label="Show applications" className="pill-tabs">
           {FILTERS.map((item) => (
