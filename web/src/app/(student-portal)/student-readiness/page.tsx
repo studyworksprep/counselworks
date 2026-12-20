@@ -1,23 +1,7 @@
-import { notFound } from "next/navigation";
-import { PageShell } from "@/components/layout/page-shell";
-import {
-  getApplicationReadiness,
-  getInterviewStudents,
-} from "@/lib/db/queries";
-import { ApplicationReadiness } from "@/components/readiness/application-readiness";
+import { redirect } from "next/navigation";
 
-export default async function StudentReadinessPage() {
-  const students = await getInterviewStudents();
-  const data = students[0]
-    ? await getApplicationReadiness(students[0].id)
-    : null;
-  if (!data || data.surface !== "student") return notFound();
-  return (
-    <PageShell
-      title="Application readiness"
-      description="See deadlines and the work connected to each college."
-    >
-      <ApplicationReadiness data={data} />
-    </PageShell>
-  );
+/** Application readiness is part of My Applications: each row there opens to
+ * the deadline, checklist, writing and tasks this page used to list. */
+export default function StudentReadinessRedirect() {
+  redirect("/student-applications");
 }

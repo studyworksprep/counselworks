@@ -1491,7 +1491,7 @@ test.describe.serial("golden path: signed family → final decision", () => {
     for (const [portal, path] of [[student, "/student-applications"], [parent1, "/family-applications"]] as const) {
       await portal.goto(path);
       await expect(portal.getByText(/Nov 1/i).first()).toBeVisible();
-      await portal.getByRole("link", { name: /Harvard/i }).click();
+      await portal.getByRole("link", { name: /Harvard/i }).first().click();
       await expect(portal.getByTestId("college-workspace")).toBeVisible();
       await expect(portal.getByRole("heading", { name: "Application checklist", exact: true })).toBeVisible();
       await expect(portal.getByRole("button", { name: "Start application", exact: true })).toHaveCount(0);
@@ -1597,7 +1597,7 @@ test.describe.serial("golden path: signed family → final decision", () => {
       student.getByRole("button", { name: "Save Draft" })
     ).toHaveCount(0);
     await student.getByRole("link", { name: "Back to college workspace", exact: true }).click();
-    await expect(student).toHaveURL(`/student-colleges/${collegeWorkspaceId}`);
+    await expect(student).toHaveURL(`/student-applications/college/${collegeWorkspaceId}`);
     await expect(student.getByRole("link", { name: essayTitle, exact: true })).toBeVisible();
     await parent1.goto(`/family-colleges/${collegeWorkspaceId}`);
     await expect(parent1.getByRole("link", { name: essayTitle, exact: true })).toHaveCount(0);
@@ -1650,8 +1650,12 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await counselor.goto(`/students/${studentId}/readiness`);
     await expect(counselor.getByRole("heading", { name: "Application readiness", exact: true })).toBeVisible();
     await expect(counselor.locator(`a[href="/essays/${essayId}"]`)).toBeVisible();
+    // For the student, readiness is part of My Applications: each row opens to it.
     await student.goto("/student-readiness");
-    await expect(student.locator(`a[href="/student-essays/${essayId}"]`)).toBeVisible();
+    await expect(student).toHaveURL(/\/student-applications$/);
+    const closed = student.getByRole("button", { name: /^Show details for / });
+    while (await closed.count()) await closed.first().click();
+    await expect(student.locator(`a[href="/student-essays/${essayId}"]`).first()).toBeVisible();
     await parent1.goto(`/family-readiness/${studentId}`);
     await expect(parent1.getByRole("heading", { name: /Application readiness/ })).toBeVisible();
     await expect(parent1.locator(`a[href="/family-essays/${essayId}"]`)).toHaveCount(0);
@@ -1667,7 +1671,8 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await counselor.getByRole("link", { name: "Final review & handoff", exact: true }).click();
     await expect(counselor.getByRole("heading", { name: "Final application review", exact: true })).toBeVisible();
     await student.goto("/student-applications");
-    await student.locator(`a[href="/student-applications/${applicationId}/review"]`).click();
+    await student.locator(`#application-${applicationId}`).getByRole("button", { name: /^Show details for / }).click();
+    await student.locator(`a[href="/student-applications/${applicationId}/review"]`).first().click();
     await expect(student.getByRole("heading", { name: "1. Review the application materials", exact: true })).toBeVisible();
     await parent1.goto("/family-applications");
     await parent1.locator(`a[href="/family-applications/${applicationId}/review"]`).click();

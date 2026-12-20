@@ -74,7 +74,7 @@ function CollegeCard({
       <div className="mt-auto space-y-2.5 border-t border-gray-100 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {entry ? (
-            <LinkButton size="sm" variant="secondary" icon={entry.removed ? undefined : "check"} href={`/student-colleges/${entry.id}`}>
+            <LinkButton size="sm" variant="secondary" icon={entry.removed ? undefined : "check"} href={`/student-applications/college/${entry.id}`}>
               {entry.removed ? "Removed from your list" : "On your list"}
             </LinkButton>
           ) : (

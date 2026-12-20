@@ -1,8 +1,7 @@
 import { filterParams, parseFilters, type StudentFilters } from "./student-filters";
 import type { BalanceFocus } from "./list-guidance";
 
-// The Planning view lives on Applications (moved from My College List, Dec 2026).
-export const PLAN_HREF = "/student-applications?view=plan";
+import { studentWorkspacePath } from "./workspace";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,7 +59,11 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
     const tab = params.get("tab");
     return tab && ["list", "counselor", "saved"].includes(tab) ? `${path}?tab=${tab}` : path;
   }
-  if (path === "/student-applications") return params.get("view") === "plan" ? PLAN_HREF : path;
+  if (path === "/student-applications") return path;
+  // A college workspace, at its home under My Applications. Links made
+  // before it moved there (from /student-colleges/<id>) still return to it.
+  const workspace = /^\/student-(?:colleges|applications\/college)\/([^/]+)$/.exec(path);
+  if (workspace && uuid.test(workspace[1])) return studentWorkspacePath(workspace[1]);
   if (path === fallback) {
     const filters = parseFilters(Object.fromEntries(params));
     if (!params.has("page") && !params.has("q") && !Object.keys(filterParams(filters)).length) {
@@ -82,7 +85,6 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
   }
   const [, section, id, ...rest] = path.split("/");
   if (!rest.length && uuid.test(id)) {
-    if (section === "student-colleges") return path;
     if (section === "student-explore" && allowProfile) {
       const parent = params.get("from");
       const back = researchBackLink(parent ?? undefined, false, false);

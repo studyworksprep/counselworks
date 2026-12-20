@@ -166,7 +166,7 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
               <th scope="col" key={college.id} className="sticky top-0 z-20 space-y-2 border-b border-gray-200 bg-white p-3 align-top">
                 <Link prefetch={false} className="block text-base font-semibold text-primary-700 underline underline-offset-2"
                   href={profileHref(college.id, from)}>{college.name}</Link>
-                {entry ? <ArrowLink prefetch={false} href={`/student-colleges/${entry.id}`}>{entry.removed ? "Removed" : "On your list"}</ArrowLink>
+                {entry ? <ArrowLink prefetch={false} href={`/student-applications/college/${entry.id}`}>{entry.removed ? "Removed" : "On your list"}</ArrowLink>
                   : <SaveCollegeButton collegeId={college.id} saved={saved} />}
               </th>
             ))}

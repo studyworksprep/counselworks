@@ -1,10 +1,15 @@
 import type { TaskSurface } from "../constants/task-links";
 import type { CollegePromptSetRow } from "../db/queries";
 
+/** A student's workspace for one college sits under My Applications. */
+export function studentWorkspacePath(id: string) {
+  return `/student-applications/college/${id}`;
+}
+
 export function collegeWorkspacePath(id: string, studentId: string, surface: TaskSurface) {
   return surface === "staff"
     ? `/students/${studentId}/colleges/${id}`
-    : `/${surface}-colleges/${id}`;
+    : surface === "student" ? studentWorkspacePath(id) : `/family-colleges/${id}`;
 }
 
 export interface LibraryPromptSnapshot {

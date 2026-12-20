@@ -8,7 +8,7 @@ export function applicationReadinessPath(
   return surface === "staff"
     ? `/students/${studentId}/readiness`
     : surface === "student"
-      ? "/student-readiness"
+      ? "/student-applications"
       : `/family-readiness/${studentId}`;
 }
 

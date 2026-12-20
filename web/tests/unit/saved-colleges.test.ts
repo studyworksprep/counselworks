@@ -98,7 +98,7 @@ describe("student private college saves", () => {
     expect(fixture.revalidate.mock.calls).toEqual([
       ["/student-colleges"], ["/student-explore"],
       ["/student-explore/[collegeId]", "page"], ["/student-explore/compare"],
-      ["/student-colleges/[id]", "page"],
+      ["/student-applications/college/[id]", "page"],
     ]);
   });
 

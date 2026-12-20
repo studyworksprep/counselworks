@@ -67,7 +67,7 @@ test.describe.serial("Annual prompt maintenance",()=>{
     const axe=await new AxeBuilder({page}).include("main").analyze();expect(axe.violations).toEqual([]);
   });
   for(const persona of ["student","parent"] as const) test(`${persona} keeps published requirements while the new review is a draft`,async({page})=>{
-    await signInAs(page,`cw-ux-${persona}+clerk_test@example.com`,`${persona==="student"?"/student-colleges/":"/family-colleges/"}${list}`);
+    await signInAs(page,`cw-ux-${persona}+clerk_test@example.com`,`${persona==="student"?"/student-applications/college/":"/family-colleges/"}${list}`);
     await expect(page.getByText(`${name} original guidance`,{exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Review or update prompts",exact:true})).toHaveCount(0);
     await expect(page.getByText(guidance,{exact:true})).toHaveCount(0);
@@ -88,7 +88,7 @@ test.describe.serial("Annual prompt maintenance",()=>{
     await expect(details.getByText("This draft keeps its original prompt and limits.",{exact:false})).toBeVisible();
   });
   for(const persona of ["student","parent"] as const) test(`${persona} sees the firm's published requirements and retains the shared original essay`,async({page})=>{
-    await signInAs(page,`cw-ux-${persona}+clerk_test@example.com`,`${persona==="student"?"/student-colleges/":"/family-colleges/"}${list}`);
+    await signInAs(page,`cw-ux-${persona}+clerk_test@example.com`,`${persona==="student"?"/student-applications/college/":"/family-colleges/"}${list}`);
     await expect(page.getByText(guidance,{exact:true})).toBeVisible();
     expect(await page.content()).not.toContain(privateNote);
     const details=page.locator("details").filter({has:page.getByText(updatedTitle,{exact:false})});await details.locator("summary").click();

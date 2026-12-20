@@ -86,7 +86,7 @@ export function EssayPlanningBoard({ data, initialCollege, initialEssay }: { dat
     (college === "all" || college === group.id) && (filtered.some(r => (r.schoolId ?? "general") === group.id) || (!focusEssay && !search && attention === "all" && !!group.school)));
   return <div className="space-y-6">
     <QuickLinks label="Essay planning connections" links={[
-      { href: data.surface === "staff" ? `/students/${data.student.id}/readiness` : data.surface === "student" ? "/student-readiness" : `/family-readiness/${data.student.id}`, label: "Application readiness", icon: "readiness" },
+      { href: data.surface === "staff" ? `/students/${data.student.id}/readiness` : data.surface === "student" ? "/student-applications" : `/family-readiness/${data.student.id}`, label: data.surface === "student" ? "My Applications" : "Application readiness", icon: "readiness" },
       { href: `${bankPath(data)}?view=bank`, label: family ? "Shared story bank" : "Story and narrative bank", icon: "interview" },
       { href: `${bankPath(data)}?view=strategy`, label: "Strategy brief", icon: "interview" },
       ...(data.surface !== "family" ? [{ href: data.surface === "staff" ? `/students/${data.student.id}/essays` : "/student-essays", label: "Essay drafts", icon: "essays" as const }] : []),

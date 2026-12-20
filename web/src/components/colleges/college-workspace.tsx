@@ -9,6 +9,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ApplicationChecklistSummary } from "@/components/tasks/application-checklist-summary";
 import { CollegeWorkspaceAction, ReviewCollegePromptsButton } from "./workspace-actions";
+import { StartApplicationButton } from "./student-list-actions";
+import { StageTrack } from "@/components/structure/stage-track";
+import { applicationReviewPath } from "@/lib/applications/final-review";
+import { followThroughPath } from "@/lib/applications/follow-through";
+import { decisionWorkspacePath } from "@/lib/applications/decisions";
 import type { CollegeWorkspaceData } from "@/lib/colleges/workspace";
 import { PROMPT_COVERAGE_LABELS } from "@/lib/colleges/workspace";
 import { promptSlot } from "@/lib/colleges/prompt-review";
@@ -29,6 +34,8 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
   const staff = surface === "staff";
   const parent = surface === "family";
   const listPath = staff ? `/students/${student.id}/colleges` : `/${surface}-colleges`;
+  // For a student this workspace is part of My Applications.
+  const backPath = surface === "student" ? "/student-applications" : listPath;
   const visits = parseEngagementLog(list.engagement_log_json);
   const ready = essays.filter(e => ["approved", "final"].includes(e.status)).length;
   const essayHref = (id: string) => `${staff ? "/essays" : parent ? "/family-essays" : "/student-essays"}/${id}`;
@@ -38,7 +45,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
   const SectionHeading = staff ? "h3" : "h2";
   return <Shell title={college.name}
     description={`${student.first_name} ${student.last_name} · Fall ${student.graduation_year} entry · ${[college.city, college.state_region].filter(Boolean).join(", ")}`}
-    actions={<div className="flex w-full flex-wrap items-center justify-between gap-3">{staff && <div><h2 className="text-xl font-semibold text-gray-900">{college.name}</h2><p className="mt-1 text-sm text-gray-500">Fall {student.graduation_year} entry</p></div>}<ArrowLink back href={listPath}>Back to college list</ArrowLink></div>}>
+    actions={<div className="flex w-full flex-wrap items-center justify-between gap-3">{staff && <div><h2 className="text-xl font-semibold text-gray-900">{college.name}</h2><p className="mt-1 text-sm text-gray-500">Fall {student.graduation_year} entry</p></div>}<ArrowLink back href={backPath}>{surface === "student" ? "Back to My Applications" : "Back to college list"}</ArrowLink></div>}>
     <div className="space-y-6" data-testid="college-workspace">
       <nav aria-label="College workspace sections" className="flex flex-wrap items-center gap-2">
         <LinkButton size="sm" variant="outline" icon="essayPlanning" href={`${essayPlanningPath(student.id,surface)}?college=${list.id}`}>Essay planning board</LinkButton>
@@ -48,22 +55,30 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
       </nav>
       {surface === "student" && children}
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card><CardHeader><SectionHeading id="application" className="font-semibold">Application</SectionHeading></CardHeader><CardContent>
+        <Card><CardHeader icon="applications"><SectionHeading id="application" className="font-semibold">Application</SectionHeading></CardHeader><CardContent>
           {application ? <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2"><Badge>{STAGE_LABELS[application.stage] ?? application.stage}</Badge>
               <span className="text-sm">{ROUND_FULL_LABELS[application.application_type] ?? application.application_type}</span></div>
+            <StageTrack stage={application.stage} showLabel={false} className="max-w-xs" />
             <p className="text-sm">Deadline: {application.deadline_at ? formatCalendarDate(application.deadline_at) : "Not set"}
               {application.deadline_at && <span className="ml-2 text-gray-500">{application.deadline_source === "estimate" ? "Estimated — confirm with the school" : "Counselor-entered"}</span>}</p>
             {application.decision_result && <p className="flex items-center gap-2 text-sm">Decision: <StatusChip tone={DECISION_TONES[application.decision_result] ?? "neutral"}>{DECISION_LABELS[application.decision_result] ?? humanizeToken(application.decision_result)}</StatusChip></p>}
             <ApplicationChecklistSummary value={application.checklist_json} headingLevel={staff ? 4 : 3} />
             {staff && <ArrowLink icon="applications" href={`/applications/${application.id}`}>Manage application & checklist</ArrowLink>}
+            {!staff && <nav aria-label="Application steps" className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+              <ArrowLink prefetch={false} icon="finalReview" href={applicationReviewPath(application.id, surface)}>Final review</ArrowLink>
+              <ArrowLink prefetch={false} icon="followThrough" href={followThroughPath(application.id, surface)}>Follow-through</ArrowLink>
+              <ArrowLink prefetch={false} icon="decisions" href={decisionWorkspacePath(application.id, surface)}>Decision</ArrowLink>
+            </nav>}
           </div> : <div className="space-y-3">
             <p className="text-sm text-gray-600">Researching this college. An application has not been started.</p>
             {canManage ? <CollegeWorkspaceAction collegeId={list.id} kind="application" label="Start application" />
-              : <p className="text-sm text-gray-500">Your counselor can start the application when you are ready.</p>}
+              : surface === "student" && list.status !== "removed"
+                ? <StartApplicationButton studentCollegeId={list.id} collegeName={college.name} round={list.round_type ?? null} />
+                : <p className="text-sm text-gray-500">The counselor can start the application when the student is ready.</p>}
           </div>}
         </CardContent></Card>
-        <Card><CardHeader><SectionHeading className="font-semibold">At a glance</SectionHeading></CardHeader><CardContent>
+        <Card><CardHeader icon="colleges"><SectionHeading className="font-semibold">At a glance</SectionHeading></CardHeader><CardContent>
           <dl className="space-y-2 text-sm">
             <div><dt className="inline text-gray-500">College list: </dt><dd className="inline">{COLLEGE_LIST_CATEGORY_LABELS[list.category] ?? humanizeToken(list.category)} · {COLLEGE_LIST_STATUS_LABELS[list.status] ?? humanizeToken(list.status)}</dd></div>
             {list.intended_major && <div><dt className="inline text-gray-500">Intended major: </dt><dd className="inline">{list.intended_major}</dd></div>}
@@ -75,7 +90,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
         </CardContent></Card>
       </div>
 
-      <Card><CardHeader><SectionHeading id="writing" className="font-semibold">Writing requirements · Fall {student.graduation_year}</SectionHeading></CardHeader><CardContent>
+      <Card><CardHeader icon="essayPlanning"><SectionHeading id="writing" className="font-semibold">Writing requirements · Fall {student.graduation_year}</SectionHeading></CardHeader><CardContent>
         <div className="space-y-4">
           <p className="text-sm text-gray-500">Entry year is based on the student’s graduation year. Review gap-year plans, application route, intended program, honors, and scholarships with the counselor.</p>
           {!promptSet ? <p className="text-sm text-warning-800">No verified library coverage for this college and entry year. This does not mean no essays are required. Check the official application with your counselor.</p> : <>
@@ -105,7 +120,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
         </div>
       </CardContent></Card>
 
-      <Card><CardHeader><SectionHeading id="essays" className="font-semibold">{parent ? "Shared essays" : "Essays"}</SectionHeading></CardHeader><CardContent>
+      <Card><CardHeader icon="essays"><SectionHeading id="essays" className="font-semibold">{parent ? "Shared essays" : "Essays"}</SectionHeading></CardHeader><CardContent>
         {essays.length ? <ul className="divide-y divide-gray-100">{essays.map(essay => <li key={essay.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div><Link prefetch={false} href={essayHref(essay.id)} className={linkClass}>{essay.title || "Untitled essay"}</Link><p className="mt-1 text-xs text-gray-500">Version {essay.current_version_number} · Updated {formatDate(essay.updated_at)}</p></div>
           <Badge variant={ESSAY_STATUS_BADGES[essay.status] ?? "default"}>{essayStatus(essay.status)}</Badge>
@@ -113,7 +128,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
         {canManage && <LinkButton size="sm" variant="outline" icon="add" href={`/students/${student.id}/essays`} className="mt-4">Create or link another essay</LinkButton>}
       </CardContent></Card>
 
-      <Card><CardHeader><SectionHeading id="tasks" className="font-semibold">Tasks</SectionHeading></CardHeader><CardContent>
+      <Card><CardHeader icon="tasks"><SectionHeading id="tasks" className="font-semibold">Tasks</SectionHeading></CardHeader><CardContent>
         <p className="mb-3 text-sm text-gray-500">Work linked to this application, its essays, and its college-specific plans.</p>
         {tasks.length ? <ul className="divide-y divide-gray-100">{tasks.map(task => <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div><Link href={taskPath(task.id, surface)} className={linkClass}>{task.title}</Link><p className="mt-1 text-xs text-gray-500">{taskOwnerRoleLabel(task.owner_role)}{(task.due_on || task.due_at) && ` · Due ${formatDate((task.due_on || task.due_at)!)}`}</p></div>
@@ -122,7 +137,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
         {staff && <ArrowLink icon="tasks" href={`/students/${student.id}/tasks`} className="mt-4">Manage student tasks</ArrowLink>}
       </CardContent></Card>
 
-      <Card><CardHeader><SectionHeading id="visits" className="font-semibold">Visits & interviews</SectionHeading></CardHeader><CardContent>
+      <Card><CardHeader icon="calendar"><SectionHeading id="visits" className="font-semibold">Visits & interviews</SectionHeading></CardHeader><CardContent>
         {list.interview_status && <p className="mb-3 text-sm">Interview: {INTERVIEW_STATUS_LABELS[list.interview_status] ?? list.interview_status}{list.interview_at && ` · ${formatDate(list.interview_at)}`}</p>}
         {visits.length ? <ul className="space-y-3">{visits.map((visit, i) => <li key={i} className="text-sm">
           {ENGAGEMENT_TYPE_LABELS[visit.type] ?? visit.type}{visit.date && ` · ${formatDate(visit.date)}`}

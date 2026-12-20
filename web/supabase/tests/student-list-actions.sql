@@ -95,6 +95,47 @@ BEGIN
     THEN RAISE EXCEPTION 'Application or list entry not written as expected'; END IF;
 END $$;
 
+-- Checklist items (migration 00081): the student ticks their own item and
+-- nothing else on the application changes.
+DO $$
+DECLARE app applications; after applications; actor text;
+BEGIN
+  SELECT a.* INTO STRICT app FROM applications a JOIN added d ON d.id = a.student_college_id;
+  PERFORM public.student_set_checklist_item(app.firm_id, app.created_by_user_id, app.id, 'a', true);
+  SELECT * INTO STRICT after FROM applications WHERE id = app.id;
+  IF after.checklist_json <> '[{"key":"a","label":"A","done":true}]'::jsonb OR after.stage <> app.stage
+     OR after.deadline_at IS DISTINCT FROM app.deadline_at OR after.submitted_at IS NOT NULL
+     OR after.updated_by_user_id <> app.created_by_user_id
+    THEN RAISE EXCEPTION 'Checklist item write changed more than its done flag'; END IF;
+  PERFORM public.student_set_checklist_item(app.firm_id, app.created_by_user_id, app.id, 'a', false);
+  IF (SELECT checklist_json->0->>'done' FROM applications WHERE id = app.id) <> 'false'
+    THEN RAISE EXCEPTION 'Checklist item could not be unticked'; END IF;
+  -- Unknown keys and null values are refused.
+  BEGIN PERFORM public.student_set_checklist_item(app.firm_id, app.created_by_user_id, app.id, 'missing', true);
+    RAISE EXCEPTION 'leak'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='leak' THEN RAISE EXCEPTION 'Unknown checklist key accepted'; END IF; END;
+  BEGIN PERFORM public.student_set_checklist_item(app.firm_id, app.created_by_user_id, app.id, 'a', NULL);
+    RAISE EXCEPTION 'leak'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='leak' THEN RAISE EXCEPTION 'Null checklist value accepted'; END IF; END;
+  -- Parents, staff, another student and another firm are refused.
+  FOREACH actor IN ARRAY ARRAY['test_clerk_alpha_parent1','test_clerk_alpha_counselor','test_clerk_beta_student'] LOOP
+    PERFORM set_config('request.jwt.claims',json_build_object('sub',actor)::text,true);
+    BEGIN
+      PERFORM public.student_set_checklist_item(app.firm_id, app.created_by_user_id, app.id, 'a', true);
+      RAISE EXCEPTION 'leak';
+    EXCEPTION WHEN raise_exception THEN
+      IF SQLERRM = 'leak' THEN RAISE EXCEPTION '% ticked the student checklist', actor; END IF;
+    END;
+    BEGIN
+      PERFORM public.student_set_checklist_item(public.firm_id(), public.current_user_id(), app.id, 'a', true);
+      RAISE EXCEPTION 'leak';
+    EXCEPTION WHEN raise_exception THEN
+      IF SQLERRM = 'leak' THEN RAISE EXCEPTION '% ticked the checklist as themself', actor; END IF;
+    END;
+  END LOOP;
+  PERFORM set_config('request.jwt.claims','{"sub":"test_clerk_alpha_student"}',true);
+  IF (SELECT checklist_json->0->>'done' FROM applications WHERE id = app.id) <> 'false'
+    THEN RAISE EXCEPTION 'A refused caller changed the checklist'; END IF;
+END $$;
+
 -- Nobody else can start the student's application, and the student cannot start one in another firm.
 DO $$
 DECLARE actor text; target uuid;
@@ -120,6 +161,9 @@ END $$;
 
 -- The service client (the app's fallback) may act for the signed-in student only.
 RESET ROLE;
+-- A submitted application's checklist is closed to the student.
+UPDATE applications SET stage='submitted', submitted_at=now() WHERE student_college_id=(SELECT id FROM added);
+SELECT pg_temp.must_fail($q$SELECT public.student_set_checklist_item('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000015',(SELECT a.id FROM applications a JOIN added d ON d.id=a.student_college_id),'a',true)$q$);
 SET LOCAL ROLE service_role;
 SELECT pg_temp.must_fail($q$SELECT public.student_add_college('a0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000012','c8000000-0000-4000-8000-0000000000c2')$q$);
 SELECT pg_temp.must_fail($q$SELECT public.student_add_college('b0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000015','c8000000-0000-4000-8000-0000000000c2')$q$);

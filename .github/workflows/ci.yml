@@ -77,7 +77,7 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/interview-v4.sql
       - name: Student college suggestions (stage 1 unlock, counselor decisions, isolation)
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/college-suggestions.sql
-      - name: Student list actions (add a college, start an application, isolation)
+      - name: Student list actions (add a college, start an application, tick a checklist item, isolation)
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/student-list-actions.sql
       - name: Shared AI context and interview assistance isolation
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/student-ai-context.sql
