@@ -1,9 +1,7 @@
-import { notFound } from "next/navigation";
-import { getCollegeWorkspace } from "@/lib/db/queries";
-import { CollegeWorkspace } from "@/components/colleges/college-workspace";
+import { redirect } from "next/navigation";
+import { collegeWorkspacePath } from "@/lib/colleges/workspace";
 
-export default async function FamilyCollegeWorkspacePage({ params }: { params: Promise<{ id: string }> }) {
-  const data = await getCollegeWorkspace((await params).id);
-  if (!data || data.surface !== "family") notFound();
-  return <CollegeWorkspace data={data} />;
+/** The college workspace moved under Applications; old links still land. */
+export default async function FamilyCollegeWorkspaceRedirect({ params }: { params: Promise<{ id: string }> }) {
+  redirect(collegeWorkspacePath(encodeURIComponent((await params).id), "", "family"));
 }

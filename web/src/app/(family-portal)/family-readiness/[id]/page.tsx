@@ -1,28 +1,7 @@
-import { ArrowLink } from "@/components/ui/arrow-link";
-import { notFound } from "next/navigation";
-import { PageShell } from "@/components/layout/page-shell";
-import { getApplicationReadiness } from "@/lib/db/queries";
-import { ApplicationReadiness } from "@/components/readiness/application-readiness";
+import { redirect } from "next/navigation";
+import { applicationReadinessPath } from "@/lib/applications/readiness";
 
-export default async function FamilyReadinessPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  const data = await getApplicationReadiness(id);
-  if (!data || data.surface !== "family") return notFound();
-  return (
-    <PageShell
-      title={`Application readiness · ${data.student.name}`}
-      description="Deadlines and work shared with your family."
-    >
-      <div className="space-y-5">
-        <ArrowLink back href="/family-readiness">
-          Choose another student
-        </ArrowLink>
-        <ApplicationReadiness data={data} />
-      </div>
-    </PageShell>
-  );
+/** Application readiness is part of Applications now: go to that student's list. */
+export default async function FamilyReadinessPage({ params }: { params: Promise<{ id: string }> }) {
+  redirect(applicationReadinessPath(encodeURIComponent((await params).id), "family"));
 }

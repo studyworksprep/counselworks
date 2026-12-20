@@ -4,6 +4,7 @@ import { EssayAiAssistance } from "./essay-ai-assistance";
 import { EssaySourceCitations, EssaySourceReview } from "./essay-source-citations";
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
+import { applicationReadinessPath } from "@/lib/applications/readiness";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
 import { QuickLinks } from "@/components/ui/quick-links";
@@ -86,7 +87,7 @@ export function EssayPlanningBoard({ data, initialCollege, initialEssay }: { dat
     (college === "all" || college === group.id) && (filtered.some(r => (r.schoolId ?? "general") === group.id) || (!focusEssay && !search && attention === "all" && !!group.school)));
   return <div className="space-y-6">
     <QuickLinks label="Essay planning connections" links={[
-      { href: data.surface === "staff" ? `/students/${data.student.id}/readiness` : data.surface === "student" ? "/student-applications" : `/family-readiness/${data.student.id}`, label: data.surface === "student" ? "My Applications" : "Application readiness", icon: "readiness" },
+      { href: applicationReadinessPath(data.student.id, data.surface), label: data.surface === "student" ? "My Applications" : "Applications", icon: "applications" },
       { href: `${bankPath(data)}?view=bank`, label: family ? "Shared story bank" : "Story and narrative bank", icon: "interview" },
       { href: `${bankPath(data)}?view=strategy`, label: "Strategy brief", icon: "interview" },
       ...(data.surface !== "family" ? [{ href: data.surface === "staff" ? `/students/${data.student.id}/essays` : "/student-essays", label: "Essay drafts", icon: "essays" as const }] : []),

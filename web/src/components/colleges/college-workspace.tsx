@@ -34,8 +34,8 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
   const staff = surface === "staff";
   const parent = surface === "family";
   const listPath = staff ? `/students/${student.id}/colleges` : `/${surface}-colleges`;
-  // For a student this workspace is part of My Applications.
-  const backPath = surface === "student" ? "/student-applications" : listPath;
+  // For a student or a family this workspace is part of Applications.
+  const backPath = staff ? listPath : `/${surface}-applications`;
   const visits = parseEngagementLog(list.engagement_log_json);
   const ready = essays.filter(e => ["approved", "final"].includes(e.status)).length;
   const essayHref = (id: string) => `${staff ? "/essays" : parent ? "/family-essays" : "/student-essays"}/${id}`;
@@ -45,7 +45,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
   const SectionHeading = staff ? "h3" : "h2";
   return <Shell title={college.name}
     description={`${student.first_name} ${student.last_name} · Fall ${student.graduation_year} entry · ${[college.city, college.state_region].filter(Boolean).join(", ")}`}
-    actions={<div className="flex w-full flex-wrap items-center justify-between gap-3">{staff && <div><h2 className="text-xl font-semibold text-gray-900">{college.name}</h2><p className="mt-1 text-sm text-gray-500">Fall {student.graduation_year} entry</p></div>}<ArrowLink back href={backPath}>{surface === "student" ? "Back to My Applications" : "Back to college list"}</ArrowLink></div>}>
+    actions={<div className="flex w-full flex-wrap items-center justify-between gap-3">{staff && <div><h2 className="text-xl font-semibold text-gray-900">{college.name}</h2><p className="mt-1 text-sm text-gray-500">Fall {student.graduation_year} entry</p></div>}<ArrowLink back href={backPath}>{surface === "student" ? "Back to My Applications" : parent ? "Back to Applications" : "Back to college list"}</ArrowLink></div>}>
     <div className="space-y-6" data-testid="college-workspace">
       <nav aria-label="College workspace sections" className="flex flex-wrap items-center gap-2">
         <LinkButton size="sm" variant="outline" icon="essayPlanning" href={`${essayPlanningPath(student.id,surface)}?college=${list.id}`}>Essay planning board</LinkButton>

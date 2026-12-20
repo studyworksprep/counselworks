@@ -36,12 +36,18 @@ import { SeasonTimeline } from "@/components/applications/season-timeline";
 const SERVER_FILTERS = ["search", "student_id", "round"] as const;
 const CLIENT_FILTERS = ["stage", "due"] as const;
 
+/** The student workspace adds the readiness list in front of the two season views. */
+type ClientView = ApplicationView | "list";
+const LIST_VIEW = { value: "list", label: "List" } as const;
+
 function ViewToggle({
   view,
+  options,
   onChange,
 }: {
-  view: ApplicationView;
-  onChange: (view: ApplicationView) => void;
+  view: ClientView;
+  options: readonly { value: ClientView; label: string }[];
+  onChange: (view: ClientView) => void;
 }) {
   return (
     <div
@@ -49,7 +55,7 @@ function ViewToggle({
       aria-label="View"
       className="inline-flex shrink-0 rounded-xl bg-gray-100 p-[3px] ring-1 ring-inset ring-gray-200"
     >
-      {APPLICATION_VIEWS.map((option) => {
+      {options.map((option) => {
         const active = option.value === view;
         return (
           <button
@@ -65,7 +71,7 @@ function ViewToggle({
             )}
           >
             <Icon
-              name={option.value === "board" ? "viewBoard" : "viewTimeline"}
+              name={option.value === "board" ? "viewBoard" : option.value === "list" ? "tasks" : "viewTimeline"}
               className="h-4 w-4"
             />
             {option.label}
@@ -81,6 +87,7 @@ export function ApplicationsClient({
   students,
   today,
   embed,
+  readiness,
 }: {
   /** Every application matching the server filters; stage and deadline apply here. */
   applications: SeasonApplication[];
@@ -93,6 +100,13 @@ export function ApplicationsClient({
    * workspace layout provides the header.
    */
   embed?: { studentId: string; basePath: string };
+  /**
+   * The student's applications as one list with checklist, writing and
+   * tasks per college (what the Readiness tab used to show), rendered by
+   * the server page. When given it is the default view; Board and Timeline
+   * stay one click away.
+   */
+  readiness?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -103,7 +117,15 @@ export function ApplicationsClient({
   const Shell = embed ? EmbeddedShell : PageShell;
   const [isPending, startTransition] = useTransition();
 
-  const view = parseApplicationView(searchParams.get("view"));
+  const viewParam = searchParams.get("view");
+  const view: ClientView = readiness && viewParam !== "board" && viewParam !== "timeline"
+    ? "list" : parseApplicationView(viewParam);
+  const viewOptions = readiness ? [LIST_VIEW, ...APPLICATION_VIEWS] : APPLICATION_VIEWS;
+  const defaultView: ClientView = readiness ? "list" : "board";
+  const toggle = (
+    <ViewToggle view={view} options={viewOptions}
+      onChange={(next) => setLocalParam("view", next === defaultView ? "" : next)} />
+  );
   const stageFilter = searchParams.get("stage") || null;
   const due = searchParams.get("due") || null;
   const visible = applications.filter(
@@ -170,6 +192,11 @@ export function ApplicationsClient({
             onAction={() => router.push(newApplicationHref)}
           />
         </Card>
+      ) : view === "list" ? (
+        <div className="space-y-5">
+          <div className="flex justify-end">{toggle}</div>
+          {readiness}
+        </div>
       ) : (
         <div className="space-y-5">
           <SeasonOverview
@@ -240,7 +267,7 @@ export function ApplicationsClient({
               )}
             </span>
             <div className="w-full sm:ml-auto sm:w-auto">
-              <ViewToggle view={view} onChange={(v) => setLocalParam("view", v === "board" ? "" : v)} />
+              {toggle}
             </div>
           </div>
 

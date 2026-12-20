@@ -183,7 +183,7 @@ Each list entry now has one connected view:
 
 - Counselor: `/students/[studentId]/colleges/[studentCollegeId]`
 - Student: `/student-applications/college/[studentCollegeId]` (the old `/student-colleges/[studentCollegeId]` address redirects there)
-- Parent: `/family-colleges/[studentCollegeId]`
+- Parent: `/family-applications/college/[studentCollegeId]` (the old `/family-colleges/[studentCollegeId]` address redirects there)
 
 College names in staff planning, the student's list/dashboard, and family lists
 and applications lead into this view. Application details and essay editors link

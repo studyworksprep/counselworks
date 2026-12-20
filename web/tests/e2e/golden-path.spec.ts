@@ -1599,7 +1599,7 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await student.getByRole("link", { name: "Back to college workspace", exact: true }).click();
     await expect(student).toHaveURL(`/student-applications/college/${collegeWorkspaceId}`);
     await expect(student.getByRole("link", { name: essayTitle, exact: true })).toBeVisible();
-    await parent1.goto(`/family-colleges/${collegeWorkspaceId}`);
+    await parent1.goto(`/family-applications/college/${collegeWorkspaceId}`);
     await expect(parent1.getByRole("link", { name: essayTitle, exact: true })).toHaveCount(0);
     await expect(parent1.getByRole("heading", { name: "Shared essays", exact: true })).toBeVisible();
   });
@@ -1647,23 +1647,30 @@ test.describe.serial("golden path: signed family → final decision", () => {
   });
 
   test("12c. application readiness connects deadlines, essays and tasks without exposing private work", async () => {
+    // Readiness is the list on each surface's applications page: rows open to it.
+    const openRows = async (page: typeof counselor) => {
+      await expect(page.getByTestId("applications-board")).toBeVisible();
+      const closed = page.getByRole("button", { name: /^Show details for / });
+      while (await closed.count()) await closed.first().click();
+    };
     await counselor.goto(`/students/${studentId}/readiness`);
-    await expect(counselor.getByRole("heading", { name: "Application readiness", exact: true })).toBeVisible();
-    await expect(counselor.locator(`a[href="/essays/${essayId}"]`)).toBeVisible();
+    await expect(counselor).toHaveURL(new RegExp(`/students/${studentId}/applications$`));
+    await openRows(counselor);
+    await expect(counselor.locator(`a[href="/essays/${essayId}"]`).first()).toBeVisible();
     // For the student, readiness is part of My Applications: each row opens to it.
     await student.goto("/student-readiness");
     await expect(student).toHaveURL(/\/student-applications$/);
-    const closed = student.getByRole("button", { name: /^Show details for / });
-    while (await closed.count()) await closed.first().click();
+    await openRows(student);
     await expect(student.locator(`a[href="/student-essays/${essayId}"]`).first()).toBeVisible();
     await parent1.goto(`/family-readiness/${studentId}`);
-    await expect(parent1.getByRole("heading", { name: /Application readiness/ })).toBeVisible();
+    await expect(parent1).toHaveURL(/\/family-applications(#.*)?$/);
+    await openRows(parent1);
     await expect(parent1.locator(`a[href="/family-essays/${essayId}"]`)).toHaveCount(0);
     await counselor.goto("/caseload?attention=all");
     await expect(counselor.getByRole("heading", {name:"Counselor caseload",exact:true})).toBeVisible();
     await counselor.getByLabel("Student name", {exact:true}).fill(studentLast);
     await counselor.getByRole("button", {name:"Apply filters",exact:true}).click();
-    await expect(counselor.locator(`a[href="/students/${studentId}/readiness"]`).first()).toBeVisible();
+    await expect(counselor.locator(`a[href="/students/${studentId}/applications"]`).first()).toBeVisible();
   });
 
   test("12d. final review connects each role to the application handoff", async () => {
@@ -1675,7 +1682,8 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await student.locator(`a[href="/student-applications/${applicationId}/review"]`).first().click();
     await expect(student.getByRole("heading", { name: "1. Review the application materials", exact: true })).toBeVisible();
     await parent1.goto("/family-applications");
-    await parent1.locator(`a[href="/family-applications/${applicationId}/review"]`).click();
+    await parent1.locator(`#application-${applicationId}`).getByRole("button", { name: /^Show details for / }).click();
+    await parent1.locator(`a[href="/family-applications/${applicationId}/review"]`).first().click();
     await expect(parent1.getByText("No submission packet is currently shared with you.")).toBeVisible();
     await expect(parent1.getByRole("button", { name: /Approve|Prepare review packet/ })).toHaveCount(0);
   });

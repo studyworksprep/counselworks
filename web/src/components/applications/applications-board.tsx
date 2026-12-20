@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useId, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { LinkButton } from "@/components/ui/link-button";
@@ -10,14 +10,14 @@ import { Select } from "@/components/ui/select";
 import { StatusChip, StatusIcon } from "@/components/ui/status-chip";
 import { ProgressBar } from "@/components/structure/progress-bar";
 import { StageTrack } from "@/components/structure/stage-track";
-import { updateMyChecklistItem } from "@/lib/actions/applications";
+import { updateApplicationChecklist, updateMyChecklistItem } from "@/lib/actions/applications";
 import {
   APPLICATION_SORTS, sortApplications, type ApplicationGroup, type ApplicationPhase, type ApplicationRow,
 } from "@/lib/applications/overview";
-import { studentWorkspacePath } from "@/lib/colleges/workspace";
 import { DECISION_LABELS, DECISION_TONES } from "@/lib/constants/applications";
-import { ESSAY_STATUS_PORTAL_LABELS } from "@/lib/constants/essays";
-import { taskPath } from "@/lib/constants/task-links";
+import { ESSAY_STATUS_LABELS, ESSAY_STATUS_PORTAL_LABELS } from "@/lib/constants/essays";
+import { essayPlanningPath } from "@/lib/essays/planning";
+import { taskPath, type TaskSurface } from "@/lib/constants/task-links";
 import { TASK_STATUS_LABELS, taskOwnerRoleLabel } from "@/lib/constants/tasks";
 import { cn, formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
 
@@ -34,27 +34,42 @@ const PHASES: { key: ApplicationPhase; label: string; icon: "finalReview" | "fol
   { key: "decision", label: "Decision", icon: "decisions" },
 ];
 
-/** One requirement on the checklist. The student may tick their own items;
- * stage and submission stay with the counselor. */
-function ChecklistItem({ applicationId, item, collegeName }: {
-  applicationId: string;
+const ESSAY_BASE: Record<TaskSurface, string> = { staff: "/essays", student: "/student-essays", family: "/family-essays" };
+
+/** One requirement on the checklist. The student may tick their own items
+ * and the counselor any item; stage and submission stay with the counselor.
+ * Parents read the list. */
+function ChecklistItem({ row, item, surface }: {
+  row: ApplicationRow;
   item: ApplicationRow["checklist"][number];
-  collegeName: string;
+  surface: TaskSurface;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  if (surface === "family") {
+    return (
+      <li className="flex items-start gap-2 text-sm">
+        <StatusIcon name={item.done ? "check" : "circle"} className={cn("mt-0.5 h-4 w-4 shrink-0", item.done ? "text-success-700" : "text-gray-500")} />
+        <span className={item.done ? "text-gray-600" : "font-medium text-ink-900"}>
+          {item.label}<span className="sr-only">{item.done ? " (done)" : " (not done)"}</span>
+        </span>
+      </li>
+    );
+  }
   return (
     <li>
       <label className="check-row items-start">
         <input type="checkbox" className="mt-0.5" checked={item.done} disabled={pending}
-          aria-label={`${item.label} for ${collegeName}`}
+          aria-label={`${item.label} for ${row.name}`}
           onChange={(event) => {
             const done = event.target.checked;
             setError("");
             start(async () => {
-              const result = await updateMyChecklistItem(applicationId, item.key, done);
-              if ("error" in result) setError(result.error);
+              const result = surface === "staff"
+                ? await updateApplicationChecklist(row.id, row.checklist.map((other) => other.key === item.key ? { ...other, done } : other))
+                : await updateMyChecklistItem(row.id, item.key, done);
+              if ("error" in result && result.error) setError(result.error);
               else router.refresh();
             });
           }} />
@@ -80,14 +95,17 @@ function Meter({ label, value, max, empty }: { label: string; value: number; max
   );
 }
 
-function Details({ row }: { row: ApplicationRow }) {
+function Details({ row, surface }: { row: ApplicationRow; surface: TaskSurface }) {
+  const family = surface === "family";
+  const staff = surface === "staff";
+  const essayLabels = staff ? ESSAY_STATUS_LABELS : ESSAY_STATUS_PORTAL_LABELS;
   return (
     <div className="space-y-4 border-t border-gray-100 bg-canvas/60 px-4 py-4 sm:px-5">
       {(row.coverage == null || row.coverage === "needs_review") && (
-        <p className="callout callout-warning">Requirements need verification. Check the official application with your counselor.</p>
+        <p className="callout callout-warning">{staff ? "Requirements need verification before prompts can be assigned automatically." : "Requirements need verification. Check the official application with your counselor."}</p>
       )}
       {row.coverage === "unlinked" && (
-        <p className="callout callout-warning">This application is not linked to a college on your list, so its writing requirements need review.</p>
+        <p className="callout callout-warning">This application is not linked to a college on {staff ? "the student's" : family ? "the" : "your"} list, so its writing requirements need review.</p>
       )}
       {row.coverage === "no_supplement" && (
         <p className="meta">No general supplement is listed. Program-specific responses may still apply.</p>
@@ -98,13 +116,13 @@ function Details({ row }: { row: ApplicationRow }) {
           {row.checklist.length ? (
             <ul className="mt-2 space-y-2">
               {row.checklist.map((item) => (
-                <ChecklistItem key={item.key} applicationId={row.id} item={item} collegeName={row.name} />
+                <ChecklistItem key={item.key} row={row} item={item} surface={surface} />
               ))}
             </ul>
           ) : <p className="mt-2 text-sm text-gray-600">Checklist not yet recorded.</p>}
         </div>
         <div>
-          <h4 className="eyebrow">Writing</h4>
+          <h4 className="eyebrow">{family ? "Shared essays" : "Writing"}</h4>
           {row.unassigned.length > 0 && (
             <div className="mt-2">
               <p className="text-sm font-semibold text-ink-900">Required responses to assign ({row.unassigned.length})</p>
@@ -117,29 +135,30 @@ function Details({ row }: { row: ApplicationRow }) {
             <ul className="mt-2 space-y-2 text-sm">
               {row.essays.map((essay) => (
                 <li key={essay.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <Link prefetch={false} className="link" href={`/student-essays/${essay.id}`}>{essay.title}</Link>
+                  <Link prefetch={false} className="link" href={`${ESSAY_BASE[surface]}/${essay.id}`}>{essay.title}</Link>
                   <span className="meta">
-                    {ESSAY_STATUS_PORTAL_LABELS[essay.status] ?? humanizeToken(essay.status)}{essay.note && ` · ${essay.note}`}
+                    {essayLabels[essay.status] ?? humanizeToken(essay.status)}{essay.note && ` · ${essay.note}`}
                   </span>
                 </li>
               ))}
             </ul>
-          ) : <p className="mt-2 text-sm text-gray-600">No essays assigned for this college yet.</p>}
+          ) : <p className="mt-2 text-sm text-gray-600">{family ? "No essays have been shared with you for this college." : "No essays assigned for this college yet."}</p>}
           {row.schoolId && (
             <ArrowLink className="mt-3" icon="essayPlanning" prefetch={false}
-              href={`/student-essays/planning?college=${encodeURIComponent(row.schoolId)}`}>Essay planning</ArrowLink>
+              href={`${essayPlanningPath(row.studentId, surface)}?college=${encodeURIComponent(row.schoolId)}`}>Essay planning</ArrowLink>
           )}
         </div>
         <div>
-          <h4 className="eyebrow">Open tasks</h4>
+          <h4 className="eyebrow">{family ? "Shared tasks" : "Open tasks"}</h4>
           {row.tasks.length ? (
             <ul className="mt-2 space-y-2 text-sm">
               {row.tasks.map((task) => (
                 <li key={task.id}>
-                  <Link prefetch={false} className="link" href={taskPath(task.id, "student")}>{task.title}</Link>
+                  <Link prefetch={false} className="link" href={taskPath(task.id, surface)}>{task.title}</Link>
                   <p className="meta">
                     {TASK_STATUS_LABELS[task.status] ?? humanizeToken(task.status)} · {task.isMine ? "Assigned to you" : taskOwnerRoleLabel(task.ownerRole)}
                     {task.due && ` · Due ${task.dueIsDay ? formatCalendarDate(task.due) : formatDate(task.due)}`}
+                    {task.ownerPending && " · Awaiting owner"}
                   </p>
                 </li>
               ))}
@@ -148,8 +167,13 @@ function Details({ row }: { row: ApplicationRow }) {
         </div>
       </div>
       <nav aria-label={`${row.name} application views`} className="flex flex-wrap items-center gap-2 border-t border-gray-200 pt-3">
-        {row.schoolId && (
-          <LinkButton size="sm" variant="outline" icon="colleges" prefetch={false} href={studentWorkspacePath(row.schoolId)}>
+        {staff && (
+          <LinkButton size="sm" variant="outline" icon="applications" prefetch={false} href={`/applications/${row.id}`}>
+            Open application
+          </LinkButton>
+        )}
+        {row.workspace && (
+          <LinkButton size="sm" variant="outline" icon="colleges" prefetch={false} href={row.workspace}>
             College workspace
           </LinkButton>
         )}
@@ -165,7 +189,8 @@ function Details({ row }: { row: ApplicationRow }) {
   );
 }
 
-function Row({ row, open, onToggle }: { row: ApplicationRow; open: boolean; onToggle: () => void }) {
+function Row({ row, surface, open, onToggle }: { row: ApplicationRow; surface: TaskSurface; open: boolean; onToggle: () => void }) {
+  const titleHref = surface === "staff" ? `/applications/${row.id}` : row.workspace;
   const phase = PHASES.find((item) => item.key === row.phase);
   const ready = row.phase === "review" && row.checklist.length > 0 && row.checklistDone === row.checklist.length;
   return (
@@ -175,8 +200,8 @@ function Row({ row, open, onToggle }: { row: ApplicationRow; open: boolean; onTo
         <div className="grid items-center gap-x-4 gap-y-3 px-4 py-3.5 sm:px-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_18rem]">
           <div className="min-w-0">
             <h3 id={`application-title-${row.id}`} className="subsection-title [overflow-wrap:anywhere]">
-              {row.schoolId
-                ? <Link prefetch={false} href={studentWorkspacePath(row.schoolId)} className="text-primary-700 underline decoration-primary-200 underline-offset-4 hover:decoration-current">{row.name}</Link>
+              {titleHref
+                ? <Link prefetch={false} href={titleHref} className="text-primary-700 underline decoration-primary-200 underline-offset-4 hover:decoration-current">{row.name}</Link>
                 : row.name}
             </h3>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -184,7 +209,7 @@ function Row({ row, open, onToggle }: { row: ApplicationRow; open: boolean; onTo
               {row.decision && (
                 <StatusChip tone={DECISION_TONES[row.decision] ?? "neutral"}>{DECISION_LABELS[row.decision] ?? humanizeToken(row.decision)}</StatusChip>
               )}
-              {row.confirm && <StatusChip tone="attention">Confirm submission with your counselor</StatusChip>}
+              {row.confirm && <StatusChip tone="attention">{surface === "staff" ? "Submission to confirm" : surface === "family" ? "Submission being confirmed" : "Confirm submission with your counselor"}</StatusChip>}
               {row.attention && <StatusChip tone={row.attention === "Past due" ? "problem" : "attention"}>{row.attention}</StatusChip>}
             </div>
           </div>
@@ -195,7 +220,7 @@ function Row({ row, open, onToggle }: { row: ApplicationRow; open: boolean; onTo
                 <>
                   <time dateTime={row.deadline} className="block text-sm font-semibold tabular-nums text-ink-900">{formatCalendarDate(row.deadline)}</time>
                   {row.submittedAt
-                    ? <span className="meta">Submitted {formatDate(row.submittedAt)}</span>
+                    ? <span className="meta">Submitted {row.submittedIsDay ? formatCalendarDate(row.submittedAt) : formatDate(row.submittedAt)}</span>
                     : row.deadlineTiming && <span className={cn("meta", row.deadlineKind === "past" && "font-semibold text-danger-700")}>{row.deadlineTiming}</span>}
                 </>
               ) : <p className="text-sm text-gray-600">Not recorded</p>}
@@ -227,7 +252,7 @@ function Row({ row, open, onToggle }: { row: ApplicationRow; open: boolean; onTo
             </button>
           </div>
         </div>
-        <div id={`application-details-${row.id}`} hidden={!open}>{open && <Details row={row} />}</div>
+        <div id={`application-details-${row.id}`} hidden={!open}>{open && <Details row={row} surface={surface} />}</div>
       </section>
     </li>
   );
@@ -248,7 +273,13 @@ function readHashApplication() {
  * fifteen or more colleges. A row opens in place to show everything that
  * Application readiness used to list on its own page.
  */
-export function ApplicationsBoard({ rows }: { rows: ApplicationRow[] }) {
+export function ApplicationsBoard({ rows, surface = "student", label = "Applications list" }: {
+  rows: ApplicationRow[];
+  surface?: TaskSurface;
+  /** Names the list when a page shows more than one (a family with two students). */
+  label?: string;
+}) {
+  const sortId = useId();
   const [sort, setSort] = useState("deadline");
   const [filter, setFilter] = useState<"all" | ApplicationGroup>("all");
   // Rows the student has toggled. A link such as #application-<id> (from
@@ -259,8 +290,8 @@ export function ApplicationsBoard({ rows }: { rows: ApplicationRow[] }) {
   const counts = (group: "all" | ApplicationGroup) => group === "all" ? rows.length : rows.filter((row) => row.group === group).length;
   const shown = sortApplications(filter === "all" ? rows : rows.filter((row) => row.group === filter), sort);
   return (
-    <section aria-label="Applications list" data-testid="applications-board" className="surface overflow-hidden">
-      <h2 className="sr-only">Applications list</h2>
+    <section aria-label={label} data-testid="applications-board" className="surface overflow-hidden">
+      <h2 className="sr-only">{label}</h2>
       <div className="toolbar flex flex-wrap items-end justify-between gap-3">
         <div role="group" aria-label="Show applications" className="pill-tabs">
           {FILTERS.map((item) => (
@@ -271,7 +302,7 @@ export function ApplicationsBoard({ rows }: { rows: ApplicationRow[] }) {
           ))}
         </div>
         <div className="w-full sm:w-56">
-          <Select label="Sort applications by" id="application-sort" options={[...APPLICATION_SORTS]} value={sort}
+          <Select label="Sort applications by" id={sortId} options={[...APPLICATION_SORTS]} value={sort}
             onChange={(event) => setSort(event.target.value)} />
         </div>
       </div>
@@ -282,14 +313,18 @@ export function ApplicationsBoard({ rows }: { rows: ApplicationRow[] }) {
       {shown.length ? (
         <ul className="divide-y divide-gray-200">
           {shown.map((row) => (
-            <Row key={row.id} row={row} open={isOpen(row.id)}
+            <Row key={row.id} row={row} surface={surface} open={isOpen(row.id)}
               onToggle={() => setToggled((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])} />
           ))}
         </ul>
       ) : <p className="px-5 py-6 text-sm text-gray-600">No applications in this group.</p>}
       <p className="flex items-start gap-2 border-t border-gray-200 px-5 py-3 text-xs text-gray-600">
         <StatusIcon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        A finished checklist or draft is not confirmation that an application was submitted. Your counselor records submission.
+        {surface === "family"
+          ? "This is a partial family view. Essays and tasks appear only when shared with you, and a finished checklist is not confirmation that an application was submitted."
+          : surface === "staff"
+            ? "A finished checklist or draft is not confirmation that an application was submitted. Record submission on the application."
+            : "A finished checklist or draft is not confirmation that an application was submitted. Your counselor records submission."}
       </p>
     </section>
   );

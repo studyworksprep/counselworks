@@ -43,7 +43,7 @@ export function caseloadRows(source: CaseloadSource, today: string, now: number)
   const sets = effectivePromptSets(source.sets);
   const rows: CaseloadRow[] = [];
   for (const student of source.students) {
-    const sid = student.id, readinessHref = `/students/${sid}/readiness`;
+    const sid = student.id, readinessHref = `/students/${sid}/applications`;
     const assignments = source.assignments.filter(a => a.student_id === sid);
     const counselors = assignments.filter(a => a.assignment_type === "counselor").map(a => ({ id: a.user_id, name: a.name }));
     const colleges = source.colleges.filter(c => c.student_id === sid);
