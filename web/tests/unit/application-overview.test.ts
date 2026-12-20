@@ -5,7 +5,7 @@ import { ApplicationsBoard } from "@/components/applications/applications-board"
 import { buildApplicationOverview, sortApplications, type OverviewSource } from "@/lib/applications/overview";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("@/lib/actions/applications", () => ({ updateMyChecklistItem: vi.fn() }));
+vi.mock("@/lib/actions/applications", () => ({ updateMyChecklistItem: vi.fn(), updateApplicationChecklist: vi.fn() }));
 
 const today = "2026-12-20";
 const task = (id: string, extra: Partial<OverviewSource["tasks"][number]>) => ({
@@ -108,3 +108,40 @@ describe("My Applications overview", () => {
     expect(html).not.toContain("Send transcript");
   });
 });
+
+describe("Applications overview for family and staff", () => {
+  const student = { id: "stu-1" };
+  const family = buildApplicationOverview({ ...source, surface: "family", student }, outcomes);
+  const staff = buildApplicationOverview({ ...source, surface: "staff", student },
+    outcomes.map((item) => ({ ...item, submitted_at: item.submitted_at?.slice(0, 10) ?? null, submitted_is_day: true })));
+
+  it("points every link at the viewer's own surface", () => {
+    const lake = (overview: typeof family) => overview.rows.find((item) => item.id === "a-lake")!;
+    expect(lake(family)).toMatchObject({
+      workspace: "/family-applications/college/s-lake",
+      links: { review: "/family-applications/a-lake/review" },
+    });
+    expect(lake(staff)).toMatchObject({
+      studentId: "stu-1", workspace: "/students/stu-1/colleges/s-lake",
+      links: { review: "/applications/a-lake/review" },
+    });
+    expect(staff.rows.find((item) => item.id === "a-hill")).toMatchObject({ submittedAt: "2026-10-30", submittedIsDay: true });
+  });
+
+  it("never tells a parent what is still to assign, and gives them no checkbox", () => {
+    expect(family.rows.every((item) => item.unassigned.length === 0)).toBe(true);
+    expect(staff.rows.find((item) => item.id === "a-lake")!.unassigned).toEqual([{ id: "r2", title: "Community essay" }]);
+    const html = renderToStaticMarkup(createElement(ApplicationsBoard, { rows: family.rows, surface: "family" }));
+    expect(html).not.toContain("Community essay");
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).toContain("partial family view");
+    expect(html).toContain('href="/family-applications/college/s-lake"');
+  });
+
+  it("links a counselor's row title to the application itself", () => {
+    const html = renderToStaticMarkup(createElement(ApplicationsBoard, { rows: staff.rows, surface: "staff" }));
+    expect(html).toContain('href="/applications/a-lake"');
+    expect(html).toContain("Record submission on the application");
+  });
+});
+

@@ -1,15 +1,19 @@
 import { dateOnly, offsetDate } from "../tasks/due-date";
 
-/** The application readiness page for a student on each surface. */
+/**
+ * Where a student's application readiness lives on each surface. It is no
+ * longer a page of its own: it is the applications list, whose rows open to
+ * the checklist, writing and tasks for each college.
+ */
 export function applicationReadinessPath(
   studentId: string,
   surface: "staff" | "student" | "family",
 ): string {
   return surface === "staff"
-    ? `/students/${studentId}/readiness`
+    ? `/students/${studentId}/applications`
     : surface === "student"
       ? "/student-applications"
-      : `/family-readiness/${studentId}`;
+      : `/family-applications#student-${studentId}`;
 }
 
 /** Compare all-day deadlines with the firm's calendar day, not UTC midnight. */

@@ -139,7 +139,7 @@ test.describe.serial("Connected college workspace", () => {
     await expect(page.getByRole("button", { name: "Reopen task", exact: true })).toBeVisible();
     await page.goto(`/family-essays/${draft}`);
     await expect(page.getByText(studentBody, { exact: true })).toHaveCount(0);
-    await page.goto(`/family-colleges/${foreignList}`);
+    await page.goto(`/family-applications/college/${foreignList}`);
     await expect(page.getByTestId("college-workspace")).toHaveCount(0);
   });
 
@@ -158,7 +158,7 @@ test.describe.serial("Connected college workspace", () => {
       await staff.getByRole("button", { name: "Assign required prompts", exact: true }).click();
       await expect(staff.getByRole("status")).toContainText("0 new assignments");
       expect((await db.from("essay_drafts").select("body,status,visibility_scope").eq("id", draft).single()).data).toEqual({ body: studentBody, status: "approved", visibility_scope: "family" });
-      await signInAs(family, "cw-ux-parent+clerk_test@example.com", `/family-colleges/${list}`);
+      await signInAs(family, "cw-ux-parent+clerk_test@example.com", `/family-applications/college/${list}`);
       await family.getByRole("link", { name: requiredTitle, exact: true }).click();
       await expect(family.getByText(studentBody, { exact: true })).toBeVisible();
       await expect(family.getByRole("textbox")).toHaveCount(0);

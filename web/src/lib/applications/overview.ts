@@ -6,19 +6,26 @@ import { deadlineStatus, relativeDeadline } from "./season";
 import {
   AWAITING_DECISION_STAGE_VALUES, PIPELINE_STAGES, ROUND_FULL_LABELS, STAGE_LABELS, submissionState,
 } from "../constants/applications";
+import type { TaskSurface } from "../constants/task-links";
+import { collegeWorkspacePath } from "../colleges/workspace";
 import { humanizeToken } from "../utils";
 
 /**
- * My Applications (student portal) in one list. It joins what used to be
- * three pages: the application cards, Application readiness (deadlines,
- * checklist, writing and linked tasks for each college) and the way in to
- * each college workspace. Built only from data the student may already see:
- * the readiness projection and the student's own application rows.
+ * Applications in one list, for the student (My Applications), the family
+ * (Applications) and the counselor (a student's Applications). It joins what
+ * used to be three pages: the application cards, Application readiness
+ * (deadlines, checklist, writing and linked tasks for each college) and the
+ * way in to each college workspace. Built only from data the viewer may
+ * already see: the readiness projection for their surface and the
+ * application rows their own query returned.
  */
 
 type ChecklistItem = { key: string; label: string; done: boolean };
 
 export type OverviewSource = {
+  /** Who is looking. Left out, the list is the student's own. */
+  surface?: TaskSurface;
+  student?: { id: string };
   today: string;
   schools: { id: string; name: string; coverage: string | null }[];
   rows: {
@@ -33,12 +40,16 @@ export type OverviewSource = {
   tasks: {
     id: string; title: string; status: string; dueOn: string | null; dueAt: string | null;
     applicationId: string | null; entityType: string | null; entityId: string | null;
-    schoolId: string | null; ownerRole: string | null; isMine: boolean;
+    schoolId: string | null; ownerRole: string | null; isMine: boolean; ownerPending?: boolean;
   }[];
 };
 
-/** The student's own application rows: what readiness does not carry. */
-export type OverviewOutcome = { id: string; submitted_at: string | null; decision_result: string | null };
+/** The viewer's application rows: what readiness does not carry. */
+export type OverviewOutcome = {
+  id: string; submitted_at: string | null; decision_result: string | null;
+  /** True when submitted_at is a calendar day (staff rows), not an instant. */
+  submitted_is_day?: boolean;
+};
 
 const ESSAY_DONE = new Set(["approved", "final"]);
 
@@ -47,6 +58,8 @@ export type ApplicationGroup = "progress" | "submitted" | "decided";
 
 export function buildApplicationOverview(source: OverviewSource, outcomes: OverviewOutcome[]) {
   const { today } = source;
+  const surface = source.surface ?? "student";
+  const studentId = source.student?.id ?? "";
   const outcome = new Map(outcomes.map((row) => [row.id, row]));
   const schools = new Map(source.schools.map((school) => [school.id, school]));
   const linkedTasks = new Set<string>();
@@ -79,7 +92,9 @@ export function buildApplicationOverview(source: OverviewSource, outcomes: Overv
     const verified = school?.coverage === "verified";
     return {
       id: app.id,
+      studentId,
       schoolId: school?.id ?? null,
+      workspace: school ? collegeWorkspacePath(school.id, studentId, surface) : null,
       name: school?.name ?? app.collegeName,
       round: ROUND_FULL_LABELS[app.round] ?? humanizeToken(app.round),
       stage: app.stage,
@@ -89,6 +104,7 @@ export function buildApplicationOverview(source: OverviewSource, outcomes: Overv
       phase,
       confirm: state === "confirm",
       submittedAt,
+      submittedIsDay: !!result?.submitted_is_day,
       decision: result?.decision_result ?? null,
       deadline: app.deadline ? app.deadline.slice(0, 10) : null,
       deadlineKind: status?.kind ?? null,
@@ -99,7 +115,8 @@ export function buildApplicationOverview(source: OverviewSource, outcomes: Overv
       checklistDone: done,
       // Unlinked applications have no list entry, so their prompts cannot be checked.
       coverage: school ? school.coverage : "unlinked",
-      unassigned: verified
+      // Parents never see what is still to assign: a private assignment may exist.
+      unassigned: verified && surface !== "family"
         ? writingRows.filter((row) => row.requirement === "required" && !row.essay).map((row) => ({ id: row.id, title: row.title }))
         : [],
       essays: essays.map((row) => ({
@@ -109,12 +126,12 @@ export function buildApplicationOverview(source: OverviewSource, outcomes: Overv
       essaysReady: essays.filter((row) => ESSAY_DONE.has(row.essay!.status)).length,
       tasks: tasks.map((task) => ({
         id: task.id, title: task.title, status: task.status, due: task.dueOn ?? task.dueAt,
-        dueIsDay: !!task.dueOn, isMine: task.isMine, ownerRole: task.ownerRole,
+        dueIsDay: !!task.dueOn, isMine: task.isMine, ownerRole: task.ownerRole, ownerPending: !!task.ownerPending,
       })),
       links: {
-        review: applicationReviewPath(app.id, "student"),
-        follow: followThroughPath(app.id, "student"),
-        decision: decisionWorkspacePath(app.id, "student"),
+        review: applicationReviewPath(app.id, surface),
+        follow: followThroughPath(app.id, surface),
+        decision: decisionWorkspacePath(app.id, surface),
       },
     };
   });
@@ -131,6 +148,8 @@ export function buildApplicationOverview(source: OverviewSource, outcomes: Overv
     .filter((row) => row.group === "progress" && !row.confirm && row.deadline && row.deadline >= today)
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!))[0] ?? null;
   return {
+    surface,
+    studentId,
     rows,
     generalEssays,
     otherTasks,

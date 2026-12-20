@@ -33,7 +33,7 @@ export default async function CaseloadPage({searchParams}:{searchParams:Promise<
       <div className="space-y-4">{data.rows.map(row=><section key={row.id} aria-labelledby={`case-${row.id}`} className="space-y-4 surface p-5 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 id={`case-${row.id}`} className="section-title">{row.student} · {row.college}</h2><p className="text-sm text-gray-600">Class of {row.year} · {row.counselors.length?`Counselor: ${row.counselors.map(c=>c.name).join(", ")}`:"No counselor assigned"}</p></div>
-          <LinkButton size="sm" variant="outline" icon="readiness" href={row.readinessHref}>Open student readiness</LinkButton>
+          <LinkButton size="sm" variant="outline" icon="applications" href={row.readinessHref}>Open student applications</LinkButton>
         </div>
         <p className="text-sm">{row.stage?STAGE_LABELS[row.stage]??row.stage:row.collegeId?"Application not started":"General essays and linked tasks"}{row.collegeId&&<> · Deadline: {row.deadline?formatCalendarDate(row.deadline):"Not recorded"}{row.estimated?" (estimated — verify)":""}</>}</p>
         {row.issues.length?<div><h3 className="text-sm font-semibold">Next actions</h3><ul className="mt-2 space-y-2">{row.issues.map((issue,i)=><li key={`${issue.kind}-${i}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm"><ArrowLink href={issue.href}>{issue.label}</ArrowLink><span className="text-gray-600">{issue.owner}</span></li>)}</ul></div>:<p className="text-sm text-gray-600">No tracked attention flags. Open readiness to review the full application.</p>}

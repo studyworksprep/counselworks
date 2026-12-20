@@ -22,7 +22,6 @@ function refresh(applicationId: string) {
     `/family-applications/${applicationId}/review`,
     "/student-applications",
     "/family-applications",
-    "/family-readiness",
     "/caseload",
   ])
     revalidatePath(path);

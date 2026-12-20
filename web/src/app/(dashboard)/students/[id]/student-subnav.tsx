@@ -17,7 +17,6 @@ export const STUDENT_SECTIONS = [
   { key: "interview", icon: "interview", label: "Interview & Stories", path: "/interview" },
   { key: "colleges", icon: "colleges", label: "Colleges", path: "/colleges" },
   { key: "applications", icon: "applications", label: "Applications", path: "/applications" },
-  { key: "readiness", icon: "readiness", label: "Readiness", path: "/readiness" },
   { key: "essays", icon: "essays", label: "Essays", path: "/essays" },
   { key: "tasks", icon: "tasks", label: "Tasks", path: "/tasks" },
   { key: "documents", icon: "documents", label: "Documents", path: "/documents" },

@@ -144,7 +144,7 @@ export default async function FamilyCollegesPage() {
                               <PortalCollegeCard
                                 key={item.id}
                                 headingLevel="h4"
-                                href={`/family-colleges/${item.id}`}
+                                href={`/family-applications/college/${item.id}`}
                                 name={c.name}
                                 category={item.category}
                                 subtitle={

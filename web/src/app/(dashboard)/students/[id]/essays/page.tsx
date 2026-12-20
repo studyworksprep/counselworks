@@ -32,7 +32,7 @@ export default async function StudentEssaysPage({ params, searchParams }: Props)
   ]);
   if (!student) return notFound();
 
-  return <div className="space-y-4"><nav className="flex flex-wrap gap-4" aria-label="Application workspace"><LinkButton size="sm" variant="outline" icon="readiness" href={`/students/${id}/readiness`}>Application readiness</LinkButton><LinkButton size="sm" variant="outline" icon="essayPlanning" href={`/students/${id}/essays/planning`}>Open essay planning board</LinkButton></nav>
+  return <div className="space-y-4"><nav className="flex flex-wrap gap-4" aria-label="Application workspace"><LinkButton size="sm" variant="outline" icon="applications" href={`/students/${id}/applications`}>Applications</LinkButton><LinkButton size="sm" variant="outline" icon="essayPlanning" href={`/students/${id}/essays/planning`}>Open essay planning board</LinkButton></nav>
     <EssaysClient
       essays={essays}
       students={[

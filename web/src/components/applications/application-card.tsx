@@ -70,7 +70,7 @@ export function ApplicationCard({
   | { surface: "family"; today?: never }
 )) {
   const base = surface === "student" ? "/student-applications" : "/family-applications";
-  const collegeBase = surface === "student" ? "/student-applications/college" : "/family-colleges";
+  const collegeBase = surface === "student" ? "/student-applications/college" : "/family-applications/college";
   const checklist = parseChecklist(app.checklist_json) ?? [];
   const done = checklist.filter((item) => item.done).length;
   const decided = app.stage === "decision_received" || app.stage === "withdrawn";
