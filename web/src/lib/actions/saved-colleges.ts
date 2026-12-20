@@ -78,7 +78,7 @@ async function changeSavedCollege(kind: z.infer<typeof mutation>["kind"], form: 
     revalidatePath("/student-explore");
     revalidatePath("/student-explore/[collegeId]", "page");
     revalidatePath("/student-explore/compare");
-    revalidatePath("/student-colleges/[id]", "page");
+    revalidatePath("/student-applications/college/[id]", "page");
     return { success: true };
   } catch (error) {
     if (error instanceof AuthorizationError) return { error: "Only the linked student can change saved colleges." };

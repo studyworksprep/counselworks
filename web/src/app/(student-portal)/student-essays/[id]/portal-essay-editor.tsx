@@ -272,7 +272,7 @@ export function PortalEssayEditor({
       actions={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {/* Check access on navigation; do not cache a session-refresh redirect. */}
-          {essay.student_college_id && <ArrowLink back prefetch={false} href={`/student-colleges/${essay.student_college_id}`}>Back to college workspace</ArrowLink>}
+          {essay.student_college_id && <ArrowLink back prefetch={false} href={`/student-applications/college/${essay.student_college_id}`}>Back to college workspace</ArrowLink>}
           <ArrowLink back href="/student-essays">
             All essays
           </ArrowLink>

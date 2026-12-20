@@ -1,6 +1,6 @@
 import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { balanceHref, PLAN_HREF, profileHref } from "@/lib/colleges/research-links";
+import { balanceHref, profileHref } from "@/lib/colleges/research-links";
 import { ADMIT_RATE_RANGES, displayCategory, listGuidance } from "@/lib/colleges/list-guidance";
 import { PrivateCollegeNoteEditor } from "@/components/colleges/private-college-note";
 import { CollegeCardResearch, CollegeListSummary } from "@/components/colleges/college-list-research";
@@ -74,7 +74,8 @@ export default async function StudentCollegesPage({ searchParams }: Props) {
   // summary and each card's interest, questions and application link), so
   // read them unless another tab was asked for by name.
   // The Planning view moved to Applications; keep old links working.
-  if (view === "plan") redirect(PLAN_HREF);
+  // The planning view became the list on My Applications.
+  if (view === "plan") redirect("/student-applications");
   const data = await getStudentCollegeList(tab !== "saved" && tab !== "counselor");
   if (!data) redirect("/sign-in");
 
@@ -170,7 +171,7 @@ async function OfficialList({ data, removed, notes, unlocked, progress, cards, o
       <PortalCollegeCard
         key={item.id}
         headingLevel={headingLevel}
-        href={`/student-colleges/${item.id}`}
+        href={`/student-applications/college/${item.id}`}
         name={c.name}
         category={category}
         subtitle={item.intended_major}
@@ -310,7 +311,7 @@ async function OfficialList({ data, removed, notes, unlocked, progress, cards, o
               const college = Array.isArray(row.colleges) ? row.colleges[0] : row.colleges;
               return (
                 <li key={row.id} className="list-row block">
-                  <LinkButton variant="ghost" href={`/student-colleges/${row.id}`}>{college?.name}</LinkButton>
+                  <LinkButton variant="ghost" href={`/student-applications/college/${row.id}`}>{college?.name}</LinkButton>
                   <SavedPlanSummary entry={byCollege.get(row.college_id)} />
                   {byCollege.has(row.college_id) && (
                     <PrivateCollegeNoteEditor collegeId={row.college_id} collegeName={college?.name ?? "this college"} saved={byCollege.get(row.college_id)} />

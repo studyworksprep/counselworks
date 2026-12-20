@@ -374,3 +374,41 @@ export async function startMyApplication(
   revalidatePath("/dashboard");
   return { id: data.id as string, created: Boolean(data.created) };
 }
+
+/**
+ * A student ticks or unticks one of their own checklist items from My
+ * Applications (migration 00081). The database function re-checks that the
+ * caller is the linked student and changes only that item's done flag, and
+ * only while the application is still open. Stage and submission stay with
+ * the counselor, who sees the change on the application and may undo it.
+ */
+export async function updateMyChecklistItem(
+  applicationId: string,
+  key: string,
+  done: boolean,
+): Promise<{ error: string } | { success: true }> {
+  if (!z.uuid().safeParse(applicationId).success || typeof key !== "string" || !key || key.length > 200 || typeof done !== "boolean")
+    return { error: "Checklist item not found. Refresh and try again." };
+  const ctx = await resolveUserAndFirm();
+  if (!ctx) return { error: "Please sign in." };
+  const db = getDb();
+  try {
+    await requireOwnStudent(db, ctx);
+  } catch (error) {
+    if (error instanceof AuthorizationError) return { error: "Only the linked student can update this checklist." };
+    throw error;
+  }
+  const { error } = await db.rpc("student_set_checklist_item", {
+    p_firm: ctx.firmId, p_actor: ctx.dbUserId, p_application: applicationId, p_key: key, p_done: done,
+  });
+  if (error) {
+    if (error.message.includes("Application is closed"))
+      return { error: "This application has been submitted, so its checklist is closed." };
+    if (!/not found|Not authorized/.test(error.message)) console.error("Student checklist update failed:", error.message);
+    return { error: "Unable to update this item. Refresh and try again." };
+  }
+  revalidatePath(`/applications/${applicationId}`);
+  revalidatePath("/applications");
+  revalidateCollegeWorkspaces();
+  return { success: true };
+}

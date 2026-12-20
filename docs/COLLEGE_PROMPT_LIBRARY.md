@@ -182,7 +182,7 @@ separate existing admissions-portal session or source material from that form.
 Each list entry now has one connected view:
 
 - Counselor: `/students/[studentId]/colleges/[studentCollegeId]`
-- Student: `/student-colleges/[studentCollegeId]`
+- Student: `/student-applications/college/[studentCollegeId]` (the old `/student-colleges/[studentCollegeId]` address redirects there)
 - Parent: `/family-colleges/[studentCollegeId]`
 
 College names in staff planning, the student's list/dashboard, and family lists

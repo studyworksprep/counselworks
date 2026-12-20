@@ -183,7 +183,7 @@ export function StudentDashboardView({ data, notes, essays, listStageFinished }:
                     {applications.map((app) => (
                       <tr key={app.id}>
                         <td className="py-2.5 pr-3 font-semibold text-gray-900">
-                          <Link prefetch={false} href={`/student-colleges/${app.student_college_id}`} className="hover:text-primary-700 hover:underline">{(() => {
+                          <Link prefetch={false} href={`/student-applications/college/${app.student_college_id}`} className="hover:text-primary-700 hover:underline">{(() => {
                             const c = app.college as
                               | { name: string }
                               | { name: string }[]

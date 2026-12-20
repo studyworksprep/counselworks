@@ -252,7 +252,7 @@ export function CollegeListBoard({ rows, details, owner }: {
                       </span>
                     </td>
                     <th scope="row" className={cn(cell, "min-w-44 text-left text-sm font-semibold normal-case tracking-normal text-ink-900")}>
-                      <Link prefetch={false} href={`/student-colleges/${row.id}`} className="hover:text-primary-700 hover:underline">
+                      <Link prefetch={false} href={`/student-applications/college/${row.id}`} className="hover:text-primary-700 hover:underline">
                         {row.name}
                       </Link>
                     </th>

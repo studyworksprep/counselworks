@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CollegePlan } from "@/app/(student-portal)/student-applications/college-plan";
 import { ApplicationCard } from "@/components/applications/application-card";
 import { buildCollegePlan, sortCollegePlan, summarizeCollegePlan } from "@/lib/colleges/plan";
-import { PLAN_HREF, researchBackLink } from "@/lib/colleges/research-links";
+import { researchBackLink } from "@/lib/colleges/research-links";
 
 vi.mock("@/lib/actions/saved-colleges", () => ({ saveCollegePlan: vi.fn() }));
 
@@ -36,8 +35,15 @@ describe("student college planning", () => {
       researching: true, application: null, writing: null, round: "EA",
     });
     expect(JSON.stringify(rows)).not.toMatch(/Staff|Separate private note|interest_level|counselor_fit_rating/);
-    expect(researchBackLink(PLAN_HREF + "&next=https://bad.invalid")).toBe(PLAN_HREF);
+    // The planning view became the My Applications list; its links fall back to that page.
+    expect(researchBackLink("/student-applications?view=plan&next=https://bad.invalid")).toBe("/student-applications");
     expect(researchBackLink("/student-applications?view=bad")).toBe("/student-applications");
+    // A college workspace lives under My Applications; links from its old address still return to it.
+    const id = "4ff4f1ec-96ab-4ee7-a56b-554275aa168d";
+    expect(researchBackLink(`/student-applications/college/${id}?x=1`)).toBe(`/student-applications/college/${id}`);
+    expect(researchBackLink(`/student-colleges/${id}`)).toBe(`/student-applications/college/${id}`);
+    expect(researchBackLink("/student-applications/college/evil")).toBe("/student-explore");
+    expect(researchBackLink(`/student-applications/${id}/review`)).toBe("/student-explore");
     expect(researchBackLink("/student-colleges?tab=list&view=plan")).toBe("/student-colleges?tab=list");
   });
 
@@ -120,17 +126,6 @@ describe("student college planning", () => {
     expect(card("in_progress", app.deadline_at)).toContain("Overdue");
     expect(card("in_progress", app.deadline_at, today)).toContain("Confirm submission with your counselor");
     expect(card("submitted", app.deadline_at)).not.toContain("Overdue");
-  });
-
-  it("renders only the projected planning fields, student links and estimated date warning", () => {
-    const rows = buildCollegePlan([school], [plan], [app], [essay], today);
-    const html = renderToStaticMarkup(createElement(CollegePlan, { rows }));
-    expect(html).toContain('href="/student-essays/planning?college=list"');
-    expect(html).toContain('href="/student-applications#application-app"');
-    expect(html).toContain("Estimate · confirm date");
-    expect(html).toContain("1 day past deadline");
-    expect(html).toContain("Can I double major?");
-    expect(html).not.toMatch(/Staff|Separate private note|Not sent to browser|Private writing/);
   });
 
   it("sorts across categories, with unrated or undated entries last and ties by name", () => {

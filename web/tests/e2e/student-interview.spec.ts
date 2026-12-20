@@ -325,39 +325,48 @@ test.describe.serial("Student interview and narrative bank",()=>{
    }))));
 
    await signInAs(page, emails.student, "/student-applications");
-   await page.getByRole("link", { name: "Planning view", exact: true }).click();
-   const plan = page.getByTestId("college-plan");
-   const rows = plan.locator("li");
-   const researching = rows.filter({ hasText: research.name }), active = rows.filter({ hasText: applying.name });
-   const sort = plan.getByLabel("Sort colleges by");
-   await expect(plan).not.toContainText(removed.name);
-   await expect(rows.first()).toContainText(applying.name);
-   await expect(researching.locator("dl")).toContainText("Unrated"); // Never use either counselor-only rating.
-   await expect(researching.getByRole("link", { name: "Research profile" })).toBeVisible();
+   // My Applications lists each application once, with its deadline and progress.
+   const list = page.getByTestId("applications-board");
+   const active = list.getByRole("region", { name: applying.name, exact: true });
+   await expect(list).not.toContainText(removed.name);
+   await expect(list).not.toContainText(research.name);
    await expect(active).toContainText("Jan 15, 2027");
-   await expect(active).toContainText("0 of 1 approved or final");
-   await expect(active.locator(`a[href="/student-applications#application-${app}"]`)).toBeVisible();
-   await sort.selectOption("name");
-   await expect(rows.first()).toContainText(research.name);
+   await expect(active).toContainText("0 of 1");
+   // A college on the list with no application waits below, ready to start.
+   const waiting = page.getByRole("region", { name: /^On your list, not started/ });
+   await expect(waiting.getByRole("link", { name: research.name, exact: true })).toBeVisible();
+   await expect(waiting).not.toContainText(removed.name);
    await page.setViewportSize({ width: 390, height: 844 });
-   await researching.locator("summary").filter({ hasText: /Open questions|Edit plan/i }).click();
+   await active.getByRole("button", { name: `Show details for ${applying.name}`, exact: true }).click();
+   await expect(active.getByRole("link", { name: "My essay", exact: true })).toBeVisible();
+   await expect(active.locator(`a[href="/student-applications/college/${listIds[1]}"]`).first()).toBeVisible();
+   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+   expect((await new AxeBuilder({ page }).include('[data-testid="applications-board"]').analyze()).violations).toEqual([]);
+   expect(await page.content()).not.toContain(hiddenTitle);
+   // The old planning view and readiness page now land here.
+   await page.goto("/student-applications?view=plan");
+   await expect(page).toHaveURL(/\/student-applications$/);
+   await page.goto("/student-readiness");
+   await expect(page).toHaveURL(/\/student-applications$/);
+   await expect(list).toBeVisible();
+   await page.setViewportSize({ width: 1280, height: 900 });
+
+   // Interest and open questions are private research, edited on the college's card.
+   await page.goto("/student-colleges?tab=list&view=cards");
+   const researching = page.locator("article").filter({ hasText: research.name });
+   const editor = researching.locator("summary").filter({ hasText: /Rate interest|Edit interest/i });
+   await expect(researching).toContainText("Not rated"); // Never use either counselor-only rating.
+   await editor.click();
    await researching.getByLabel(`My interest in ${research.name}`).selectOption("4");
    const input = researching.getByLabel(`Open questions about ${research.name}`);
    await input.fill(questions);
-   await sort.selectOption("deadline");
-   await expect(rows.first()).toContainText(applying.name);
-   await expect(input).toHaveValue(questions);
-   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-   expect((await new AxeBuilder({ page }).include('[data-testid="college-plan"]').analyze()).violations).toEqual([]);
    await researching.getByRole("button", { name: "Save plan", exact: true }).click();
    await expect(researching.getByRole("status")).toHaveText("Saved privately");
    await expect.poll(async () => (await db.from("student_saved_colleges").select("note, private_interest, open_questions")
     .match({ ...owner, college_id: research.id }).single()).data).toEqual({ note, private_interest: 4, open_questions: questions });
    await page.reload();
-   await sort.selectOption("interest");
-   await expect(rows.first()).toContainText(research.name);
-   await expect(researching).toContainText("4/5");
-   await researching.locator("summary").filter({ hasText: /Open questions|Edit plan/i }).click();
+   await expect(researching.getByRole("img", { name: "4 out of 5", exact: true })).toBeVisible();
+   await editor.click();
    await expect(input).toHaveValue(questions);
    const html = await page.content();
    for (const privateText of [staffNote, hiddenTitle, body]) expect(html).not.toContain(privateText);
@@ -1055,8 +1064,11 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("student_workflows").insert({id:workflow,firm_id:firm,student_id:student,student_college_id:listId,name:`Readiness workflow ${suffix}`,status:"in_progress",created_by_user_id:counselor}));
    await done(await db.from("student_workflow_steps").insert({id:step,student_workflow_id:workflow,template_step_id:templateStep.data!.id,title:workflowTaskTitle,status:"pending"}));
    await done(await db.from("tasks").insert({id:workflowTask,firm_id:firm,student_id:student,workflow_step_id:step,title:workflowTaskTitle,task_type:"follow_up",status:"pending",visibility_scope:"family",assigned_user_id:parent1,owner_role:"parent",created_by_user_id:counselor,updated_by_user_id:counselor}));
-   for(const [role,email,path] of [["staff",env!.counselorEmail,`/students/${student}/readiness`],["student",emails.student,"/student-readiness"],["parent1",emails.parent1,`/family-readiness/${student}`],["parent2",emails.parent2,`/family-readiness/${student}`]] as const){
-    const context=await browser.newContext(),page=await context.newPage();await signInAs(page,email,path);const card=page.getByRole("region",{name,exact:true});await expect(card).toContainText("Jan 15, 2027");await expect(card).toContainText("Send transcript");await expect(card.getByRole("link",{name:shared,exact:true})).toBeVisible();await expect(card.getByRole("link",{name:sharedTaskTitle,exact:true})).toBeVisible();await expect(card.getByRole("link",{name:workflowTaskTitle,exact:true})).toBeVisible();
+   for(const [role,email,path] of [["staff",env!.counselorEmail,`/students/${student}/readiness`],["student",emails.student,"/student-applications"],["parent1",emails.parent1,`/family-readiness/${student}`],["parent2",emails.parent2,`/family-readiness/${student}`]] as const){
+    const context=await browser.newContext(),page=await context.newPage();await signInAs(page,email,path);const card=page.getByRole("region",{name,exact:true});
+    // For a student, readiness is the opened row of My Applications.
+    if(role==="student") await card.getByRole("button",{name:`Show details for ${name}`,exact:true}).click();
+    await expect(card).toContainText("Jan 15, 2027");await expect(card).toContainText("Send transcript");await expect(card.getByRole("link",{name:shared,exact:true})).toBeVisible();await expect(card.getByRole("link",{name:sharedTaskTitle,exact:true})).toBeVisible();await expect(card.getByRole("link",{name:workflowTaskTitle,exact:true})).toBeVisible();
     if(role==="staff"){await expect(page.getByRole("link",{name:generalTitle,exact:true})).toBeVisible();await expect(card.getByText(required,{exact:true})).toBeVisible();await expect(card.getByRole("link",{name:privateTitle,exact:true})).toBeVisible();await expect(card.getByRole("link",{name:privateTaskTitle,exact:true})).toBeVisible();}
     else if(role==="student"){await expect(page.getByRole("link",{name:generalTitle,exact:true})).toBeVisible();expect(await page.content()).not.toContain(privateTitle);await expect(card.getByText(required,{exact:true})).toBeVisible();await expect(card.getByRole("link",{name:studentTitle,exact:true})).toBeVisible();await expect(card.getByRole("link",{name:privateTaskTitle,exact:true})).toBeVisible();}
     else {expect(await page.content()).not.toContain(generalTitle);expect(await page.content()).not.toContain(privateTitle);expect(await page.content()).not.toContain(studentTitle);expect(await page.content()).not.toContain(privateTaskTitle);expect(await page.content()).not.toContain(required);await expect(card.getByText(/Required responses to assign/)).toHaveCount(0);}
@@ -1090,7 +1102,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    for(const email of [emails.student,emails.parent1,emails.parent2]) {const portalContext=await browser.newContext(),portalPage=await portalContext.newPage();await signInAs(portalPage,email,`/caseload?search=${suffix}`);await expect(portalPage.getByRole("heading",{name:"Counselor caseload",exact:true})).toHaveCount(0);expect(await portalPage.content()).not.toContain(privateTitle);await portalContext.close();}
    } finally {await done(await db.from("students").delete().eq("firm_id",foreignFirm).eq("id",foreignStudent));await done(await db.from("families").delete().eq("firm_id",foreignFirm).eq("id",foreignFamily));}
    await done(await db.from("college_prompt_sets").update({coverage:"needs_review"}).eq("id",setId));
-   const context=await browser.newContext(),page=await context.newPage();await signInAs(page,emails.student,"/student-readiness");const unverified=page.getByRole("region",{name,exact:true});await expect(unverified).toContainText("Requirements need verification");await expect(unverified.getByText(/Required responses to assign/)).toHaveCount(0);await expect(unverified.getByText(required,{exact:true})).toHaveCount(0);await context.close();
+   const context=await browser.newContext(),page=await context.newPage();await signInAs(page,emails.student,"/student-applications");const unverified=page.getByRole("region",{name,exact:true});await unverified.getByRole("button",{name:`Show details for ${name}`,exact:true}).click();await expect(unverified).toContainText("Requirements need verification");await expect(unverified.getByText(/Required responses to assign/)).toHaveCount(0);await expect(unverified.getByText(required,{exact:true})).toHaveCount(0);await context.close();
   } finally {
    await done(await db.from("tasks").delete().eq("firm_id",firm).in("id",[sharedTask,privateTask,workflowTask]));await done(await db.from("student_workflows").delete().eq("firm_id",firm).eq("id",workflow));await done(await db.from("essay_drafts").delete().eq("firm_id",firm).in("id",[sharedEssay,privateEssay,studentEssay,generalEssay]));await done(await db.from("college_library_prompts").delete().eq("id",promptId));await done(await db.from("college_prompt_sets").delete().eq("id",setId));await done(await db.from("applications").delete().eq("firm_id",firm).eq("id",appId));await done(await db.from("student_colleges").delete().eq("firm_id",firm).eq("id",listId));await done(await db.from("colleges").delete().eq("id",college));
   }

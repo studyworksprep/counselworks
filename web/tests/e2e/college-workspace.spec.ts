@@ -120,7 +120,7 @@ test.describe.serial("Connected college workspace", () => {
     await expect(page.getByText("201 / 200 characters — over limit", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Save Draft", exact: true }).click();
     await expect.poll(async () => (await db.from("essay_drafts").select("body").eq("id", optionalDraft).single()).data?.body).toBe("x".repeat(201));
-    await page.goto(`/student-colleges/${foreignList}`);
+    await page.goto(`/student-applications/college/${foreignList}`);
     await expect(page.getByTestId("college-workspace")).toHaveCount(0);
     await expect(page.getByText(requiredTitle, { exact: true })).toHaveCount(0);
   });

@@ -173,7 +173,7 @@ export function CounselorRequests({ suggestions, savedIds, listIds, unlocked }: 
                 <div className="flex flex-wrap items-center gap-3">
                   {s.college && <CompareToggle collegeId={s.college_id} collegeName={name} />}
                   {listId ? (
-                    <ArrowLink href={`/student-colleges/${listId}`} icon="colleges">Open college</ArrowLink>
+                    <ArrowLink href={`/student-applications/college/${listId}`} icon="colleges">Open college</ArrowLink>
                   ) : (
                     <SaveCollegeButton collegeId={s.college_id} saved={savedIds.has(s.college_id)} />
                   )}

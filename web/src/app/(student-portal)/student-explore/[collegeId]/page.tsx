@@ -23,7 +23,7 @@ type Props = {
 
 function ApplicationFocus({ data }: { data: CollegeWorkspaceData }) {
   const { application, essays, list } = data;
-  const base = `/student-colleges/${list.id}`;
+  const base = `/student-applications/college/${list.id}`;
   const writing = essays.filter((essay) => !["approved", "final"].includes(essay.status));
   return (
     <SectionCard title="Your application" icon="applications" headingId="application-progress"
@@ -75,7 +75,8 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
   const canSuggest = research.unlocked && !entry && (!suggestion || ["withdrawn", "declined"].includes(suggestion.status));
   const backLabel = back.startsWith("/student-explore/compare?") ? "Back to comparison"
     : back.startsWith("/student-explore/") ? "Back to similar colleges"
-    : back.startsWith("/student-colleges/") ? "Back to workspace"
+    : back.startsWith("/student-applications/college/") ? "Back to workspace"
+    : back.startsWith("/student-applications") ? "Back to my applications"
     : back.startsWith("/student-colleges") ? "Back to my colleges"
     : back.includes("?") ? "Back to results" : "Explore colleges";
 
@@ -86,7 +87,7 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
       <div className="space-y-5 [overflow-wrap:anywhere]">
         <div className="surface flex flex-wrap items-center gap-3 px-4 py-3">
           {entry ? (
-            <LinkButton href={`/student-colleges/${entry.id}`} variant="outline" size="sm">
+            <LinkButton href={`/student-applications/college/${entry.id}`} variant="outline" size="sm">
               {entry.removed ? "Removed from list" : "College workspace"}
             </LinkButton>
           ) : <SaveCollegeButton collegeId={college.id} saved={Boolean(saved)} />}

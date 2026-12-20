@@ -366,6 +366,15 @@ for approval (product decision, Dec 2026).
   `removeStudentCollege` and `reorderStudentColleges` checked only `firm_id`.
   They now require a staff role and access to each entry's student.
 
+- **Tick a checklist item (00081).** On My Applications a student may mark
+  their own checklist items done or not done. `student_set_checklist_item`
+  (`SECURITY DEFINER`, same identity check) changes one existing item's
+  `done` flag and nothing else: not labels, the set of items, stage,
+  deadline or submission. It refuses once the application has left the open
+  stages or carries a submission date. Staff keep `updateApplicationChecklist`
+  and may change any item back. Action: `updateMyChecklistItem`
+  (`src/lib/actions/applications.ts`), behind `requireOwnStudent`.
+
 Isolation: `web/supabase/tests/student-list-actions.sql` and the order
 checks in `web/supabase/tests/college-suggestions.sql` (CI migrations job);
 `web/tests/unit/student-list-actions.test.ts` and
