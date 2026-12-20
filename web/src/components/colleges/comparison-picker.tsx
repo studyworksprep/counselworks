@@ -74,7 +74,12 @@ function OwnerSelection({ owner, children }: ProviderProps) {
   );
 }
 
-export function CompareToggle({ collegeId, collegeName }: { collegeId: string; collegeName: string }) {
+export function CompareToggle({ collegeId, collegeName, compact }: {
+  collegeId: string;
+  collegeName: string;
+  /** Checkbox only, for a table row. The accessible name still says what it does. */
+  compact?: boolean;
+}) {
   const selection = useComparison();
   if (!selection) return null;
   const { picks, change } = selection;
@@ -84,11 +89,12 @@ export function CompareToggle({ collegeId, collegeName }: { collegeId: string; c
   return (
     <label
       className={cn(
-        "inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-sm font-medium",
+        "inline-flex items-center gap-2 rounded-lg px-2 text-sm font-medium",
+        compact ? "min-h-7" : "min-h-9",
         full ? "cursor-not-allowed text-gray-600" : "cursor-pointer text-ink-800 hover:bg-gray-100",
         checked && "bg-primary-50"
       )}
-      title={full ? "Remove a college to compare another one." : undefined}
+      title={full ? "Remove a college to compare another one." : compact ? "Compare" : undefined}
     >
       <input
         type="checkbox"
@@ -99,7 +105,7 @@ export function CompareToggle({ collegeId, collegeName }: { collegeId: string; c
           ? picks.filter(({ id }) => id !== collegeId)
           : [...picks, { id: collegeId, name: collegeName }])}
       />
-      Compare
+      {!compact && "Compare"}
     </label>
   );
 }

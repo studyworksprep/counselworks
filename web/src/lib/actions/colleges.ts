@@ -52,6 +52,32 @@ export async function addStudentCollege(formData: FormData) {
   return insertStudentCollege(db, ctx, { studentId, collegeId, category, roundType, intendedMajor });
 }
 
+/**
+ * Staff access to the given list entries, or null. Checking firm_id alone
+ * is not authorization: without this any signed-in member of the firm,
+ * including a student or parent, could edit, delete or reorder a list.
+ */
+async function staffListEntries(
+  db: ReturnType<typeof getDb>,
+  ctx: NonNullable<Awaited<ReturnType<typeof resolveUserAndFirm>>>,
+  ids: string[],
+): Promise<string[] | null> {
+  const unique = [...new Set(ids)];
+  if (!unique.length || unique.length > 200 || !unique.every((id) => z.uuid().safeParse(id).success)) return null;
+  try {
+    requireStaff(ctx);
+    const { data, error } = await db.from("student_colleges")
+      .select("id, student_id").eq("firm_id", ctx.firmId).in("id", unique);
+    if (error || data?.length !== unique.length) return null;
+    const students = [...new Set(data.map((row) => row.student_id as string))];
+    for (const studentId of students) await requireStudentAccess(db, ctx, studentId);
+    return students;
+  } catch (error) {
+    if (error instanceof AuthorizationError) return null;
+    throw error;
+  }
+}
+
 export async function updateStudentCollege(
   studentCollegeId: string,
   formData: FormData
@@ -84,17 +110,16 @@ export async function updateStudentCollege(
     }
   }
 
+  // A college the student added arrives "unclassified" (migration 00080).
+  // Staff choose a real category; the form cannot save one silently.
+  if ("category" in updates && !COLLEGE_LIST_CATEGORIES.has(String(updates.category ?? ""))) {
+    return { error: "Choose a list category (safety through far reach)" };
+  }
+
   const db = getDb();
-
-  // Fetch student_id for revalidation
-  const { data: sc } = await db
-    .from("student_colleges")
-    .select("student_id")
-    .eq("id", studentCollegeId)
-    .eq("firm_id", ctx.firmId)
-    .single();
-
-  if (!sc) return { error: "College list entry not found" };
+  const students = await staffListEntries(db, ctx, [studentCollegeId]);
+  if (!students) return { error: "College list entry not found" };
+  const sc = { student_id: students[0] };
 
   const { error } = await db
     .from("student_colleges")
@@ -121,14 +146,9 @@ export async function removeStudentCollege(studentCollegeId: string) {
   if (!ctx) return { error: "Not authenticated" };
 
   const db = getDb();
-
-  // Fetch student_id for revalidation before deleting
-  const { data: sc } = await db
-    .from("student_colleges")
-    .select("student_id")
-    .eq("id", studentCollegeId)
-    .eq("firm_id", ctx.firmId)
-    .single();
+  const students = await staffListEntries(db, ctx, [studentCollegeId]);
+  if (!students) return { error: "College list entry not found" };
+  const sc = { student_id: students[0] };
 
   const { error } = await db
     .from("student_colleges")
@@ -153,6 +173,7 @@ export async function reorderStudentColleges(orderedIds: string[]) {
   if (!ctx) return { error: "Not authenticated" };
 
   const db = getDb();
+  if (!Array.isArray(orderedIds) || !(await staffListEntries(db, ctx, orderedIds))) return { error: "Failed to reorder list" };
 
   const updates = orderedIds.map((id, index) =>
     db

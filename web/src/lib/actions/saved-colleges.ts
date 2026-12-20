@@ -86,6 +86,49 @@ async function changeSavedCollege(kind: z.infer<typeof mutation>["kind"], form: 
   }
 }
 
+const order = z.array(z.uuid()).min(1).max(100).refine((ids) => new Set(ids).size === ids.length);
+
+/**
+ * Save the student's own order for the colleges on their list (migration
+ * 00079). The order lives on the student's private save rows, so it never
+ * changes the counselor's order and no one else can read it.
+ */
+export async function saveCollegeOrder(collegeIds: string[]): Promise<Result> {
+  const input = order.safeParse(collegeIds);
+  if (!input.success) return { error: "Unable to save this order. Refresh and try again." };
+  try {
+    const ctx = await resolveUserAndFirm();
+    if (!ctx) return { error: "Please sign in." };
+    const db = getDb();
+    const studentId = await requireOwnStudent(db, ctx);
+    const owner = { firm_id: ctx.firmId, student_id: studentId, user_id: ctx.dbUserId };
+    const [listed, existing] = await Promise.all([
+      db.from("student_colleges").select("college_id")
+        .eq("firm_id", ctx.firmId).eq("student_id", studentId).neq("status", "removed"),
+      db.from("student_saved_colleges").select("college_id").match(owner).in("college_id", input.data),
+    ]);
+    if (listed.error || existing.error) return { error: "Unable to save this order. Please try again." };
+    // Only colleges on the student's active list can be placed.
+    const onList = new Set(listed.data.map((row) => row.college_id as string));
+    if (!input.data.every((id) => onList.has(id)))
+      return { error: "Your list changed. Refresh before rearranging it." };
+    const saved = new Set(existing.data.map((row) => row.college_id as string));
+    const positions = input.data.map((college_id, list_position) => ({ college_id, list_position }));
+    const fresh = positions.filter((row) => !saved.has(row.college_id)).map((row) => ({ ...owner, ...row }));
+    const results = await Promise.all([
+      ...(fresh.length ? [db.from("student_saved_colleges").insert(fresh)] : []),
+      ...positions.filter((row) => saved.has(row.college_id)).map(({ college_id, list_position }) =>
+        db.from("student_saved_colleges").update({ list_position }).match({ ...owner, college_id })),
+    ]);
+    if (results.some((result) => result.error)) return { error: "Unable to save this order. Please try again." };
+    revalidatePath("/student-colleges");
+    return { success: true };
+  } catch (error) {
+    if (error instanceof AuthorizationError) return { error: "Only the linked student can rearrange this list." };
+    return { error: "Unable to save this order. Please try again." };
+  }
+}
+
 export async function saveCollege(form: FormData): Promise<Result> {
   return changeSavedCollege("save", form);
 }

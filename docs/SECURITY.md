@@ -336,3 +336,37 @@ members on the correct side (the student, or the student's assigned staff).
 Parents are never recipients. No service-role call site was added elsewhere.
 See [STUDENT_ESSAY_WORKSPACE.md](STUDENT_ESSAY_WORKSPACE.md).
 
+## Student list actions (migrations 00079, 00080)
+
+A student manages the pool of colleges they are exploring without waiting
+for approval (product decision, Dec 2026).
+
+- **Own order (00079).** `student_saved_colleges.list_position` holds the
+  student's order for their list on their private save row. It shares that
+  row's owner policy; staff, parents and other firms cannot read or write it,
+  and it never changes `student_colleges.sort_order`. Action:
+  `saveCollegeOrder` (`src/lib/actions/saved-colleges.ts`).
+- **Add a college, start an application (00080).** `student_colleges` and
+  `applications` stay staff-write under RLS. The only student write paths are
+  two `SECURITY DEFINER` functions, `student_add_college` and
+  `student_start_application`. Each re-checks the caller's identity (the
+  request's own role: the service client is trusted to pass the signed-in
+  user, anyone else must be the actor), an active `student` membership in
+  the firm, and the link to the student record, then writes only fixed
+  values: an added college is `unclassified` and `researching`; an
+  application is `not_started` with an `estimate` deadline. Parents, staff,
+  other students and other firms are refused. Actions: `addCollegeToMyList`
+  (`src/lib/actions/student-list.ts`) and `startMyApplication`
+  (`src/lib/actions/applications.ts`), both behind `requireOwnStudent`. The
+  counselor is notified of each (`src/lib/notifications/student-list.ts`).
+- **No prompts on the student's authority.** Required supplements are still
+  assigned only by staff. A college or application the student creates
+  starts with no writing assigned; the counselor assigns it.
+- **Staff list actions are now authorized.** `updateStudentCollege`,
+  `removeStudentCollege` and `reorderStudentColleges` checked only `firm_id`.
+  They now require a staff role and access to each entry's student.
+
+Isolation: `web/supabase/tests/student-list-actions.sql` and the order
+checks in `web/supabase/tests/college-suggestions.sql` (CI migrations job);
+`web/tests/unit/student-list-actions.test.ts` and
+`web/tests/unit/saved-colleges.test.ts`.

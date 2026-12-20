@@ -1744,7 +1744,8 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // Below the privacy floor no points render; above it the historical
     // points remain anonymous. Both fresh CI and preserved local runs apply.
     for (const [page, path] of [
-      [student, "/student-colleges"],
+      // The student list opens on the compact view; the history is on the cards.
+      [student, "/student-colleges?tab=list&view=cards"],
       [parent1, "/family-colleges"],
     ] as const) {
       await page.goto(path);

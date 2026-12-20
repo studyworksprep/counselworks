@@ -494,7 +494,7 @@ describe("Explore card evidence", () => {
       answer("LIST_REGIONS", ["south"]), answer("LIST_SETTING", ["big_city"]),
       answer("LIST_CLASSES", ["mix"]),
     ]);
-    expect(markup.match(/<li>/g)).toHaveLength(4);
+    expect(markup.match(/<li class="flex /g)).toHaveLength(4);
     expect(markup.match(/7,275 undergraduates/g)).toHaveLength(1);
     expect(markup).not.toMatch(/<details|class sizes|graduation rate/);
   });

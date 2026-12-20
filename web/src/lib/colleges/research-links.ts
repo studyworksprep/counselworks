@@ -1,7 +1,8 @@
 import { filterParams, parseFilters, type StudentFilters } from "./filter-params";
 import type { BalanceFocus } from "./list-guidance";
 
-export const PLAN_HREF = "/student-colleges?tab=list&view=plan";
+// The Planning view lives on Applications (moved from My College List, Dec 2026).
+export const PLAN_HREF = "/student-applications?view=plan";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,9 +58,9 @@ export function researchBackLink(from?: string | string[], allowComparison = tru
   const params = new URLSearchParams(query);
   if (path === "/student-colleges") {
     const tab = params.get("tab");
-    if (tab === "list" && params.get("view") === "plan") return PLAN_HREF;
     return tab && ["list", "counselor", "saved"].includes(tab) ? `${path}?tab=${tab}` : path;
   }
+  if (path === "/student-applications") return params.get("view") === "plan" ? PLAN_HREF : path;
   if (path === fallback) {
     const filters = parseFilters(Object.fromEntries(params));
     if (!params.has("page") && !params.has("q") && !Object.keys(filterParams(filters)).length) {

@@ -122,7 +122,19 @@ BEGIN
   IF FOUND THEN RAISE EXCEPTION 'Stale plan edit succeeded'; END IF;
   DELETE FROM student_saved_colleges WHERE id=saved.id AND updated_at=saved.updated_at;
   IF FOUND THEN RAISE EXCEPTION 'Stale removal succeeded'; END IF;
+  -- 00079. The student's own order is not an edit: it keeps the revision, so
+  -- a note or plan form opened before a reorder still saves.
+  SELECT * INTO STRICT saved FROM student_saved_colleges WHERE college_id='c7500000-0000-4000-8000-0000000000c1';
+  IF saved.list_position IS NOT NULL THEN RAISE EXCEPTION 'List order was prefilled'; END IF;
+  UPDATE student_saved_colleges SET list_position=3 WHERE id=saved.id;
+  IF NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE id=saved.id AND list_position=3 AND updated_at=saved.updated_at)
+    THEN RAISE EXCEPTION 'Reordering changed the note revision'; END IF;
+  UPDATE student_saved_colleges SET open_questions='Still saves' WHERE id=saved.id AND updated_at=saved.updated_at;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM student_saved_colleges WHERE id=saved.id AND list_position=3
+      AND updated_at>saved.updated_at AND length(note)=2000)
+    THEN RAISE EXCEPTION 'Plan save after a reorder lost the order or revision'; END IF;
 END $$;
+SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET list_position=-1$q$);
 SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET note=repeat('x',2001)$q$);
 SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET private_interest=0$q$);
 SELECT pg_temp.must_fail($q$UPDATE student_saved_colleges SET private_interest=6$q$);
@@ -153,7 +165,7 @@ BEGIN
                                 'test_clerk_alpha_student','test_clerk_alpha_owner'] LOOP
     PERFORM set_config('request.jwt.claims',json_build_object('sub',actor)::text,true);
     IF EXISTS (SELECT 1 FROM student_saved_colleges) THEN RAISE EXCEPTION 'Private save visible to %',actor; END IF;
-    UPDATE student_saved_colleges SET note='Overwritten', private_interest=1, open_questions='Overwritten';
+    UPDATE student_saved_colleges SET note='Overwritten', private_interest=1, open_questions='Overwritten', list_position=0;
     IF FOUND THEN RAISE EXCEPTION 'Private save editable by %',actor; END IF;
     DELETE FROM student_saved_colleges;
     IF FOUND THEN RAISE EXCEPTION 'Private save removable by %',actor; END IF;

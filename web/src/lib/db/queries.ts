@@ -800,6 +800,8 @@ type CollegeSummary = { id: string; name: string; city: string | null; state_reg
 export type SavedCollege = PrivateCollegeNote & {
   private_interest: number | null;
   open_questions: string;
+  /** The student's own place for a listed college (migration 00079). */
+  list_position: number | null;
   college: CollegeSummary & { undergraduate_size: number | null; institution_type: string | null; net_price_avg: number | null };
 };
 
@@ -841,7 +843,7 @@ export async function getStudentCollegeList(planning = false) {
       .select(
         `id, college_id, category, round_type, intended_major, status,
          interview_status, interview_at, engagement_log_json,
-         colleges(id, name, slug, acceptance_rate, sat_avg, act_avg,
+         colleges(id, name, slug, city, state_region, acceptance_rate, sat_avg, act_avg,
                   undergraduate_size, tuition_in_state, tuition_out_state,
                   net_price_avg, graduation_rate, retention_rate,
                   earnings_median_10yr, institution_type, locale_type,
@@ -852,7 +854,7 @@ export async function getStudentCollegeList(planning = false) {
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false }).order("id").range(from, to)),
     readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
-      .select(`${PRIVATE_NOTE_COLUMNS}, private_interest, open_questions, college:colleges(id, name, city, state_region, website_url, undergraduate_size, institution_type, net_price_avg)`, options)
+      .select(`${PRIVATE_NOTE_COLUMNS}, private_interest, open_questions, list_position, college:colleges(id, name, city, state_region, website_url, undergraduate_size, institution_type, net_price_avg)`, options)
       .eq("firm_id", ctx.firmId).eq("student_id", studentId).eq("user_id", ctx.dbUserId)
       .order("created_at", { ascending: false }).order("id").range(from, to)),
     suggestionThreads(db, ctx.firmId, studentId, true),
@@ -880,7 +882,8 @@ export async function getStudentCollegeList(planning = false) {
     return { ...row, college } as SavedCollege;
   });
   const plan = progress && buildCollegePlan(listed, saved, ...progress);
-  return { listed, saved, suggestions, unlocked, plan };
+  // ownerKey scopes per-browser view settings to this student.
+  return { listed, saved, suggestions, unlocked, plan, ownerKey: `${ctx.firmId}:${ctx.dbUserId}` };
 }
 
 // ---------------------------------------------------------------------------

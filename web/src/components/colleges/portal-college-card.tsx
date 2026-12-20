@@ -137,7 +137,7 @@ export function PortalCollegeCard({
   stats: CollegeCardStats;
   /** e.g. "#12 National". */
   rank?: string | null;
-  headingLevel?: "h3" | "h4";
+  headingLevel?: "h2" | "h3" | "h4";
   /** Engagement notes and the admission-history disclosure. */
   children?: React.ReactNode;
 }) {

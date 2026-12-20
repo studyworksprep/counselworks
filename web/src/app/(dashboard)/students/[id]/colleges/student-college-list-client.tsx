@@ -50,6 +50,7 @@ import { ApplyPlan } from "@/components/workflows/apply-plan";
 import { createApplicationFromList } from "@/lib/actions/applications";
 import { EngagementModal } from "@/components/colleges/engagement-modal";
 import { CollegeBalance } from "@/components/colleges/portal-college-card";
+import { Badge } from "@/components/ui/badge";
 import { categoryTone } from "@/components/colleges/category-tones";
 import { TONE_BAR } from "@/components/ui/area-tones";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -247,6 +248,7 @@ const ALL_COLUMNS: ColumnDef[] = [
           className={cn("inline-block h-2.5 w-2.5 rounded-full", TONE_BAR[categoryTone(r.category)])}
         />
         {CATEGORY_LABEL[r.category] ?? r.category}
+        {r.category === "unclassified" && <Badge variant="warning">Added by student</Badge>}
       </span>
     ),
   },
@@ -1055,7 +1057,11 @@ function EditCollegeModal({
           <Select
             name="category"
             label="Category"
-            defaultValue={entry.category}
+            // A college the student added has no category yet. Start empty
+            // and require a choice, so saving never assigns one silently.
+            defaultValue={CATEGORIES.some((c) => c.key === entry.category) ? entry.category : ""}
+            placeholder="Choose a category"
+            required
             options={CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
           />
           <Select

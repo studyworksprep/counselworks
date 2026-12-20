@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { removeSavedCollege, saveCollege, saveCollegePlan, updateSavedCollegeNote } from "@/lib/actions/saved-colleges";
+import { removeSavedCollege, saveCollege, saveCollegeOrder, saveCollegePlan, updateSavedCollegeNote } from "@/lib/actions/saved-colleges";
 
 const fixture = vi.hoisted(() => ({
   db: vi.fn(),
@@ -8,6 +8,8 @@ const fixture = vi.hoisted(() => ({
   role: "student",
   linked: true,
   errorCode: "",
+  listed: [] as string[],
+  placed: [] as string[],
 }));
 vi.mock("next/cache", () => ({ revalidatePath: fixture.revalidate }));
 vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
@@ -37,6 +39,8 @@ beforeEach(() => {
   fixture.role = "student";
   fixture.linked = true;
   fixture.errorCode = "";
+  fixture.listed = [];
+  fixture.placed = [];
   // Use the actual authorization helper and Supabase query builder. Intercept
   // requests at the transport to inspect every filter and every write.
   fixture.db.mockReturnValue(createClient("https://mock.invalid", "test", {
@@ -51,6 +55,9 @@ beforeEach(() => {
         const prefer = new Headers(init?.headers).get("prefer") ?? "";
         requests.push({ table, method, query, body, prefer });
         if (table === "students") return Response.json(fixture.linked ? [{ id: owner.student_id }] : []);
+        if (table === "student_colleges") return Response.json(fixture.listed.map((college_id) => ({ college_id })));
+        if (table === "student_saved_colleges" && method === "GET" && query.has("college_id") && query.get("college_id")!.startsWith("in."))
+          return Response.json(fixture.placed.map((college_id) => ({ college_id })));
         if (fixture.errorCode)
           return Response.json({ code: fixture.errorCode, message: "private database detail" }, { status: 409 });
         if (method !== "POST" && query.get("updated_at") !== "eq." + version) return Response.json([]);
@@ -193,5 +200,39 @@ describe("student private college saves", () => {
       expect(JSON.stringify(result)).not.toContain("private database detail");
     }
     expect(fixture.revalidate).not.toHaveBeenCalled();
+  });
+
+  it("saves the student's own list order on their private rows only", async () => {
+    const second = "77000000-0000-4000-8000-000000000002";
+    fixture.listed = [collegeId, second];
+    fixture.placed = [collegeId];
+    expect(await saveCollegeOrder([second, collegeId])).toEqual({ success: true });
+    const listRead = requests.find((r) => r.table === "student_colleges")!;
+    expect(listRead.method).toBe("GET");
+    expect(listRead.query.get("firm_id")).toBe("eq.firm");
+    expect(listRead.query.get("student_id")).toBe("eq.student");
+    expect(listRead.query.get("status")).toBe("neq.removed");
+    const writes = requests.filter((r) => r.method !== "GET" && r.table !== "students");
+    // Never a write to the official list, which holds the counselor's order.
+    expect(writes.every((r) => r.table === "student_saved_colleges")).toBe(true);
+    expect(writes.find((r) => r.method === "POST")!.body).toEqual([{ ...owner, college_id: second, list_position: 0 }]);
+    const update = writes.find((r) => r.method === "PATCH")!;
+    expect(update.body).toEqual({ list_position: 1 });
+    for (const [key, value] of Object.entries({ ...owner, college_id: collegeId }))
+      expect(update.query.get(key)).toBe("eq." + value);
+    expect(fixture.revalidate).toHaveBeenCalledWith("/student-colleges");
+  });
+
+  it("refuses an order from anyone but the student, or for colleges not on their list", async () => {
+    fixture.listed = [collegeId];
+    const other = "77000000-0000-4000-8000-000000000009";
+    for (const ids of [[collegeId, other], [collegeId, collegeId], [], ["not-a-uuid"]])
+      expect(await saveCollegeOrder(ids)).toHaveProperty("error");
+    fixture.role = "counselor";
+    expect(await saveCollegeOrder([collegeId])).toHaveProperty("error");
+    fixture.role = "student";
+    fixture.linked = false;
+    expect(await saveCollegeOrder([collegeId])).toHaveProperty("error");
+    expect(requests.filter((r) => r.method !== "GET")).toEqual([]);
   });
 });
