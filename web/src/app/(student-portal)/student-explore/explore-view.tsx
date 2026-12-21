@@ -6,6 +6,7 @@ import { StatCard } from "@/components/cards/stat-card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
+import { CdsCredit } from "@/components/colleges/cds-credit";
 import { Icon } from "@/components/ui/icon";
 import { TONE_PANEL } from "@/components/ui/area-tones";
 import Link from "next/link";
@@ -238,10 +239,12 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
                 </p>
                 <p className="mt-2">
                   We compare your fields with reported bachelor’s programs. Past degrees can suggest related fields.
+                  We use reported class sizes and aid history when they relate to your answers.
                   Your profile and graduation rates can also help order the results.
                   We count your closest SAT or ACT match once. Rankings count only if reputation is a top priority.
-                  Open a college for the full list of preferences and questions to research.
+                  Open a college for full details and sources.
                 </p>
+                <p className="meta mt-2"><CdsCredit /></p>
               </details>
               <ArrowLink href="/student-interview" icon="interview">Update preferences</ArrowLink>
             </div>

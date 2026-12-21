@@ -10,6 +10,10 @@ The page opens with three counts that link into My College List: **Saved** (priv
 
 Students and counselors see one reminder per page for an active written deal-breaker. Only a yes/no flag leaves the interview for this reminder. Written answers never filter colleges, count as unresolved requirements or trigger student recommendations by themselves.
 
+## Class sizes and financial aid
+
+The [Common Data Set refresh guide](./CDS_REFRESH.md) explains which class and aid records pass validation and how they affect a preference. Student profiles and comparisons show section sizes and first-year aid separately, each with its own reporting period and source. Shared college workspaces offer the same figures in a disclosure for students, family members and staff. Missing records add no empty panel. Search cards retain the four-highlight cap. Aid figures stay on the profile.
+
 ## Programs and setting
 
 Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. A program code can confirm the field for the reporting year. Direct admission, availability for a future entering class, class size and workload remain independent questions.

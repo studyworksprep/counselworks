@@ -1,0 +1,54 @@
+{
+  "134097": {
+    "campus": "Florida State University",
+    "source": "https://ir.fsu.edu/CommonDataSet.aspx",
+    "sections": "2025–26 tables I3 and H1, H2, H2A, H14",
+    "checked": "2026-12-21",
+    "edition": 2025,
+    "counts": [968, 1744, 880, 326, 221, 320, 243],
+    "total": 4702,
+    "aidYear": 2024,
+    "estimated": false,
+    "firstYear": [5759, 2239, 2236, 2213, 436, 0.75, 15326, 1826, 5459],
+    "academic": true
+  },
+  "134130": {
+    "campus": "University of Florida, main campus",
+    "source": "https://data-apps.ir.aa.ufl.edu/public/cds/CDS%202025-26_v8_08.14.2026.pdf",
+    "sections": "H1, H2, H2A, H14 and I3, pages 27–29, 32, 35",
+    "checked": "2026-12-21",
+    "edition": 2025,
+    "counts": [764, 879, 660, 346, 248, 251, 108],
+    "total": 3256,
+    "aidYear": 2024,
+    "estimated": false,
+    "firstYear": [7475, 2556, 2538, 2480, 1524, 0.98, 17713, 633, 4033],
+    "academic": true
+  },
+  "135726": {
+    "campus": "University of Miami",
+    "source": "https://www.irsa.miami.edu/facts-and-information/common-data-set/cds2526.pdf",
+    "sections": "H1, H2, H2A, H14 and I3, PDF pages 34–36, 39, 42",
+    "checked": "2026-12-21",
+    "edition": 2025,
+    "counts": [339, 719, 469, 301, 326, 110, 49],
+    "total": 2313,
+    "aidYear": 2025,
+    "estimated": true,
+    "firstYear": [2685, 1101, 1100, 991, 1095, 1, 55665, 948, 23560],
+    "academic": true
+  },
+  "139658": {
+    "campus": "Emory University",
+    "source": "https://provost.emory.edu/planning-administration/_includes/documents/sections/institutional-data/emory-common-date-set-2025-2026.pdf",
+    "sections": "H1, H2, H2A, H14 and I3, pages 24–25, 28–30",
+    "checked": "2026-12-21",
+    "edition": 2025,
+    "counts": [280, 625, 186, 107, 62, 137, 30],
+    "total": 1427,
+    "aidYear": 2025,
+    "estimated": true,
+    "firstYear": [1443, 474, 474, 466, 474, 1, 66428, 93, 24314],
+    "academic": true
+  }
+}

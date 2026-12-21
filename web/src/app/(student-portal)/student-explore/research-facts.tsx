@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ClassSizes, FirstYearAid } from "@/components/colleges/cds-facts";
+import { cdsFor } from "@/lib/colleges/cds";
 import { RankingDetails } from "@/components/colleges/college-rankings";
 import { editionKey, type RankingSeries } from "@/lib/colleges/rankings/catalog";
 import { rankingsFor } from "@/lib/colleges/rankings";
@@ -118,6 +120,9 @@ export function DataNotes() {
       <p>Campus settings use the IPEDS {DIRECTORY_YEAR} directory. Large cities have at least 250,000 residents.
         Midsize cities have 100,000 to 249,999 residents. Small cities have fewer than 100,000.
         Admissions and earnings are historical group figures.</p>
+      <p>Common Data Set (CDS) class figures count sections, so a few large lectures may serve many students.
+        For matching, a majority under 20 supports a small-class preference. A mix means at least 20% under 20 and
+        at least 5% with 50 or more. Check the format in your major. Aid averages depend on the recipients in each report.</p>
       <ArrowLink external href="https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx?gotoReportId=7">IPEDS source files</ArrowLink>
     </div>
   );
@@ -172,12 +177,17 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
     const item = results.get(c.id);
     return item ? <RankingDetails {...item} comparison /> : "—";
   }, key]);
+  const cds = schools.map(({ college }) => cdsFor(college.scorecard_id));
+  const extra: Row[] = [];
+  if (cds.some((data) => data?.classes)) extra.push(["Class sizes", (c) => <ClassSizes unitId={c.scorecard_id} />]);
+  if (cds.some((data) => data?.aid)) extra.push(["Financial aid", (c) => <FirstYearAid unitId={c.scorecard_id} />]);
   const rows: Row[] = [
     ...(field ? [["Field matching “" + field + "”", (c: ExploreCollege) => matchedField(c, { field }) ?? "Check with the college"] as Row] : []),
     ...facts.slice(0, 4),
     ["Bachelor’s programs", (c) => <StudyFields college={c} compact />],
     ...facts.slice(4, -1),
     ["Your requirements", (c) => <FitEvidence college={c} compact />],
+    ...extra,
     ...rankings,
     ["Official resources", (c) => <ResearchLinks college={c} />],
     facts[facts.length - 1],

@@ -302,6 +302,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    ["LIST_FIELDS", "cs", "requirement"],
    ["LIST_DIRECT_ADMIT", "direct", "requirement"],
    ["LIST_SETTING", "big_city", "requirement"],
+   ["LIST_CLASSES", "mix", "requirement"],
+   ["LIST_COST", "merit", "preference"],
    ["LIST_DEALBREAKERS", "", "preference", privateText],
   ].map(([question_key, option, importance, text = ""]) => ({
    ...respondent, id: randomUUID(), respondent_kind: "student", question_key, template_version: 3,
@@ -322,7 +324,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    const card = catalog.locator(`article[data-college="${emory.id}"]`);
    await expect(card.getByText(/Computer Science/)).toBeVisible();
    await expect(card.getByText("Large city campus.", { exact: true })).toBeVisible();
-   await expect(card).not.toContainText(/past bachelor|city size|outside your requirements/i);
+   await expect(card).toContainText("63.4% of sections had fewer than 20 students and 11.7% had 50 or more");
+   await expect(card).not.toContainText(/past bachelor|city size|outside your requirements|check class sizes/i);
    const checks = card.locator("details").filter({ hasText: "1 requirement to check" });
    await checks.locator("summary").click();
    await expect(checks.getByRole("listitem")).toHaveCount(1);
@@ -331,6 +334,13 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await card.getByRole("link", { name: emory.name, exact: true }).click();
    const fields = page.getByRole("region", { name: "Fields of study" });
    await expect(fields).toContainText("IPEDS 2024–25");
+   const cds = page.getByRole("region", { name: "Class sizes and financial aid" });
+   await expect(cds).toContainText("Fall 2025");
+   await expect(cds).toContainText("$66,428");
+   await cds.getByText("See all class sizes", { exact: true }).press("Enter");
+   await expect(cds.getByText(/Each of the 1,427 sections/)).toBeVisible();
+   await cds.getByText("Aid details and source", { exact: true }).click();
+   await expect(cds.getByRole("link", { name: /Financial aid source/ })).toHaveAttribute("href", /^https:\/\/provost\.emory\.edu\//);
    const rankings = page.getByRole("region", { name: "Rankings and methods" });
    await expect(rankings).toContainText("#30 of 934");
    await expect(rankings.getByText(/which labs hire/)).toBeHidden();
@@ -345,6 +355,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(csMethod.getByRole("link", { name: /How it’s calculated/ })).toHaveAttribute("href", /best-colleges-for-computer-science/);
    const desktop = page.viewportSize();
    await page.setViewportSize({ width: 390, height: 844 });
+   expect(await cds.evaluate((section) => section.scrollWidth <= section.clientWidth + 1)).toBe(true);
+   expect((await new AxeBuilder({ page }).include('section[aria-labelledby="cds-facts"]').analyze()).violations).toEqual([]);
    expect(await rankings.evaluate((section) => section.scrollWidth <= section.clientWidth + 1)).toBe(true);
    expect((await new AxeBuilder({ page }).include('section[aria-labelledby="college-rankings"]').analyze()).violations).toEqual([]);
    if (desktop) await page.setViewportSize(desktop);

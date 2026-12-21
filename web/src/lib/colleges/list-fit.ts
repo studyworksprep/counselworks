@@ -3,6 +3,7 @@ import type { ListAnswer, ListProfile } from "../interview/list-profile";
 import type { RecommendationProfile, ScorableCollege } from "./recommendation";
 import { campusSetting, settingLabel, settingVerdict } from "./ipeds-locale";
 import { PROGRAM_YEAR } from "./ipeds-programs";
+import { aidEvidence, cdsFor, classEvidence } from "./cds";
 import { listSignals } from "./list-signals";
 
 /**
@@ -173,6 +174,9 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       const net = c.net_price_avg ?? null;
       if (pick === "no_limit") return { status: "flexible", reason: "Cost won't limit choices; no ranking effect." };
       if (pick === "ask_parents") return { status: "unknown", reason: "Waiting on the family's view of cost." };
+      const aid = cdsFor(c.scorecard_id)?.aid;
+      const evidence = aid && aidEvidence(aid, pick, a.importance === "requirement", net);
+      if (evidence) return evidence;
       if (pick === "merit") return { status: "verify", reason: `Check merit scholarships at ${name}.` };
       if (a.importance === "requirement" && pick === "need_aid")
         return { status: "verify", reason: "Check the college’s net price calculator for your family’s likely cost." };
@@ -194,8 +198,12 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       if (picks.includes("later")) return { status: "flexible", reason: "Fine applying to the major later; no ranking effect." };
       if (picks.includes("explain")) return { status: "unknown", reason: "Explain direct admission at the next meeting." };
       return { status: "verify", reason: `Check whether ${name} admits freshmen directly into the major.` };
-    case "LIST_CLASSES":
-      return { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
+    case "LIST_CLASSES": {
+      if (picks[0] === "lecture") return { status: "flexible", reason: "Comfortable with large lectures." };
+      const classes = cdsFor(c.scorecard_id)?.classes;
+      const evidence = classes && classEvidence(classes, picks[0], a.importance === "requirement");
+      return evidence ?? { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
+    }
     case "LIST_SATURDAY": {
       const locale = campusSetting(c);
       if (a.importance === "requirement") return { status: "verify", reason: `Check weekend life at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };

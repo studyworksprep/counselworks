@@ -461,6 +461,7 @@ describe("Explore card evidence", () => {
     expect(details).toMatch(/1 requirement to check.*directly into the major/);
     expect(details).not.toMatch(/offers|city size/);
     expect(details).not.toMatch(/\bopen\b/);
+    expect(visible).toContain("63.4% of sections had fewer than 20 students and 11.7% had 50 or more");
     expect(markup).not.toMatch(/workload|class sizes|social scene|intensity|worth checking/i);
   });
 
@@ -475,7 +476,7 @@ describe("Explore card evidence", () => {
     expect(visible.match(/7,275 undergraduates/g)).toHaveLength(1);
     expect(visible).not.toMatch(/city size|Other differences/);
     expect(visible).toContain("Large city campus.");
-    expect(details).toMatch(/1 requirement to check.*class sizes/);
+    expect(details).toMatch(/1 requirement to check.*63.4%.*professor access/);
     expect(details).not.toContain("undergraduates");
   });
 
@@ -497,5 +498,48 @@ describe("Explore card evidence", () => {
     expect(markup.match(/<li class="flex /g)).toHaveLength(4);
     expect(markup.match(/7,275 undergraduates/g)).toHaveLength(1);
     expect(markup).not.toMatch(/<details|class sizes|graduation rate/);
+  });
+});
+
+describe("Common Data Set fit", () => {
+  function score(key: string, pick: string, importance: StructuredResponse["importance"], unitId: number | null = 139658) {
+    return scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: unitId, net_price_avg: 36000 },
+      listProfile([answer(key, [pick], importance)]), null);
+  }
+
+  it("counts the reported mix once and keeps faculty access open", () => {
+    const mix = score("LIST_CLASSES", "mix", "requirement");
+    expect(mix.fitComparisons).toMatchObject([{ status: "match", points: 20 }]);
+    expect(mix.unverifiedRequirements).toEqual([]);
+    expect(score("LIST_CLASSES", "small", "important").fitComparisons).toMatchObject([{ status: "match", points: 14 }]);
+    const discussion = score("LIST_CLASSES", "small", "requirement");
+    expect(discussion.unverifiedRequirements[0]).toMatch(/63.4%.*professor access/);
+    expect(discussion.excludedReasons).toEqual([]);
+  });
+
+  it("keeps missing or weak evidence neutral and never rewards lecture tolerance", () => {
+    for (const result of [score("LIST_CLASSES", "mix", "requirement", null),
+      score("LIST_CLASSES", "small", "requirement", 135726)]) {
+      expect(result.fitComparisons).toMatchObject([{ status: "verify", points: 0 }]);
+      expect(result.excludedReasons).toEqual([]);
+    }
+    for (const pick of ["lecture", "flexible"]) {
+      expect(score("LIST_CLASSES", pick, "important").fitComparisons).toMatchObject([{ status: "flexible", points: 0 }]);
+    }
+  });
+
+  it("distinguishes schoolwide evidence from a personal financial commitment", () => {
+    for (const pick of ["merit", "need_aid"]) {
+      const interest = score("LIST_COST", pick, "preference");
+      expect(interest.fitComparisons).toMatchObject([{ status: "match", points: 8 }]);
+      expect(interest.fitComparisons[0].reason).toContain("CDS 2025–26");
+      const required = score("LIST_COST", pick, "requirement");
+      expect(required.fitComparisons).toMatchObject([{ status: "verify", points: 0 }]);
+      expect(required.unverifiedRequirements).toHaveLength(1);
+      expect(required.excludedReasons).toEqual([]);
+    }
+    expect(score("LIST_COST", "need_aid", "requirement", 134130).unverifiedRequirements[0]).toContain("98%");
+    expect(score("LIST_COST", "merit", "preference", null).fitComparisons[0].status).toBe("verify");
+    expect(score("LIST_COST", "compare", "preference").fitComparisons[0].reason).toContain("$36,000");
   });
 });
