@@ -33,7 +33,7 @@ export interface CollegeWorkspaceData {
   canManage: boolean;
   canReviewPrompts: boolean;
   student: { id: string; first_name: string; last_name: string; graduation_year: number };
-  college: { id: string; name: string; website_url: string | null; city: string | null; state_region: string | null };
+  college: { id: string; name: string; scorecard_id: number | null; website_url: string | null; city: string | null; state_region: string | null };
   list: { id: string; category: string; round_type: string | null; intended_major: string | null; status: string;
     interview_status: string | null; interview_at: string | null; engagement_log_json: unknown };
   application: { id: string; stage: string; application_type: string; deadline_at: string | null;

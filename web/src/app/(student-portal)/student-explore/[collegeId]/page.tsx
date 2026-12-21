@@ -1,3 +1,5 @@
+import { CollegeRankings } from "@/components/colleges/college-rankings";
+import { PROGRAM_YEAR } from "@/lib/colleges/ipeds-programs";
 import { notFound } from "next/navigation";
 import { WrittenDealbreakers } from "../card-fit";
 import { PageShell } from "@/components/layout/page-shell";
@@ -109,8 +111,8 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
           <div className="min-w-0 space-y-5 lg:col-span-3">
             <SectionCard title="Fields of study" icon="search" tone="violet" headingId="fields">
               <p className="text-sm text-gray-700">
-                These fields appear in past bachelor’s degree records. Check current majors and direct entry with the college.
-                Choose a field to find other schools.
+                Reported bachelor’s programs · IPEDS {PROGRAM_YEAR}. Choose a program to find other colleges.
+                Ask the college about current entry requirements.
               </p>
               <StudyFields college={college} />
               <div className="mt-4 border-t border-gray-100 pt-4"><ResearchLinks college={college} /></div>
@@ -129,6 +131,7 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
               <CampusFacts college={college} />
               <p className="meta mt-2">A dash means data is unavailable.</p>
             </SectionCard>
+            <CollegeRankings unitId={college.scorecard_id} />
             <SectionCard title="Private research" icon="documents" headingId="private-research">
               <p className="meta mb-3">Only you can see these notes. Saving a note also saves the college.</p>
               <PrivateCollegeNoteEditor collegeId={college.id} collegeName={college.name} saved={saved} removable={!entry} />

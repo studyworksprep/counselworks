@@ -1,6 +1,7 @@
 import type { ListProfile } from "../interview/list-profile";
 import type { ListScorableCollege } from "./list-fit";
 import type { RecommendationProfile } from "./recommendation";
+import { firstProgram, matchPrograms, PROGRAM_YEAR } from "./ipeds-programs";
 import snapshot from "./college-research-data.json";
 
 // Like research.ts, this code runs on the server. Only send the relevant
@@ -35,7 +36,7 @@ function priorField(list: ListProfile, id: number | null | undefined) {
     // a mismatch. One historical signal regardless of how many fields match.
     for (const group of fieldGroups.get(option) ?? []) {
       const code = codes.find((value) => value.startsWith(group));
-      if (code && fields[code]) return fields[code];
+      if (code && fields[code]) return { field: fields[code], program: firstProgram(id, [code]) };
     }
   }
   return null;
@@ -72,10 +73,17 @@ export function listSignals(
 ) {
   let score = 0;
   const factors: string[] = [];
-  const fieldEvidence = priorField(list, college.scorecard_id);
-  if (fieldEvidence) {
-    score += Math.round(4 * academicPriority);
-    factors.push(`Past bachelor’s degrees include ${fieldEvidence}.`);
+  const programs = matchPrograms(list.answers.LIST_FIELDS, college.scorecard_id);
+  // A confirmed program earns its interview weight in list-fit. Only use
+  // a historical lead if no selected field has direct program evidence.
+  const prior = programs.reported.length ? null : priorField(list, college.scorecard_id);
+  const fieldEvidence = programs.reported[0] ?? prior?.program ?? prior?.field ?? null;
+  if (prior) {
+    // A single historical lead must never outweigh one confirmed choice.
+    score += Math.round(4 * academicPriority / programs.unresolved.length);
+    factors.push(prior.program
+      ? `Related bachelor’s program · ${prior.program} (IPEDS ${PROGRAM_YEAR}).`
+      : `Past bachelor’s degrees include ${prior.field}.`);
   }
   const state = college.state_region?.trim().toUpperCase();
   if (!list.answers.LIST_REGIONS && state && profile?.geographic_preferences?.some((s) => s.trim().toUpperCase() === state)) {
@@ -101,5 +109,5 @@ export function listSignals(
     score += test.weight;
     factors.push(test.reason);
   }
-  return { score, factors, fieldEvidence };
+  return { score, factors, fieldEvidence, programs };
 }

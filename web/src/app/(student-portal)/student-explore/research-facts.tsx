@@ -1,10 +1,15 @@
 import Link from "next/link";
+import { RankingDetails } from "@/components/colleges/college-rankings";
+import { editionKey, type RankingSeries } from "@/lib/colleges/rankings/catalog";
+import { rankingsFor } from "@/lib/colleges/rankings";
 import type { ReactNode } from "react";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SaveCollegeButton } from "@/components/colleges/private-college-note";
 import { pct, usd } from "@/components/colleges/portal-college-card";
-import { calculatorFor, fieldsFor, websiteFor } from "@/lib/colleges/research";
+import { settingLabel } from "@/lib/colleges/ipeds-locale";
+import { DIRECTORY_YEAR, programsFor, PROGRAM_YEAR } from "@/lib/colleges/ipeds-programs";
+import { calculatorFor, websiteFor } from "@/lib/colleges/research";
 import { profileHref, resultsHref } from "@/lib/colleges/research-links";
 import { matchedField } from "@/lib/colleges/student-filters";
 import type { ExploreCollege, getStudentResearch } from "@/lib/db/queries";
@@ -74,8 +79,8 @@ export function FitEvidence({ college, compact = false }: { college: ExploreColl
 }
 
 export function StudyFields({ college, compact = false }: { college: ExploreCollege; compact?: boolean }) {
-  const fields = [...new Set(fieldsFor(college.scorecard_id))].sort((a, b) => a.localeCompare(b));
-  if (!fields.length) return <p className="meta">No field records here. Check current majors with the college.</p>;
+  const fields = programsFor(college.scorecard_id).sort((a, b) => a.localeCompare(b));
+  if (!fields.length) return <p className="meta">Ask the college for its current program list.</p>;
   const list = (titles: string[]) => (
     <ul className={compact ? "space-y-2 py-2" : "mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2"}>
       {titles.map((title) => (
@@ -93,7 +98,7 @@ export function StudyFields({ college, compact = false }: { college: ExploreColl
       {fields.length > visible && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer py-1 font-semibold text-ink-900">
-            {compact ? `View ${fields.length} fields` : `Show ${fields.length - visible} more`}
+            {compact ? `View ${fields.length} programs` : `Show ${fields.length - visible} more`}
           </summary>
           {list(fields.slice(visible))}
         </details>
@@ -107,17 +112,22 @@ export function DataNotes() {
     <div className="space-y-2 text-sm leading-relaxed text-gray-700">
       <p><strong>Reading the costs.</strong> Tuition covers instruction. Average annual net price reflects costs after grants and scholarships.
         Public colleges report an in-state average. Use the college’s calculator or contact financial aid for your own estimate.</p>
-      <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. Fields reflect bachelor’s degrees awarded in 2024–25, or 2023–24 where newer records were unavailable.
-        Confirm current programs, direct admission and prices on the college website. Admissions and earnings are historical group figures.</p>
+      <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. Colleges reported bachelor’s programs
+        for {PROGRAM_YEAR}, including programs with no graduates. A missing entry can mean the college uses a different program name.
+        Older degree records can suggest related fields. Confirm current entry policies and prices with the college.</p>
+      <p>Campus settings use the IPEDS {DIRECTORY_YEAR} directory. Large cities have at least 250,000 residents.
+        Midsize cities have 100,000 to 249,999 residents. Small cities have fewer than 100,000.
+        Admissions and earnings are historical group figures.</p>
+      <ArrowLink external href="https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx?gotoReportId=7">IPEDS source files</ArrowLink>
     </div>
   );
 }
 
-type Row = [string, (c: ExploreCollege) => ReactNode];
+type Row = [string, (c: ExploreCollege) => ReactNode, key?: string];
 
 const facts: Row[] = [
   ["Location", (c) => [c.city, c.state_region].filter(Boolean).join(", ") || "—"],
-  ["Setting", (c) => c.locale_type ? humanizeToken(c.locale_type) : "—"],
+  ["Setting", (c) => settingLabel(c) ?? "—"],
   ["Institution", (c) => c.institution_type ? humanizeToken(c.institution_type) : "—"],
   ["Undergraduates", (c) => c.undergraduate_size?.toLocaleString("en-US") ?? "—"],
   ["Average annual net price", (c) => usd(c.net_price_avg)],
@@ -145,12 +155,30 @@ export function CampusFacts({ college }: { college: ExploreCollege }) {
 }
 
 export function ComparisonTable({ schools, from, field }: { schools: School[]; from: string; field?: string }) {
+  // Keep each provider, program and peer group on its own row. No empty
+  // rankings row when none of the selected campuses has a published result.
+  const groups = new Map<string, { label: string; results: Map<string, RankingSeries> }>();
+  for (const { college } of schools) {
+    for (const ranking of rankingsFor(college.scorecard_id).rankings) {
+      const { provider, title, edition } = ranking.current.method;
+      const label = [title, provider, edition].join(" · ");
+      const key = editionKey(ranking.current.method);
+      const group = groups.get(key) ?? { label, results: new Map<string, RankingSeries>() };
+      group.results.set(college.id, ranking);
+      groups.set(key, group);
+    }
+  }
+  const rankings = Array.from(groups, ([key, { label, results }]): Row => [label, (c) => {
+    const item = results.get(c.id);
+    return item ? <RankingDetails {...item} comparison /> : "—";
+  }, key]);
   const rows: Row[] = [
     ...(field ? [["Field matching “" + field + "”", (c: ExploreCollege) => matchedField(c, { field }) ?? "Check with the college"] as Row] : []),
     ...facts.slice(0, 4),
-    ["Bachelor’s fields", (c) => <StudyFields college={c} compact />],
+    ["Bachelor’s programs", (c) => <StudyFields college={c} compact />],
     ...facts.slice(4, -1),
     ["Your requirements", (c) => <FitEvidence college={c} compact />],
+    ...rankings,
     ["Official resources", (c) => <ResearchLinks college={c} />],
     facts[facts.length - 1],
   ];
@@ -173,8 +201,8 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
           </tr>
         </thead>
         <tbody>
-          {rows.map(([label, value]) => (
-            <tr key={label} className="odd:bg-gray-50">
+          {rows.map(([label, value, key]) => (
+            <tr key={key ?? label} className="odd:bg-gray-50">
               <th scope="row" className="sticky left-0 z-10 w-32 border-b border-gray-100 bg-gray-100 p-3 align-top font-medium text-ink-900">{label}</th>
               {schools.map(({ college }) => (
                 <td key={college.id} className="border-b border-gray-100 p-3 align-top tabular-nums text-ink-900">{value(college)}</td>

@@ -1,6 +1,7 @@
 import { REGION_OF_STATE, stateCode, type ListFitResult } from "./list-fit";
-import { fieldsFor } from "./research";
-import { matchedField, REGIONS, SETTINGS } from "./student-filters";
+import { campusSetting, settingLabel } from "./ipeds-locale";
+import { programsFor } from "./ipeds-programs";
+import { matchedField, REGIONS } from "./student-filters";
 
 type Campus = Pick<ListFitResult,
   "score" | "excludedReasons" | "unverifiedRequirements" | "namedByStudent" | "fieldEvidence"
@@ -29,10 +30,6 @@ type Option<T> = {
 
 const amount = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const percent = (n: number) => Math.round(n * 100) + "%";
-function setting(c: Campus) {
-  const key = c.locale_type?.trim().toLowerCase();
-  return key && Object.hasOwn(SETTINGS, key) ? SETTINGS[key as keyof typeof SETTINGS] : null;
-}
 function rate(v: number | null): v is number {
   return v != null && v >= 0 && v <= 1;
 }
@@ -50,8 +47,8 @@ function differences(a: Campus, b: Campus, home: string | null) {
   if (price != null && price >= 0 && a.net_price_avg != null && a.net_price_avg - price >= 1000 && comparablePrice(a, b, home)) {
     result["Lower average net price"] = amount(price) + " vs. " + amount(a.net_price_avg);
   }
-  const here = setting(a), there = setting(b);
-  if (here && there && here !== there) result["Different setting"] = there + " vs. " + here;
+  const here = campusSetting(a), there = campusSetting(b);
+  if (here && there && here !== there) result["Different setting"] = settingLabel(b) + " vs. " + settingLabel(a);
   if (rate(a.acceptance_rate) && rate(b.acceptance_rate) && b.acceptance_rate >= a.acceptance_rate + 0.05 - Number.EPSILON) {
     result["Higher admit rate"] = percent(b.acceptance_rate) + " vs. " + percent(a.acceptance_rate);
   }
@@ -72,16 +69,17 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
   if (field) {
     const title = matchedField(b, { field });
     if (!title) return null;
-    add(4, "Both have degree records matching your search. This school reported “" + title + "”.");
-  } else if (a.fieldEvidence && a.fieldEvidence === b.fieldEvidence) {
-    add(4, "Both reported past degrees in “" + a.fieldEvidence + "”.");
+    add(4, "Both reported programs related to your search. This school listed “" + title + "”.");
+  } else if (a.fieldEvidence && a.fieldEvidence === b.fieldEvidence && fields.has(a.fieldEvidence) &&
+    programsFor(b.scorecard_id).includes(a.fieldEvidence)) {
+    add(4, "Both reported a bachelor’s program in “" + a.fieldEvidence + "”.");
   } else if (fields.size) {
-    const otherFields = fieldsFor(b.scorecard_id);
+    const otherFields = programsFor(b.scorecard_id);
     const count = otherFields.filter((title) => fields.has(title)).length;
     // Use the fraction of distinct fields shared by both schools so that
     // simply offering many degrees does not favor a large institution.
     if (count >= 5 && count / (fields.size + otherFields.length - count) >= 0.4) {
-      add(3, "Both awarded bachelor’s degrees in " + count + " of the same fields.");
+      add(3, "Both reported " + count + " of the same bachelor’s programs.");
     }
   }
   const first = a.undergraduate_size, second = b.undergraduate_size;
@@ -95,7 +93,8 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
   else if (region && other && region === REGION_OF_STATE[other]) {
     add(1, "Same region · " + REGIONS[region as keyof typeof REGIONS] + ".");
   }
-  if (setting(a) && setting(a) === setting(b)) add(2, "Same campus setting · " + setting(a) + ".");
+  const setting = campusSetting(a);
+  if (setting && setting === campusSetting(b)) add(2, "Same campus setting · " + setting + ".");
   if (a.institution_type && ["Public", "Private nonprofit", "Private for-profit"].includes(a.institution_type) && a.institution_type === b.institution_type) {
     add(2, "Both are " + a.institution_type.toLowerCase() + " institutions.");
   }
@@ -115,7 +114,7 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
 export function similarColleges<T extends Campus>(source: Campus, candidates: readonly T[], field?: string, homeState?: string | null) {
   const home = stateCode(homeState);
   const activeField = field && matchedField(source, { field }) ? field : undefined;
-  const fields = new Set(fieldsFor(source.scorecard_id));
+  const fields = new Set(programsFor(source.scorecard_id));
   const options: Option<T>[] = [];
   for (const college of candidates) {
     if (college.id === source.id || !college.scorecard_synced_at || college.excludedReasons.length || college.namedByStudent) continue;

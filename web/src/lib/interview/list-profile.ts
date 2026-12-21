@@ -69,12 +69,12 @@ export function listProfile(answers: InterviewAnswer[]): ListProfile {
 /** How each stage 1 answer is used, shown to counselors beside the answer. */
 export const LIST_USES: Record<string, string> = {
   LIST_MAJOR_STATUS: "Decides whether field and major checks apply",
-  LIST_FIELDS: "Past degrees help identify schools to research. Confirm current majors at each college.",
+  LIST_FIELDS: "Scored against reported bachelor’s programs. Check unresolved fields and direct admission separately.",
   LIST_DIRECT_ADMIT: "Checked at each college",
   LIST_CLASSES: "Checked at each college",
   LIST_INTENSITY: "Check academic workload with each college",
   LIST_SIZE: "Scored against enrollment",
-  LIST_SETTING: "Scored against campus setting; college towns are checked",
+  LIST_SETTING: "Scored against campus setting and city size. Check college-town life separately.",
   LIST_DISTANCE: "Check travel time from home for each college",
   LIST_REGIONS: "Scored against the college's state",
   LIST_REGIONS_AVOID: "Subtracts points; a deal-breaker removes colleges",

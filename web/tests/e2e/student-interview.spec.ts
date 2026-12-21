@@ -290,6 +290,78 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
   }
  });
+ test("Explore matches Emory's reported computer science program and large city, leaving only direct entry to check", async ({ page }) => {
+  // The catalog seeds Emory under its unique UNITID. Exercise the real join without changing the shared row.
+  const { data: emory, error } = await db.from("colleges").select("id,name").eq("scorecard_id", 139658).single();
+  expect(error).toBeNull();
+  if (!emory) throw new Error("Missing seeded Emory campus");
+  const respondent = { firm_id: firm, student_id: student, respondent_user_id: studentUser };
+  const privateText = `Review in our next meeting ${suffix}`;
+  const answers = [
+   ["LIST_MAJOR_STATUS", "set", "preference"],
+   ["LIST_FIELDS", "cs", "requirement"],
+   ["LIST_DIRECT_ADMIT", "direct", "requirement"],
+   ["LIST_SETTING", "big_city", "requirement"],
+   ["LIST_DEALBREAKERS", "", "preference", privateText],
+  ].map(([question_key, option, importance, text = ""]) => ({
+   ...respondent, id: randomUUID(), respondent_kind: "student", question_key, template_version: 3,
+   state: "answered", audience: "counselor",
+   structured_response: { version: 2, text, optionIds: option ? [option] : [], importance },
+  }));
+  try {
+   await done(await db.from("student_interview_answers").insert(answers));
+   await done(await db.from("student_interview_checkpoints").insert({ ...respondent, stage: 1 }));
+   await signInAs(page, emails.student, "/student-explore");
+   const catalog = page.getByRole("region", { name: "Search all colleges" });
+   const searchEmory = async () => {
+    await catalog.getByLabel("College name", { exact: true }).fill(emory.name);
+    await catalog.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === emory.name);
+   };
+   await searchEmory();
+   const card = catalog.locator(`article[data-college="${emory.id}"]`);
+   await expect(card.getByText(/Computer Science/)).toBeVisible();
+   await expect(card.getByText("Large city campus.", { exact: true })).toBeVisible();
+   await expect(card).not.toContainText(/past bachelor|city size|outside your requirements/i);
+   const checks = card.locator("details").filter({ hasText: "1 requirement to check" });
+   await checks.locator("summary").click();
+   await expect(checks.getByRole("listitem")).toHaveCount(1);
+   await expect(checks.getByRole("listitem")).toContainText(/direct/i);
+   expect(await page.content()).not.toContain(privateText);
+   await card.getByRole("link", { name: emory.name, exact: true }).click();
+   const fields = page.getByRole("region", { name: "Fields of study" });
+   await expect(fields).toContainText("IPEDS 2024–25");
+   const rankings = page.getByRole("region", { name: "Rankings and methods" });
+   await expect(rankings).toContainText("#30 of 934");
+   await expect(rankings.getByText(/which labs hire/)).toBeHidden();
+   await rankings.getByText("How to read this rank", { exact: true }).press("Enter");
+   await expect(rankings.getByText(/which labs hire/)).toBeVisible();
+   await rankings.getByText("Earlier editions", { exact: true }).click();
+   await expect(rankings.getByText("#29 of 925")).toBeVisible();
+   await rankings.getByText("Compare ranking methods", { exact: true }).click();
+   const csMethod = rankings.locator("summary").filter({ hasText: "Computer science" }).locator("..");
+   await csMethod.locator("summary").click();
+   await expect(csMethod.getByText("36.8%")).toBeVisible();
+   await expect(csMethod.getByRole("link", { name: /How it’s calculated/ })).toHaveAttribute("href", /best-colleges-for-computer-science/);
+   const desktop = page.viewportSize();
+   await page.setViewportSize({ width: 390, height: 844 });
+   expect(await rankings.evaluate((section) => section.scrollWidth <= section.clientWidth + 1)).toBe(true);
+   expect((await new AxeBuilder({ page }).include('section[aria-labelledby="college-rankings"]').analyze()).violations).toEqual([]);
+   if (desktop) await page.setViewportSize(desktop);
+   const cs = fields.getByRole("link", { name: "Computer Science", exact: true });
+   await fields.locator("summary").filter({ hasText: /Show \d+ more/ }).click();
+   await expect(cs).toBeVisible();
+   expect(await page.content()).not.toContain(privateText);
+   await cs.click();
+   await expect(catalog.getByLabel("Field of study", { exact: true })).toHaveValue("Computer Science");
+   await searchEmory();
+   await expect(card).toBeVisible();
+   await expect(card.locator("summary")).toHaveText("1 requirement to check");
+  } finally {
+   await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent, stage: 1 }));
+   await done(await db.from("student_interview_answers").delete().match(respondent).in("id", answers.map((a) => a.id)));
+  }
+ });
  test("college planning: sort by private interest or deadline and keep questions private", async ({ page, browser }) => {
   const schools = ["Aspen", "Birch", "Cedar"].map((name) => ({
    id: randomUUID(), name: `${name} College ${suffix}`, slug: `plan-${name.toLowerCase()}-${student}`,
