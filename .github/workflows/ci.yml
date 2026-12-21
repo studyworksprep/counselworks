@@ -26,6 +26,8 @@ jobs:
       - run: npm run lint
       - run: npm run type-check
       - run: npm test
+      - name: Check Common Data Set import rules
+        run: python3 -B -m unittest discover -s scripts/cds
       # Golden-path E2E suite loadability check: without Clerk keys the
       # suite self-skips (the live run is the `e2e` job below).
       - run: npm run test:e2e

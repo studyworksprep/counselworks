@@ -69,9 +69,9 @@ export function listProfile(answers: InterviewAnswer[]): ListProfile {
 /** How each stage 1 answer is used, shown to counselors beside the answer. */
 export const LIST_USES: Record<string, string> = {
   LIST_MAJOR_STATUS: "Decides whether field and major checks apply",
-  LIST_FIELDS: "Scored against reported bachelor’s programs. Check unresolved fields and direct admission separately.",
-  LIST_DIRECT_ADMIT: "Checked at each college",
-  LIST_CLASSES: "Checked at each college",
+  LIST_FIELDS: "Scored against reported bachelor’s programs. Check any unresolved fields.",
+  LIST_DIRECT_ADMIT: "Once a major is confirmed, you can research how to enter it later.",
+  LIST_CLASSES: "Reported section sizes guide the match. Check teaching style and faculty access.",
   LIST_INTENSITY: "Check academic workload with each college",
   LIST_SIZE: "Scored against enrollment",
   LIST_SETTING: "Scored against campus setting and city size. Check college-town life separately.",
@@ -87,7 +87,7 @@ export const LIST_USES: Record<string, string> = {
   LIST_STUDENT_BODY: "Checked at each college",
   LIST_IDENTITY_DETAIL: "Detail for the student body check",
   LIST_ACTIVITIES: "Checked at each college",
-  LIST_COST: "Average net price is a guide. Verify financial aid requirements.",
+  LIST_COST: "Compare reported first-year aid and net prices. Verify individual eligibility and cost.",
   LIST_TYPE: "Scored against public or private and home state",
   LIST_SUPPORT: "Checked at each college",
   LIST_PROGRAMS: "Checked at each college",

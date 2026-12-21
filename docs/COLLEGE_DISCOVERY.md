@@ -10,9 +10,13 @@ The page opens with three counts that link into My College List: **Saved** (priv
 
 Students and counselors see one reminder per page for an active written deal-breaker. Only a yes/no flag leaves the interview for this reminder. Written answers never filter colleges, count as unresolved requirements or trigger student recommendations by themselves.
 
+## Class sizes and financial aid
+
+The [Common Data Set refresh guide](./CDS_REFRESH.md) explains which class and aid records pass validation and how they affect a preference. Student profiles and comparisons show section sizes and first-year aid separately, each with its own reporting period and source. Shared college workspaces offer the same figures in a disclosure for students, family members and staff. Missing records add no empty panel. Search cards retain the four-highlight cap. Aid figures stay on the profile.
+
 ## Programs and setting
 
-Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. A program code can confirm the field for the reporting year. Direct admission, availability for a future entering class, class size and workload remain independent questions.
+Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. When a college reports a selected major that triggered the direct admission question, Explore leaves entry policies for application research. The program earns its normal points. Other unconfirmed fields still appear as checks. A program code confirms the field for the reporting year only.
 
 In `ipeds-programs.ts`, a specific preference such as computer science uses 11.0701. General computing (11.0101) remains a lead. The nursing choice requires a registered nursing program (51.3801). Broader choices can match multiple disciplines, such as psychology or neuroscience. Preparatory and adjacent programs such as pre-engineering or art history stay searchable. They cannot satisfy an engineering or studio art requirement. Custom text never supplies a program match.
 

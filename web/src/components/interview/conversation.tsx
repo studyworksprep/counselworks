@@ -1186,7 +1186,7 @@ function QuestionEditor({
               options.includes("other")) &&
               responseField}
             {question.key === "LIST_FIELDS" && (
-              <p className="meta">Explore checks each field against reported bachelor’s programs. Direct admission is a separate question.</p>
+              <p className="meta">Explore checks each field against reported bachelor’s programs.</p>
             )}
             {question.key === "LIST_DEALBREAKERS" && (
               <p className="meta">Your counselor can review this note with you. Explore won’t automatically filter schools based on written answers.</p>
