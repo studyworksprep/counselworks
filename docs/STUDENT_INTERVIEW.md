@@ -39,7 +39,7 @@ Every question now has one job. **Stage 1 builds the college list**; stage 2 gat
 
 | Scored now (catalog data) | Checked per college until the data exists |
 | --- | --- |
-| Size bands, setting (city / suburb / rural; "college town" is checked, because federal "Town" means a remote town), region want and avoid, weather (approximate, by state), public/private and in-state public (family home state), average net price, city/outdoors Saturday picks | Fields of study, direct admission, class size, academic workload, distance from home, Greek life, sports, housing, student body, support services, special programs, activities |
+| Reported bachelor’s programs, size bands, campus setting and city size, preferred and avoided regions, weather (approximate, by state), public/private and in-state public (family home state), average net price, city/outdoors Saturday picks | Unconfirmed fields, direct admission, class size, academic workload, college-town life, distance from home, Greek life, sports, housing, student body, support services, special programs, activities |
 
 A college is **excluded** only when it is ruled out by the student or a deal-breaker contradicts known catalog data; unknown data never excludes or penalizes. Excluded colleges are summarized by reason on the recommendations page, with the best-scoring ones listed and addable. Colleges the student names always appear, badged. Students with only v2 answers keep the earlier v2 scoring until they answer the new stage 1.
 
@@ -101,10 +101,11 @@ student's academic profile, stage 1 choices, and the existing score and ranking
 bonuses. Parent responses, staff notes and admission odds do not affect fit.
 
 A known requirement conflict or explicit rule-out removes a school from the
-suggestions but remains visible on direct search. Missing data, unverifiable
-requirements (including program and direct entry), and written deal-breakers
-are flagged for review. Explore separates schools that still need checks and
-lists every unresolved requirement. No filters are inferred from written text.
+suggestions but remains visible on direct search. Reported bachelor’s programs
+can resolve matching fields for the stated year. Missing records, related
+subjects and direct entry remain separate checks. Explore groups unresolved
+requirements in one disclosure. A page-level reminder covers written deal-breakers.
+No filters are inferred from written text.
 Named schools are retained within their group unless excluded or already listed.
 
 From a college card the student can suggest the college to their counselor with

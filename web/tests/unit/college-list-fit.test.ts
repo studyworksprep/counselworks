@@ -162,7 +162,7 @@ describe("college-list scoring", () => {
     expect(score(["reputation"], null).score).toBe(0);
   });
 
-  it("can rerank by reported degrees while leaving majors and direct entry unverified", () => {
+  it("gives a reported program one weighted match and checks direct admission separately", () => {
     const profileFor = (fields: string[], priority = "cost") => listProfile([
       answer("LIST_MAJOR_STATUS", ["set"]),
       answer("LIST_FIELDS", fields, "requirement"),
@@ -172,26 +172,78 @@ describe("college-list scoring", () => {
     const score = (unit: number | null, fields: string[], priority?: string) =>
       scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: unit }, profileFor(fields, priority), null);
     const nursing = score(134130, ["nursing"], "academics");
-    expect(nursing.score).toBe(6);
+    expect(nursing.score).toBe(30);
     expect(nursing.fieldEvidence).toMatch(/^Registered Nursing/);
-    expect(nursing.factors).toEqual([expect.stringMatching(/Past bachelor’s degrees include Registered Nursing/)]);
-    expect(nursing.unverifiedRequirements).toHaveLength(2);
-    expect(nursing.fitComparisons.every((c) => c.status === "verify" && c.points === 0)).toBe(true);
-    expect(score(134130, ["nursing", "business", "engineering"]).score).toBe(4);
-    expect(score(100654, ["business"]).score).toBe(4);
+    expect(nursing.factors).toEqual([]);
+    expect(nursing.unverifiedRequirements).toEqual([expect.stringMatching(/directly/)]);
+    expect(nursing.fitComparisons).toMatchObject([
+      { questionKey: "LIST_FIELDS", status: "match", points: 30, reason: expect.stringMatching(/Registered Nursing.*IPEDS 2024–25/) },
+      { questionKey: "LIST_DIRECT_ADMIT", status: "verify", points: 0 },
+    ]);
+    expect(score(134130, ["nursing", "business", "engineering"]).score).toBe(20);
+    expect(score(100654, ["business"]).score).toBe(20);
     for (const result of [score(100654, ["nursing"]), score(null, ["nursing"]), score(999999, ["nursing"])]) {
       expect(result).toMatchObject({ fieldEvidence: null, score: 0, factors: [], excludedReasons: [] });
       expect(result.unverifiedRequirements).toHaveLength(2);
     }
   });
 
-  it("has a historical lead for every structured field on a broad campus", () => {
+  it("separates partial evidence from unresolved fields without adding a second bonus", () => {
+    const choices = answer("LIST_FIELDS", ["cs", "environment", "other"], "requirement", {
+      structured_response: { version: 2, optionIds: ["cs", "environment", "other"], text: "History", importance: "requirement" },
+    });
+    const list = listProfile([answer("LIST_MAJOR_STATUS", ["few"]), choices]);
+    const result = scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: 139658 }, list, null);
+    expect(result.score).toBe(7);
+    expect(result.fitComparisons).toMatchObject([
+      { questionKey: "LIST_FIELDS", status: "match", points: 7, reason: expect.stringMatching(/Computer Science/) },
+      { questionKey: "LIST_FIELDS", status: "verify", points: 0 },
+    ]);
+    // Emory reports Environmental Studies and History. Neither can satisfy
+    // Environmental Science or a custom response.
+    expect(result.unverifiedRequirements).toEqual([expect.stringMatching(/Environmental science.*History/)]);
+    expect(result.unverifiedRequirements[0]).not.toMatch(/Computer science/);
+    expect(result.excludedReasons).toEqual([]);
+    expect(result.factors).toEqual([]);
+  });
+
+  it("ranks a reported program above a related lead even with three fields", () => {
+    const list = listProfile([answer("LIST_MAJOR_STATUS", ["few"]), answer("LIST_FIELDS", ["cs", "environment", "nursing"])]);
+    const score = (scorecard_id: number) => scoreCollegeWithListProfile(null, { id: id(1), scorecard_id }, list, null);
+    expect(score(160755)).toMatchObject({ score: 3, fieldEvidence: "Computer Science", factors: [] });
+    expect(score(100654)).toMatchObject({ score: 1, fieldEvidence: "Computer and Information Sciences, General" });
+  });
+
+  it.each([
+    [134130, "cs"], [100724, "nursing"], [139658, "environment"],
+    [102234, "engineering"], [139658, "visual_arts"],
+  ] as const)(
+    "leaves %s's related degree as a lead without certifying %s", (scorecard_id, field) => {
+      const list = listProfile([answer("LIST_MAJOR_STATUS", ["set"]), answer("LIST_FIELDS", [field], "requirement")]);
+      const result = scoreCollegeWithListProfile(null, { id: id(1), scorecard_id }, list, null);
+      expect(result.score).toBe(4);
+      expect(result.factors[0]).toMatch(/Related bachelor’s program/);
+      expect(result.fitComparisons).toMatchObject([{ status: "verify", points: 0 }]);
+      expect(result.unverifiedRequirements).toHaveLength(1);
+      expect(result.excludedReasons).toEqual([]);
+    }
+  );
+
+  it("skips pre-engineering when a campus also has an engineering program", () => {
+    const list = listProfile([answer("LIST_MAJOR_STATUS", ["set"]), answer("LIST_FIELDS", ["engineering"], "requirement")]);
+    const result = scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: 126818 }, list, null);
+    expect(result.fieldEvidence).toBe("Bioengineering and Biomedical Engineering");
+    expect(result.unverifiedRequirements).toEqual([]);
+  });
+
+  it("has program evidence or a historical lead for every structured field on a broad campus", () => {
     const fields = questionFor("LIST_FIELDS", "student")!.options!;
     for (const field of fields.filter((f) => f.id !== "other")) {
       const list = listProfile([answer("LIST_MAJOR_STATUS", ["set"]), answer("LIST_FIELDS", [field.id])]);
       const result = scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: 134130 }, list, null);
       expect(result.fieldEvidence, field.id).toBeTruthy();
-      expect(result.fitComparisons[0]).toMatchObject({ status: "verify", points: 0 });
+      if (field.id === "cs") expect(result.fitComparisons[0]).toMatchObject({ status: "verify", points: 0 });
+      else expect(result.fitComparisons[0], field.id).toMatchObject({ status: "match", points: 8 });
     }
   });
 
@@ -388,7 +440,7 @@ describe("Explore card evidence", () => {
     return renderToStaticMarkup(createElement(CardFit, { college: info, field }));
   }
 
-  it("leads with evidence and keeps current major and direct entry as two separate checks", () => {
+  it("leads with Emory’s reported CS program and large city and only asks about direct entry", () => {
     const markup = renderCard([
       answer("LIST_MAJOR_STATUS", ["set"]),
       answer("LIST_FIELDS", ["cs"], "requirement"),
@@ -400,13 +452,14 @@ describe("Explore card evidence", () => {
       answer("LIST_INTENSITY", ["challenging"]),
     ], "Computer Science");
     const [visible, details] = markup.split("<details");
-    expect(visible).toContain("City campus.");
+    expect(visible).toContain("Large city campus.");
     expect(visible).toContain("GA (South)");
-    expect(visible).toContain("Past bachelor’s degrees include Computer Science.");
+    expect(visible).toContain("Bachelor’s program · Computer Science (IPEDS 2024–25).");
     expect(visible.match(/Computer Science/g)).toHaveLength(1);
     expect(visible).toContain("11.1% admitted");
     expect(visible).not.toMatch(/check|catalog|offers|directly|big city|unknown/i);
-    expect(details).toMatch(/2 requirements to check.*offers Computer science.*directly into the major/);
+    expect(details).toMatch(/1 requirement to check.*directly into the major/);
+    expect(details).not.toMatch(/offers|city size/);
     expect(details).not.toMatch(/\bopen\b/);
     expect(markup).not.toMatch(/workload|class sizes|social scene|intensity|worth checking/i);
   });
@@ -414,18 +467,20 @@ describe("Explore card evidence", () => {
   it("keeps confirmed conflicts outside disclosures and labels a single unresolved must-have", () => {
     const markup = renderCard([
       answer("LIST_SIZE", ["small"], "requirement"),
-      answer("LIST_SETTING", ["big_city"], "requirement"),
+      answer("LIST_SETTING", ["small_city"], "requirement"),
+      answer("LIST_CLASSES", ["small"], "requirement"),
     ]);
     const [visible, details] = markup.split("<details");
     expect(visible).toMatch(/Outside your requirements.*7,275 undergraduates/);
     expect(visible.match(/7,275 undergraduates/g)).toHaveLength(1);
     expect(visible).not.toMatch(/city size|Other differences/);
-    expect(details).toMatch(/1 requirement to check.*city size/);
+    expect(visible).toContain("Large city campus.");
+    expect(details).toMatch(/1 requirement to check.*class sizes/);
     expect(details).not.toContain("undergraduates");
   });
 
   it("leaves missing values and guessed personal costs out of the highlights", () => {
-    const campus = college(2, { institution_type: "Unknown", locale_type: "Unknown" });
+    const campus = { ...college(2), scorecard_id: null, institution_type: "Unknown", locale_type: "Unknown" };
     const list = listProfile([answer("LIST_COST", ["need_aid"]), answer("LIST_SETTING", ["rural"])]);
     const fit = scoreCollegeWithListProfile(null, campus, list, null);
     const markup = renderToStaticMarkup(createElement(CardFit, { college: { ...campus, ...fit }, field: null }));
@@ -436,7 +491,7 @@ describe("Explore card evidence", () => {
   it("caps highlights at four, shows each fact once and omits empty disclosures", () => {
     const markup = renderCard([
       answer("LIST_TYPE", ["private"]), answer("LIST_SIZE", ["medium"]),
-      answer("LIST_REGIONS", ["south"]), answer("LIST_SETTING", ["small_city"]),
+      answer("LIST_REGIONS", ["south"]), answer("LIST_SETTING", ["big_city"]),
       answer("LIST_CLASSES", ["mix"]),
     ]);
     expect(markup.match(/<li class="flex /g)).toHaveLength(4);

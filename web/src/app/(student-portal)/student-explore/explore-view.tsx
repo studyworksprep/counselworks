@@ -214,8 +214,8 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
           >
             <p className="mb-4 max-w-prose text-sm text-gray-700">
               These overall rates can differ by program and don’t predict your chances.
-              Each college matches a stage 1 preference or has awarded degrees related to a field you chose.
-              Check current majors and discuss where a school fits with your counselor.
+              Each college matches a stage 1 preference or has records related to a field you chose.
+              Discuss where each school fits with your counselor.
             </p>
             {data.suggested.length || data.toVerify.length ? cards([...data.suggested, ...data.toVerify]) : (
               <SectionEmpty>We couldn’t confirm a new match in this range. Review your preferences or ask your counselor for ideas.</SectionEmpty>
@@ -237,7 +237,8 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
                   Expand the requirement count on a card to see what still needs checking.
                 </p>
                 <p className="mt-2">
-                  Your profile, past degrees and graduation rates can help order the results.
+                  We compare your fields with reported bachelor’s programs. Past degrees can suggest related fields.
+                  Your profile and graduation rates can also help order the results.
                   We count your closest SAT or ACT match once. Rankings count only if reputation is a top priority.
                   Open a college for the full list of preferences and questions to research.
                 </p>
