@@ -112,9 +112,9 @@ function PromptAnalysisSection({
 
   return (
     <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
+      <CardHeader icon="ai">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <h3 className="subsection-title">
               Prompt analysis
             </h3>
@@ -212,8 +212,8 @@ function PlanningSection({
 }) {
   return (
     <Card>
-      <CardHeader>
-        <h3 className="text-sm font-semibold">Essay planning</h3>
+      <CardHeader icon="essayPlanning" className="items-start">
+        <h3 className="subsection-title">Essay planning</h3>
         <p className="mt-1 text-sm text-gray-600">
           Choose student context, review its sources and edit a suggestion
           before saving a private response plan or connected outline. The
@@ -444,8 +444,8 @@ function CoachReviewSection({
   }
   return (
     <Card>
-      <CardHeader>
-        <h3 className="text-sm font-semibold">Earlier coach review</h3>
+      <CardHeader icon="preview" tone="slate" className="items-start">
+        <h3 className="subsection-title">Earlier coach review</h3>
         <p className="text-xs text-gray-500">
           Use Saved-version coaching in the connected writing workspace for new
           reviews with selected sources. Earlier reviews were not linked to a

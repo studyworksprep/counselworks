@@ -1,4 +1,5 @@
 "use client";
+import { PanelHeading } from "@/components/cards/section-card";
 import { useId, useState } from "react";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -92,12 +93,15 @@ export function EssayVersionCompare({
   }
   return (
     <section
-      className="surface p-4"
+      className="surface p-5"
       aria-labelledby={`${id}-heading`}
     >
-      <h2 id={`${id}-heading`} className="font-semibold">
-        Compare saved versions
-      </h2>
+      <PanelHeading
+        id={`${id}-heading`}
+        title="Compare saved versions"
+        icon="due"
+        tone="slate"
+      />
       <p className="mt-2 text-xs leading-5 text-gray-500">
         Recent saved versions are shown, including the latest submitted version.
         Unsaved writing is separate. Comments retain the version they refer to.

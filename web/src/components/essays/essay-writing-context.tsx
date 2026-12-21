@@ -1,4 +1,5 @@
 "use client";
+import { PanelHeading } from "@/components/cards/section-card";
 import { ArrowLink } from "@/components/ui/arrow-link";
 
 import { combinedEssayProvenance } from "@/lib/ai/essay-context";
@@ -509,14 +510,16 @@ export function EssayWritingContext({
         </p>
       )}
       <section className={cardClass} aria-labelledby="writing-plan-heading">
-        <div className="flex flex-wrap justify-between gap-3">
-          <h2 id="writing-plan-heading" className="font-semibold">
-            Writing plan
-          </h2>
-          <ArrowLink icon="essayPlanning" href={planPath}>
-            Open essay planning board
-          </ArrowLink>
-        </div>
+        <PanelHeading
+          id="writing-plan-heading"
+          title="Writing plan"
+          icon="essayPlanning"
+          action={
+            <ArrowLink icon="essayPlanning" href={planPath}>
+              Open essay planning board
+            </ArrowLink>
+          }
+        />
         {data.row.plan ? (
           <>
             <p className="mt-3 text-xs text-gray-500">
@@ -573,12 +576,15 @@ export function EssayWritingContext({
         className={cardClass}
         aria-label="Stories and narratives connected to this essay"
       >
-        <div className="flex flex-wrap justify-between gap-3">
-          <h2 className="font-semibold">Connected material</h2>
-          <ArrowLink icon="interview" href={bankPath(data)}>
-            Open story and narrative bank
-          </ArrowLink>
-        </div>
+        <PanelHeading
+          title="Connected material"
+          icon="interview"
+          action={
+            <ArrowLink icon="interview" href={bankPath(data)}>
+              Open story and narrative bank
+            </ArrowLink>
+          }
+        />
         <div className="mt-3 space-y-3">
           {data.entries.map((entry) => (
             <details
@@ -622,21 +628,24 @@ export function EssayWritingContext({
         </div>
       </section>
       <section className={cardClass} aria-labelledby="writing-outline-heading">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 id="writing-outline-heading" className="font-semibold">
-            Essay outline
-          </h2>
-          {data.canEdit && (
-            <Button
-              icon="edit"
-              size="sm"
-              variant="outline"
-              onClick={() => setEditing(true)}
-            >
-              {data.outline ? "Edit outline" : "Start outline"}
-            </Button>
-          )}
-        </div>
+        <PanelHeading
+          id="writing-outline-heading"
+          title="Essay outline"
+          icon="workflows"
+          tone="sky"
+          action={
+            data.canEdit && (
+              <Button
+                icon="edit"
+                size="sm"
+                variant="outline"
+                onClick={() => setEditing(true)}
+              >
+                {data.outline ? "Edit outline" : "Start outline"}
+              </Button>
+            )
+          }
+        />
         {data.outlineStale && (
           <p className="mt-3 callout callout-warning">
             The plan, prompt or source material changed. Review and save the

@@ -5,6 +5,7 @@
  * the two editors enforced different word limits.
  */
 import { BADGE_VARIANT_TONES, type StatusTone } from "./tones";
+import type { AreaTone } from "@/components/ui/area-tones";
 
 type BadgeVariant = "success" | "warning" | "danger" | "default" | "primary";
 
@@ -60,6 +61,28 @@ export const ESSAY_STATUS_TONES: Record<string, StatusTone> =
   Object.fromEntries(
     ESSAY_STATUSES.map((s) => [s.value, BADGE_VARIANT_TONES[s.badge]])
   );
+
+/**
+ * The same status colors as area tones, for the colored edge of an essay's
+ * writing card and its icon tile.
+ */
+const BADGE_AREA_TONES: Partial<Record<BadgeVariant, AreaTone>> = {
+  primary: "indigo",
+  warning: "amber",
+  success: "emerald",
+};
+export const ESSAY_STATUS_AREA_TONES: Record<string, AreaTone> =
+  Object.fromEntries(
+    ESSAY_STATUSES.map((s) => [s.value, BADGE_AREA_TONES[s.badge] ?? "slate"])
+  );
+
+/**
+ * The path an essay travels, for the stage track. A requested revision is a
+ * step back onto the path, not a stop of its own.
+ */
+export const ESSAY_PATH = ESSAY_STATUSES.filter(
+  (s) => s.value !== "revision_requested"
+);
 
 export const ESSAY_TYPE_LABELS: Record<string, string> = {
   personal_statement: "Personal Statement",
