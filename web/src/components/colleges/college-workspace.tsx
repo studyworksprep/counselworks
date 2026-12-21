@@ -1,3 +1,4 @@
+import { CollegeRankings } from "@/components/colleges/college-rankings";
 import Link from "next/link";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
@@ -146,6 +147,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
         </li>)}</ul> : <p className="text-sm text-gray-500">No visits logged yet.</p>}
         {canManage && <ArrowLink icon="colleges" href={listPath} className="mt-4">Record visits or update the college list</ArrowLink>}
       </CardContent></Card>
+      <CollegeRankings unitId={college.scorecard_id} compact />
     </div>
   </Shell>;
 }

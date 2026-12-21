@@ -1,3 +1,4 @@
+import { CollegeRankings } from "@/components/colleges/college-rankings";
 import { PROGRAM_YEAR } from "@/lib/colleges/ipeds-programs";
 import { notFound } from "next/navigation";
 import { WrittenDealbreakers } from "../card-fit";
@@ -130,6 +131,7 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
               <CampusFacts college={college} />
               <p className="meta mt-2">A dash means data is unavailable.</p>
             </SectionCard>
+            <CollegeRankings unitId={college.scorecard_id} />
             <SectionCard title="Private research" icon="documents" headingId="private-research">
               <p className="meta mb-3">Only you can see these notes. Saving a note also saves the college.</p>
               <PrivateCollegeNoteEditor collegeId={college.id} collegeName={college.name} saved={saved} removable={!entry} />
