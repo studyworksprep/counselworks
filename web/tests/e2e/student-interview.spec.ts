@@ -290,7 +290,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
   }
  });
- test("Explore matches Emory's reported computer science program and large city, leaving only direct entry to check", async ({ page }) => {
+ test("Explore matches Emory's computer science program without a freshman entry check", async ({ page }) => {
   // The catalog seeds Emory under its unique UNITID. Exercise the real join without changing the shared row.
   const { data: emory, error } = await db.from("colleges").select("id,name").eq("scorecard_id", 139658).single();
   expect(error).toBeNull();
@@ -326,14 +326,13 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(card.getByText("Large city campus.", { exact: true })).toBeVisible();
    await expect(card).toContainText("63.4% of sections had fewer than 20 students and 11.7% had 50 or more");
    await expect(card).not.toContainText(/past bachelor|city size|outside your requirements|check class sizes/i);
-   const checks = card.locator("details").filter({ hasText: "1 requirement to check" });
-   await checks.locator("summary").click();
-   await expect(checks.getByRole("listitem")).toHaveCount(1);
-   await expect(checks.getByRole("listitem")).toContainText(/direct/i);
+   await expect(card.locator("summary").filter({ hasText: /requirements? to check/i })).toHaveCount(0);
+   await expect(card).not.toContainText(/directly into the major/i);
    expect(await page.content()).not.toContain(privateText);
    await card.getByRole("link", { name: emory.name, exact: true }).click();
    const fields = page.getByRole("region", { name: "Fields of study" });
    await expect(fields).toContainText("IPEDS 2024–25");
+   await expect(page.getByRole("region", { name: "How it fits" })).not.toContainText(/admits freshmen directly/i);
    const cds = page.getByRole("region", { name: "Class sizes and financial aid" });
    await expect(cds).toContainText("Fall 2025");
    await expect(cds).toContainText("$66,428");
@@ -368,7 +367,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(catalog.getByLabel("Field of study", { exact: true })).toHaveValue("Computer Science");
    await searchEmory();
    await expect(card).toBeVisible();
-   await expect(card.locator("summary")).toHaveText("1 requirement to check");
+   await expect(card.locator("summary").filter({ hasText: /requirements? to check/i })).toHaveCount(0);
   } finally {
    await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent, stage: 1 }));
    await done(await db.from("student_interview_answers").delete().match(respondent).in("id", answers.map((a) => a.id)));

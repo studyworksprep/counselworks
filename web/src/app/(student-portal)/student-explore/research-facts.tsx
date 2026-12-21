@@ -116,7 +116,7 @@ export function DataNotes() {
         Public colleges report an in-state average. Use the college’s calculator or contact financial aid for your own estimate.</p>
       <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. Colleges reported bachelor’s programs
         for {PROGRAM_YEAR}, including programs with no graduates. A missing entry can mean the college uses a different program name.
-        Older degree records can suggest related fields. Confirm current entry policies and prices with the college.</p>
+        Older degree records can suggest related fields. Confirm current prices with the college.</p>
       <p>Campus settings use the IPEDS {DIRECTORY_YEAR} directory. Large cities have at least 250,000 residents.
         Midsize cities have 100,000 to 249,999 residents. Small cities have fewer than 100,000.
         Admissions and earnings are historical group figures.</p>

@@ -16,7 +16,7 @@ The [Common Data Set refresh guide](./CDS_REFRESH.md) explains which class and a
 
 ## Programs and setting
 
-Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. A program code can confirm the field for the reporting year. Direct admission, availability for a future entering class, class size and workload remain independent questions.
+Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. When a college reports a selected major that triggered the direct admission question, Explore leaves entry policies for application research. The program earns its normal points. Other unconfirmed fields still appear as checks. A program code confirms the field for the reporting year only.
 
 In `ipeds-programs.ts`, a specific preference such as computer science uses 11.0701. General computing (11.0101) remains a lead. The nursing choice requires a registered nursing program (51.3801). Broader choices can match multiple disciplines, such as psychology or neuroscience. Preparatory and adjacent programs such as pre-engineering or art history stay searchable. They cannot satisfy an engineering or studio art requirement. Custom text never supplies a program match.
 

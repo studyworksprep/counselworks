@@ -113,7 +113,6 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
             <SectionCard title="Fields of study" icon="search" tone="violet" headingId="fields">
               <p className="text-sm text-gray-700">
                 Reported bachelor’s programs · IPEDS {PROGRAM_YEAR}. Choose a program to find other colleges.
-                Ask the college about current entry requirements.
               </p>
               <StudyFields college={college} />
               <div className="mt-4 border-t border-gray-100 pt-4"><ResearchLinks college={college} /></div>

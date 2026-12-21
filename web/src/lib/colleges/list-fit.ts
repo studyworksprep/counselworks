@@ -250,6 +250,12 @@ export function scoreCollegeWithListProfile(
     if (a.unsure) continue;
     // Written deal-breakers have no structured criterion and are reviewed once for the list.
     if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
+    // A reported major is enough for discovery. Keep the interview answer
+    // for later research without giving points or implying guaranteed entry.
+    if (a.questionKey === "LIST_DIRECT_ADMIT" && a.options.includes("direct") && base.programs.reported.length) {
+      const fields = questionFor(a.questionKey, "student")?.branch?.options ?? [];
+      if (list.answers.LIST_FIELDS.options.some((id) => fields.includes(id) && !base.programs.unresolved.includes(id))) continue;
+    }
     const criterion = a.criterion ?? "activities";
     const factor = priorityFactor(list.priorities, AREA_OF_CRITERION[criterion] ?? "");
     const weight = Math.round(BASE_WEIGHT[a.importance] * factor);

@@ -162,7 +162,7 @@ describe("college-list scoring", () => {
     expect(score(["reputation"], null).score).toBe(0);
   });
 
-  it("gives a reported program one weighted match and checks direct admission separately", () => {
+  it("counts a reported major once and defers entry details to application research", () => {
     const profileFor = (fields: string[], priority = "cost") => listProfile([
       answer("LIST_MAJOR_STATUS", ["set"]),
       answer("LIST_FIELDS", fields, "requirement"),
@@ -175,10 +175,9 @@ describe("college-list scoring", () => {
     expect(nursing.score).toBe(30);
     expect(nursing.fieldEvidence).toMatch(/^Registered Nursing/);
     expect(nursing.factors).toEqual([]);
-    expect(nursing.unverifiedRequirements).toEqual([expect.stringMatching(/directly/)]);
+    expect(nursing.unverifiedRequirements).toEqual([]);
     expect(nursing.fitComparisons).toMatchObject([
       { questionKey: "LIST_FIELDS", status: "match", points: 30, reason: expect.stringMatching(/Registered Nursing.*IPEDS 2024–25/) },
-      { questionKey: "LIST_DIRECT_ADMIT", status: "verify", points: 0 },
     ]);
     expect(score(134130, ["nursing", "business", "engineering"]).score).toBe(20);
     expect(score(100654, ["business"]).score).toBe(20);
@@ -188,11 +187,33 @@ describe("college-list scoring", () => {
     }
   });
 
+  it("keeps the check when only a related program or an unrelated selection matches", () => {
+    const score = (options: string[]) => scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: 134130 }, listProfile([
+      answer("LIST_MAJOR_STATUS", ["few"]),
+      answer("LIST_FIELDS", options, "requirement"),
+      answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
+    ]), null);
+    const related = score(["cs"]);
+    expect(related.factors[0]).toMatch(/Related bachelor’s program/);
+    const biology = score(["cs", "biology"]);
+    expect(biology.fieldEvidence).toMatch(/Biology/);
+    for (const result of [related, biology]) {
+      expect(result.unverifiedRequirements).toEqual([
+        expect.stringMatching(/offers Computer science/),
+        expect.stringMatching(/directly into the major/),
+      ]);
+    }
+  });
+
   it("separates partial evidence from unresolved fields without adding a second bonus", () => {
     const choices = answer("LIST_FIELDS", ["cs", "environment", "other"], "requirement", {
       structured_response: { version: 2, optionIds: ["cs", "environment", "other"], text: "History", importance: "requirement" },
     });
-    const list = listProfile([answer("LIST_MAJOR_STATUS", ["few"]), choices]);
+    const list = listProfile([
+      answer("LIST_MAJOR_STATUS", ["few"]),
+      answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
+      choices,
+    ]);
     const result = scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: 139658 }, list, null);
     expect(result.score).toBe(7);
     expect(result.fitComparisons).toMatchObject([
@@ -440,7 +461,7 @@ describe("Explore card evidence", () => {
     return renderToStaticMarkup(createElement(CardFit, { college: info, field }));
   }
 
-  it("leads with Emory’s reported CS program and large city and only asks about direct entry", () => {
+  it("shows Emory’s reported CS program and large city without an entry warning", () => {
     const markup = renderCard([
       answer("LIST_MAJOR_STATUS", ["set"]),
       answer("LIST_FIELDS", ["cs"], "requirement"),
@@ -451,17 +472,13 @@ describe("Explore card evidence", () => {
       answer("LIST_SATURDAY", ["big_event"]),
       answer("LIST_INTENSITY", ["challenging"]),
     ], "Computer Science");
-    const [visible, details] = markup.split("<details");
-    expect(visible).toContain("Large city campus.");
-    expect(visible).toContain("GA (South)");
-    expect(visible).toContain("Bachelor’s program · Computer Science (IPEDS 2024–25).");
-    expect(visible.match(/Computer Science/g)).toHaveLength(1);
-    expect(visible).toContain("11.1% admitted");
-    expect(visible).not.toMatch(/check|catalog|offers|directly|big city|unknown/i);
-    expect(details).toMatch(/1 requirement to check.*directly into the major/);
-    expect(details).not.toMatch(/offers|city size/);
-    expect(details).not.toMatch(/\bopen\b/);
-    expect(visible).toContain("63.4% of sections had fewer than 20 students and 11.7% had 50 or more");
+    expect(markup).toContain("Large city campus.");
+    expect(markup).toContain("GA (South)");
+    expect(markup).toContain("Bachelor’s program · Computer Science (IPEDS 2024–25).");
+    expect(markup.match(/Computer Science/g)).toHaveLength(1);
+    expect(markup).toContain("11.1% admitted");
+    expect(markup).not.toMatch(/<details|check|catalog|offers|directly|big city|unknown/i);
+    expect(markup).toContain("63.4% of sections had fewer than 20 students and 11.7% had 50 or more");
     expect(markup).not.toMatch(/workload|class sizes|social scene|intensity|worth checking/i);
   });
 
