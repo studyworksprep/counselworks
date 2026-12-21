@@ -125,6 +125,7 @@ export const NAV: Record<ShellVariant, NavGroup[]> = {
       items: [
         { name: "College Lists", href: "/family-colleges", icon: "colleges" },
         { name: "Applications", href: "/family-applications", icon: "applications" },
+        { name: "Shared Essays", href: "/family-essays", icon: "essays" },
         { name: "Essay planning", href: "/family-essay-planning", icon: "essayPlanning" },
       ],
     },
@@ -204,7 +205,6 @@ export function pathInArea(pathname: string | null, href: string): boolean {
 const EXTRA_AREAS: { href: string; icon: IconName }[] = [
   { href: "/colleges", icon: "colleges" },
   { href: "/student-essays/planning", icon: "essayPlanning" },
-  { href: "/family-essays", icon: "essays" },
   { href: "/family-agreements", icon: "billing" },
 ];
 

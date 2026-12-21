@@ -19,7 +19,7 @@ export default async function FamilyEssayPage({ params }: { params: Promise<{ id
   const drafting = await getEssayDraftingContext(essay.id);
   const words = countWords(essay.body);
   return <PageShell title={essay.title || "Shared essay"} description="Shared with your family · Read only"
-    actions={<><Badge variant={ESSAY_STATUS_BADGES[essay.status] ?? "default"}>{ESSAY_STATUS_PORTAL_LABELS[essay.status] ?? essay.status}</Badge><ArrowLink back prefetch={false} href={essay.student_college_id ? `/family-applications/college/${essay.student_college_id}` : "/family-colleges"}>Back to college workspace</ArrowLink></>}>
+    actions={<><Badge variant={ESSAY_STATUS_BADGES[essay.status] ?? "default"}>{ESSAY_STATUS_PORTAL_LABELS[essay.status] ?? essay.status}</Badge><ArrowLink back prefetch={false} href={essay.student_college_id ? `/family-applications/college/${essay.student_college_id}` : "/family-essays"}>{essay.student_college_id ? "Back to college workspace" : "Back to shared essays"}</ArrowLink></>}>
     <div className="mx-auto max-w-3xl space-y-5">
       {drafting&&<EssayWritingContext data={drafting}/>}
       {essay.prompt_text && <SectionCard title="Prompt" icon="essayPlanning">

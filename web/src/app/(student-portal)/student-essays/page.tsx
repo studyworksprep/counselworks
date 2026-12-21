@@ -7,6 +7,9 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { StatCard } from "@/components/cards/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WordMeter } from "@/components/essays/word-meter";
+import { EssayRowList } from "@/components/essays/essay-row-list";
+import { SectionCard } from "@/components/cards/section-card";
+import { ProgressBar } from "@/components/structure/progress-bar";
 import { TONE_EDGE, type AreaTone } from "@/components/ui/area-tones";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +26,9 @@ import { promptQuestionText } from "@/lib/essays/prompt-text";
 import {
   STUDENT_ESSAY_GROUPS,
   countWords,
+  groupEssaysByCollege,
   groupStudentEssays,
+  studentEssayGroup,
   type StudentEssayGroupKey,
 } from "@/lib/essays/student-list";
 
@@ -35,12 +40,22 @@ const GROUP_STYLE: Record<StudentEssayGroupKey, { icon: IconName; tone: AreaTone
   finished: { icon: "approve", tone: "emerald", short: "Finished" },
 };
 
-export default async function StudentEssaysPage() {
+type Props = { searchParams: Promise<{ view?: string | string[] }> };
+
+/**
+ * My Essays. By stage (default) leads with what needs the student; By
+ * college is the same essays as one compact list per college, for a
+ * student writing twenty or thirty supplements.
+ */
+export default async function StudentEssaysPage({ searchParams }: Props) {
+  const byCollege = (await searchParams).view === "college";
   const essays = await getStudentEssays();
 
   if (!essays) redirect("/sign-in");
 
   const groups = groupStudentEssays(essays);
+  const done = essays.filter((essay) => studentEssayGroup(essay.status) === "finished").length;
+  const colleges = groupEssaysByCollege(essays);
 
   return (
     <PageShell
@@ -75,7 +90,38 @@ export default async function StudentEssaysPage() {
               );
             })}
           </nav>
-          {groups.map((group) => (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label="Essays layout" className="pill-tabs">
+              <Link href="/student-essays" className="pill-tab inline-flex items-center gap-1.5" prefetch={false}
+                aria-current={!byCollege ? "page" : undefined}><Icon name="tasks" className="h-4 w-4" />By stage</Link>
+              <Link href="/student-essays?view=college" className="pill-tab inline-flex items-center gap-1.5" prefetch={false}
+                aria-current={byCollege ? "page" : undefined}><Icon name="colleges" className="h-4 w-4" />By college</Link>
+            </nav>
+            <p className="flex items-center gap-2 text-sm font-medium text-gray-700">
+              <ProgressBar className="w-28" label="Essays finished" value={done} max={essays.length} caption={false}
+                tone={done === essays.length ? "done" : "active"} size="sm" />
+              <span className="tabular-nums">{done} of {essays.length} finished</span>
+            </p>
+          </div>
+          {byCollege && colleges.map((college) => (
+            <SectionCard key={college.key} headingId={`college-${college.key}`} title={college.name}
+              icon={college.id ? "colleges" : "essays"}
+              count={`${college.finished} of ${college.essays.length} finished`}
+              action={college.id ? (
+                <LinkButton size="sm" variant="ghost" icon="essayPlanning" prefetch={false}
+                  href={`/student-essays/planning?college=${encodeURIComponent(college.id)}`}>Plan</LinkButton>
+              ) : undefined}>
+              <EssayRowList rows={college.essays.map((essay) => {
+                const typeLabel = ESSAY_TYPE_LABELS[essay.essay_type] ?? essay.essay_type;
+                return {
+                  id: essay.id, href: `/student-essays/${essay.id}`, title: essay.title || typeLabel,
+                  detail: essay.title ? typeLabel : null, status: essay.status,
+                  words: countWords(essay.body), limit: resolveWordLimit(essay), comments: essay.open_comment_count,
+                };
+              })} />
+            </SectionCard>
+          ))}
+          {!byCollege && groups.map((group) => (
             <section key={group.key} aria-labelledby={`essays-${group.key}`}>
               <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <IconTile icon={GROUP_STYLE[group.key].icon} tone={GROUP_STYLE[group.key].tone} size="sm" />
