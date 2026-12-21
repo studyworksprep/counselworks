@@ -23,6 +23,7 @@ export type OfficialFact = Omit<OfficialSource, "evidence"> & { checkedAt: strin
 export type CheckStatus = "verified" | "review" | "changed" | "unavailable";
 export const reviewDecisions = ["approved", "hidden"] as const;
 export type SourceReviewRow = OfficialSource & {
+  discovered?: boolean;
   college: string;
   status: CheckStatus | "pending" | "expired";
   checkedAt: string | null;

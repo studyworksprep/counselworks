@@ -126,7 +126,7 @@ export const emoryMiami: OfficialSource[] = [
     title: "Hurricane Productions",
     summary: "Students organize free entertainment on campus through Hurricane Productions.",
     url: "https://saso.studentaffairs.miami.edu/programs-and-events/hurricane-productions/index.html",
-    evidence: "student-run entertainment and programming board, enriches campus life by providing a diverse array of free on-campus entertainment",
+    evidence: "student-run programming board of the University of Miami. HP provides free on-campus entertainment for students",
     academicYear: null,
   },
 ];

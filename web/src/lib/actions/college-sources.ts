@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthorizationError, requireCollegeSourceReview } from "../auth/authorize";
 import { resolveUserAndFirm } from "../auth/resolve";
+import { isDiscoveryId } from "../colleges/discovery/targets";
 import { officialSources } from "../colleges/official/manifest";
 import { reviewDecisions } from "../colleges/official/types";
 import { revalidateCollegeWorkspaces } from "../colleges/revalidate";
 import { getDb } from "../db/client";
 
 const reviewInput = z.strictObject({
-  id: z.string().refine((id) => officialSources.some((source) => source.id === id)),
+  id: z.string().refine((id) => isDiscoveryId(id) || officialSources.some((source) => source.id === id)),
   revision: z.uuid(),
   reviewId: z.uuid().nullable(),
   decision: z.enum(reviewDecisions),

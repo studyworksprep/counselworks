@@ -31,13 +31,13 @@ export type Review = {
 
 // A dated edition stops serving as current evidence after the end of its
 // academic year, even if a university leaves an archived page in place.
-export function currentEdition(source: OfficialSource, now: number) {
+export function currentEdition(source: Pick<OfficialSource, "academicYear">, now: number) {
   if (!source.academicYear) return true;
   const start = Number(source.academicYear.slice(0, 4));
   return now >= Date.UTC(start, 6, 1) && now < Date.UTC(start + 1, 6, 1);
 }
 
-function fresh(date: string, now: number) {
+export function fresh(date: string, now: number) {
   const age = now - Date.parse(date);
   return age >= 0 && age <= 30 * day;
 }
@@ -63,20 +63,25 @@ export function sourceReviewRows(checks: Observation[], decisions: Review[], now
   return officialSources.map((source) => {
     const raw = current.get(source.id);
     const check = raw?.source_version === sourceVersion(source) ? raw : undefined;
-    const outdated = !currentEdition(source, now);
-    const status = !check ? "pending" : outdated || !fresh(check.checked_at, now) ? "expired" : check.status;
-    const prior = previous.get(source.id);
-    const decision = prior && (prior.decision === "hidden" || prior.revision === check?.revision)
-      ? prior.decision : null;
-    const published = decision !== "hidden" && (status === "verified" || (decision === "approved" && status === "review"));
-    return {
-      ...source, college: campuses.get(source.unitId)!.name, status,
-      checkedAt: check?.checked_at ?? null, revision: check?.revision ?? null,
-      issue: outdated ? "This catalog edition is outside the current academic year." : status === "expired" ? "The last check is over 30 days old." : check?.issue ?? "",
-      decision, reviewId: prior?.review_id ?? null, reviewedAt: decision && prior ? prior.reviewed_at : null,
-      published, needsReview: !published && status !== "pending" && (decision !== "hidden" || prior?.revision !== check?.revision),
-    };
+    return sourceReviewRow(source, campuses.get(source.unitId)!.name, check, previous.get(source.id), now);
   });
+}
+
+export function sourceReviewRow(
+  source: OfficialSource, college: string, check: Observation | undefined, prior: Review | undefined, now: number,
+): SourceReviewRow {
+  const outdated = !currentEdition(source, now);
+  const status = !check ? "pending" : outdated || !fresh(check.checked_at, now) ? "expired" : check.status;
+  const decision = prior && (prior.decision === "hidden" || prior.revision === check?.revision)
+    ? prior.decision : null;
+  const published = decision !== "hidden" && (status === "verified" || (decision === "approved" && status === "review"));
+  return {
+    ...source, college, status,
+    checkedAt: check?.checked_at ?? null, revision: check?.revision ?? null,
+    issue: outdated ? "This catalog edition is outside the current academic year." : status === "expired" ? "The last check is over 30 days old." : check?.issue ?? "",
+    decision, reviewId: prior?.review_id ?? null, reviewedAt: decision && prior ? prior.reviewed_at : null,
+    published, needsReview: !published && status !== "pending" && (decision !== "hidden" || prior?.revision !== check?.revision),
+  };
 }
 
 export function dueSources(checks: Observation[], now = Date.now()) {
