@@ -7312,7 +7312,8 @@ export async function getCollegeWorkspace(id: string): Promise<CollegeWorkspaceD
       .select(PROMPT_PUBLIC_COLUMNS)
       .or(`firm_id.is.null,firm_id.eq.${ctx.firmId}`).eq("review_state", "published")
       .eq("scorecard_id", unit).eq("entry_year", student.data.graduation_year),
-    campuses.has(unit) ? universityFacts(ctx.firmId, ctx.dbUserId) : publishedFacts([]),
+    campuses.has(unit) || eligibleCampuses.has(unit)
+      ? universityFacts(ctx.firmId, ctx.dbUserId) : publishedFacts([]),
   ]);
   if (promptResult.error) throw new Error("Unable to load college requirements");
 

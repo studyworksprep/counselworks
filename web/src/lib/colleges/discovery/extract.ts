@@ -1,11 +1,10 @@
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { AI_MODEL, extractUsage, getAnthropicClient, type AiUsage } from "../../ai/client";
-import { questionFor } from "../../interview/template";
+import { fields, pageEdition } from "./validation";
 import { matchPrograms } from "../ipeds-programs";
 import type { Candidate, DiscoveryCampus, DiscoveryPage } from "./types";
 
-const fields = (questionFor("LIST_FIELDS", "student")?.options ?? []).filter(({ id }) => id !== "other");
 const fieldIds = fields.map(({ id }) => id);
 const candidateSchema = z.strictObject({
   page: z.number().int(),
@@ -44,20 +43,10 @@ function excerpts(pages: readonly DiscoveryPage[]) {
     const cleanTitle = normalize(title).slice(0, 200);
     const full = normalize(text);
     if (!full || injection.test(cleanTitle + " " + full)) return [];
-    const academicYear = pageEdition(cleanTitle + " " + full);
+    const academicYear = pageEdition({ title: cleanTitle, text: full });
     if (academicYear === undefined) return [];
     return [{ page, title: cleanTitle, text: full.slice(0, maxChars), full, academicYear }];
   });
-}
-
-// A dated page may not become an evergreen claim through a missing year.
-// Both short and four-digit endings appear in university catalogs.
-function pageEdition(text: string) {
-  const editions = new Set<string>();
-  for (const [, start, end] of text.matchAll(/\b(20\d\d)\s*[-–—]\s*(?:20)?(\d\d)\b/g)) {
-    if (String(Number(start) + 1).slice(-2) === end) editions.add(start + "–" + end);
-  }
-  return editions.size === 0 ? null : editions.size === 1 ? [...editions][0] : undefined;
 }
 
 // A valid field ID alone cannot turn a quote about a different discipline

@@ -8,6 +8,7 @@ import { officialSources } from "../official/manifest";
 import type { OfficialSource, OfficialFact, SourceReviewRow } from "../official/types";
 import { publicUrl } from "./pages";
 import { eligibleCampuses } from "./targets";
+import { fields, pageEdition } from "./validation";
 import type { Candidate, DiscoveryCampus, DiscoveryPage } from "./types";
 
 type Citation = {
@@ -57,7 +58,7 @@ function readSource(row: DiscoveryPublication, evidence = ""): OfficialSource | 
 
 export function buildObservation(campus: DiscoveryCampus, candidate: Candidate, page: DiscoveryPage, now = Date.now()) {
   const { unitId } = campus;
-  if (!eligiblePage(unitId, page.url) || !currentEdition(candidate, now)) return null;
+  if (!eligiblePage(unitId, page.url) || !currentEdition(candidate, now) || pageEdition(page) !== candidate.academicYear) return null;
   const { title, summary, category, field, academicYear, evidence } = candidate;
   const source: OfficialSource = {
     id: discoveryId(unitId, page.url), unitId, url: page.url, title, summary, category,
@@ -78,7 +79,8 @@ export function recheckObservation(row: DiscoveryCheck, page: DiscoveryPage | nu
   if (!source || !row.context_digest) return null;
   const stamp = { checked_at: new Date(now).toISOString(), source_version: version(source) };
   if (!page) return { ...stamp, status: "unavailable", issue: "Couldn’t read the page. The next check will retry." };
-  const passage = page.url === source.url && currentEdition(source, now) && extractPassage(source, page.html);
+  const passage = page.url === source.url && currentEdition(source, now) &&
+    pageEdition(page) === source.academicYear && extractPassage(source, page.html);
   if (!passage || passage.fingerprint !== row.context_digest) {
     return { ...stamp, status: "changed", issue: "The citation, surrounding text or academic year changed. Await new evidence." };
   }
@@ -94,7 +96,8 @@ export function discoveryReviewRows(checks: DiscoveryCheck[], reviews: Review[],
     if (!source) continue;
     const current = row.source_version === version(source) ? row : undefined;
     const item = sourceReviewRow(source, eligibleCampuses.get(source.unitId)!.name, current, decisions.get(source.id), now);
-    result.push({ ...item, discovered: true });
+    const matchingField = source.category === "major" ? fields.find((f) => f.id === source.field)?.label : undefined;
+    result.push({ ...item, discovered: true, matchingField });
   }
   return result;
 }

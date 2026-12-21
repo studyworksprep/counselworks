@@ -39,7 +39,7 @@ describe("discovered university evidence", () => {
     const award = buildObservation(campus, { ...major, category: "scholarship", field: null }, page, now);
     expect(award?.issue).toContain("Common Data Set");
     expect(award?.status).toBe("review");
-    expect(discoveryReviewRows([row], [], now)[0]).toMatchObject({ needsReview: true, published: false, discovered: true });
+    expect(discoveryReviewRows([row], [], now)[0]).toMatchObject({ needsReview: true, published: false, discovered: true, matchingField: "Computer science" });
     expect(discoveryReviewRows([row], [approval], now)[0].published).toBe(true);
     expect(discoveryReviewRows([{ ...row, revision: "v2" }], [approval], now)[0].published).toBe(false);
     expect(discoveryReviewRows([row], [{ ...approval, decision: "hidden" }], now)[0].published).toBe(false);
@@ -52,7 +52,12 @@ describe("discovered university evidence", () => {
     expect(recheckObservation(row, changed, now + day)?.status).toBe("changed");
     expect(recheckObservation(row, { ...page, url: campus.url })?.status).toBe("changed");
     expect(recheckObservation(row, null)?.status).toBe("unavailable");
-    const dated = buildObservation(campus, { ...major, academicYear: "2026–27" }, { ...page, html: "2026–27 " + page.html }, now)!;
+    const datedPage = { ...page, title: "2026–27 Programs", html: "2026–27 " + page.html };
+    const dated = buildObservation(campus, { ...major, academicYear: "2026–27" }, datedPage, now)!;
+    expect(recheckObservation(row, { ...page, title: "Archive 2024–25" }, now)?.status).toBe("changed");
+    expect(recheckObservation({ ...dated, revision: "v1" }, datedPage, now)?.status).toBe("review");
+    const multipleYears = { ...datedPage, text: datedPage.text + " 2024–25" };
+    expect(recheckObservation({ ...dated, revision: "v1" }, multipleYears, now)?.status).toBe("changed");
     expect(addPublishedDiscoveries(new Map(), [{ ...dated, checked_at: "2027-06-30" }], Date.UTC(2027, 6, 1)).size).toBe(0);
   });
 

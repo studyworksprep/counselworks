@@ -73,6 +73,7 @@ function SourceItem({ row, onSuccess }: { row: SourceReviewRow; onSuccess: (mess
         </div>
       </div>
       <p className="text-sm text-gray-800">{row.summary}</p>
+      {row.matchingField && <p className="text-sm font-medium text-ink-900">Matching field · {row.matchingField}</p>}
       {row.issue && !row.published && <p className="callout callout-warning">{row.issue}</p>}
       {row.evidence && (
         <div className="inset">
