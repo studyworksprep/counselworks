@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialFacts } from "@/components/colleges/official-facts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CdsCredit } from "@/components/colleges/cds-credit";
 import { Icon } from "@/components/ui/icon";
@@ -35,6 +36,7 @@ const FIT_GROUPS = [
 ] as const;
 
 interface Recommendation {
+  officialFacts?: import("@/lib/colleges/official/types").OfficialFact[];
   fitComparisons: FitComparison[];
   requirementMismatches: number;
   unverifiedRequirements?: string[];
@@ -250,6 +252,7 @@ export function RecommendClient({
                       <p className="text-sm font-medium">{rank ?? "--"}</p>
                     </div>
                   </div>
+                  <OfficialFacts facts={rec.officialFacts} compact />
                 </CardContent>
               </Card>
             );

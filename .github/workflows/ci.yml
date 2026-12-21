@@ -69,6 +69,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/college-prompt-library.sql
       - name: Annual prompt maintenance suite
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/prompt-maintenance.sql
+      - name: Official college sources, review decisions and portal visibility
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/college-source-checks.sql
       - name: Interview, story bank and sharing suite
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/student-interview.sql
       - name: Conversational interview privacy, structure and discussion requests
@@ -185,6 +187,7 @@ jobs:
       E2E_INVITE_EMAIL_DOMAIN: ${{ vars.E2E_INVITE_EMAIL_DOMAIN }}
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       E2E_BASE_URL: http://localhost:3000
+      E2E_DISPOSABLE_SOURCES: "1"
       # Local HTTP contract fixture; no student text or CI requests reach a model.
       ANTHROPIC_API_KEY: local-contract-fixture
       ANTHROPIC_BASE_URL: http://127.0.0.1:4319

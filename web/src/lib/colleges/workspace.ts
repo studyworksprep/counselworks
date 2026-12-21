@@ -29,6 +29,7 @@ export const PROMPT_COVERAGE_LABELS = {
 };
 
 export interface CollegeWorkspaceData {
+  officialFacts?: import("./official/types").OfficialFact[];
   surface: TaskSurface;
   canManage: boolean;
   canReviewPrompts: boolean;

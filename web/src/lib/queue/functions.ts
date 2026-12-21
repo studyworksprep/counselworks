@@ -1,3 +1,6 @@
+import { officialSources } from "../colleges/official/manifest";
+import { checkOfficialSource } from "../colleges/official/check";
+import { dueSources } from "../colleges/official/catalog";
 import { checkSupplement, enabledSupplementSources } from "../colleges/fetch-supplement";
 import { deliverTaskNotices } from "../notifications/task-delivery";
 import { firmTodayIso } from "../tasks/recurrence";
@@ -1423,6 +1426,34 @@ export const invoiceOverdueRemindersJob = inngest.createFunction(
   }
 );
 
+// Global public pages only. This scheduled job has no user session and
+// never reads student data or firm decisions. Fetch serially to limit load.
+export const refreshCollegeSources = inngest.createFunction(
+  { id: "refresh-college-sources", concurrency: 1 },
+  { cron: process.env.NODE_ENV === "development" && process.env.INNGEST_DEV === "1" ? "* * * * *" : "17 5 * * *" },
+  async ({ step }) => {
+    const db = createServerClient();
+    // The browser suite seeds isolated review cases and never contacts live campuses.
+    if (process.env.E2E_DISPOSABLE_SOURCES === "1") return { processed: 0 };
+    const due = await step.run("find-due-sources", async () => {
+      const checks = await db.from("college_source_checks").select("source_id,source_version,status,revision,issue,checked_at");
+      if (checks.error) throw new Error("Unable to load college source checks");
+      return dueSources(checks.data ?? []).map((s) => s.id);
+    });
+    for (const id of due) {
+      await step.run("check-" + id, async () => {
+        const source = officialSources.find((s) => s.id === id);
+        if (!source) return "retired";
+        const check = await checkOfficialSource(source);
+        const saved = await db.from("college_source_checks").upsert(check, { onConflict: "source_id" });
+        if (saved.error) throw new Error("Unable to save college source check " + id);
+        return check.status;
+      });
+    }
+    return { processed: due.length };
+  },
+);
+
 // Global public source checks use the job client to deduplicate across firms.
 export const refreshSupplementSources = inngest.createFunction(
   { id: "refresh-supplement-sources", concurrency: 1 },
@@ -1607,6 +1638,7 @@ export const sendEssayActivityNotificationJob = inngest.createFunction(
 export const allFunctions = [
   sendEssayActivityNotificationJob,
   refreshSupplementSources,
+  refreshCollegeSources,
   taskNotificationDeliveryJob,
   sendMessageNotificationJob,
   processDocumentJob,

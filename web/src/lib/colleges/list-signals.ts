@@ -2,6 +2,7 @@ import type { ListProfile } from "../interview/list-profile";
 import type { ListScorableCollege } from "./list-fit";
 import type { RecommendationProfile } from "./recommendation";
 import { firstProgram, matchPrograms, PROGRAM_YEAR } from "./ipeds-programs";
+import type { OfficialFact } from "./official/types";
 import snapshot from "./college-research-data.json";
 
 // Like research.ts, this code runs on the server. Only send the relevant
@@ -70,14 +71,15 @@ export function listSignals(
   college: ListScorableCollege,
   list: ListProfile,
   academicPriority: number,
+  facts: readonly OfficialFact[],
 ) {
   let score = 0;
   const factors: string[] = [];
-  const programs = matchPrograms(list.answers.LIST_FIELDS, college.scorecard_id);
+  const programs = matchPrograms(list.answers.LIST_FIELDS, college.scorecard_id, facts);
   // A confirmed program earns its interview weight in list-fit. Only use
   // a historical lead if no selected field has direct program evidence.
-  const prior = programs.reported.length ? null : priorField(list, college.scorecard_id);
-  const fieldEvidence = programs.reported[0] ?? prior?.program ?? prior?.field ?? null;
+  const prior = programs.count ? null : priorField(list, college.scorecard_id);
+  const fieldEvidence = programs.reported[0] ?? programs.official[0] ?? prior?.program ?? prior?.field ?? null;
   if (prior) {
     // A single historical lead must never outweigh one confirmed choice.
     score += Math.round(4 * academicPriority / programs.unresolved.length);

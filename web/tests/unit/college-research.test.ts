@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { comparisonIds, profileHref, researchBackLink, resultsHref } from "@/lib/colleges/research-links";
 import { calculatorFor, fieldsFor, websiteFor } from "@/lib/colleges/research";
+import { programsFor } from "@/lib/colleges/ipeds-programs";
+import { officialSources } from "@/lib/colleges/official/manifest";
+import { matchedField } from "@/lib/colleges/student-filters";
 import snapshot from "@/lib/colleges/college-research-data.json";
 
 describe("student college research", () => {
@@ -28,6 +31,19 @@ describe("student college research", () => {
     expect(researchBackLink(profile, false)).toBe(profile);
     expect(researchBackLink(profileHref(ids[0], "//bad.invalid"))).toBe(profileHref(ids[0]));
     expect(researchBackLink(profileHref(ids[0], profile))).toBe(profileHref(ids[0]));
+  });
+
+  it("shows a published campus major ahead of a related federal label in search and comparisons", () => {
+    const cs = { ...officialSources.find((fact) => fact.id === "uf-cs")!, checkedAt: "2026-12-21T14:00:00Z" };
+    const uf = { scorecard_id: 134130, officialFacts: [cs, cs] };
+    for (const field of ["CS", "computer science", "comp sci"]) {
+      expect(matchedField(uf, { field })).toBe("Computer Science");
+    }
+    expect(programsFor(uf.scorecard_id, uf.officialFacts).filter((t) => t === "Computer Science")).toHaveLength(1);
+    expect(matchedField({ ...uf, officialFacts: [{ ...cs, category: "entry" }] }, { field: "CS" }))
+      .toBe("Computer and Information Sciences, General");
+    expect(matchedField({ ...uf, scorecard_id: 999999 }, { field: "CS" })).toBeNull();
+    expect(matchedField({ ...uf, scorecard_id: null }, { field: "computer" })).toBeNull();
   });
 
   it("keeps school records distinct, reports gaps honestly and only links to HTTPS resources", () => {

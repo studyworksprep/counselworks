@@ -43,7 +43,7 @@ export default async function CollegeComparisonPage({ searchParams }: Props) {
             <ArrowLink href="/student-explore">Explore colleges</ArrowLink>
           </form>
           <p className="meta">
-            A dash means data is unavailable. Program results include related fields reported to IPEDS in {PROGRAM_YEAR}.
+            A dash means data is unavailable. Program results include related fields from IPEDS {PROGRAM_YEAR} and reviewed university sources.
             <span className="lg:hidden"> Scroll across to see every school.</span>
           </p>
           <ComparisonTable schools={research.schools} field={field} from={from} />

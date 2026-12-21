@@ -1,3 +1,4 @@
+import { OfficialFacts } from "@/components/colleges/official-facts";
 import Link from "next/link";
 import { ClassSizes, FirstYearAid } from "@/components/colleges/cds-facts";
 import { cdsFor } from "@/lib/colleges/cds";
@@ -10,7 +11,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { SaveCollegeButton } from "@/components/colleges/private-college-note";
 import { pct, usd } from "@/components/colleges/portal-college-card";
 import { settingLabel } from "@/lib/colleges/ipeds-locale";
-import { DIRECTORY_YEAR, programsFor, PROGRAM_YEAR } from "@/lib/colleges/ipeds-programs";
+import { DIRECTORY_YEAR, programsFor, PROGRAM_YEAR, supplementalMajors } from "@/lib/colleges/ipeds-programs";
 import { calculatorFor, websiteFor } from "@/lib/colleges/research";
 import { profileHref, resultsHref } from "@/lib/colleges/research-links";
 import { matchedField } from "@/lib/colleges/student-filters";
@@ -81,7 +82,8 @@ export function FitEvidence({ college, compact = false }: { college: ExploreColl
 }
 
 export function StudyFields({ college, compact = false }: { college: ExploreCollege; compact?: boolean }) {
-  const fields = programsFor(college.scorecard_id).sort((a, b) => a.localeCompare(b));
+  const additions = new Set(supplementalMajors(college.scorecard_id, college.officialFacts).map((s) => s.title));
+  const fields = programsFor(college.scorecard_id, college.officialFacts).sort((a, b) => a.localeCompare(b));
   if (!fields.length) return <p className="meta">Ask the college for its current program list.</p>;
   const list = (titles: string[]) => (
     <ul className={compact ? "space-y-2 py-2" : "mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2"}>
@@ -89,6 +91,7 @@ export function StudyFields({ college, compact = false }: { college: ExploreColl
         <li key={title} className="text-sm">
           <Link prefetch={false} href={resultsHref("", 1, { field: title.slice(0, 100) })}
             className="text-primary-700 underline underline-offset-2 hover:text-primary-900">{title}</Link>
+          {additions.has(title) && <span className="meta ml-1">University website</span>}
         </li>
       ))}
     </ul>
@@ -116,7 +119,7 @@ export function DataNotes() {
         Public colleges report an in-state average. Use the college’s calculator or contact financial aid for your own estimate.</p>
       <p><strong>Sources.</strong> U.S. Department of Education College Scorecard and IPEDS. Colleges reported bachelor’s programs
         for {PROGRAM_YEAR}, including programs with no graduates. A missing entry can mean the college uses a different program name.
-        Older degree records can suggest related fields. Confirm current prices with the college.</p>
+        A reviewed university page can confirm an additional program. Older degree records can suggest related fields. Confirm current prices with the college.</p>
       <p>Campus settings use the IPEDS {DIRECTORY_YEAR} directory. Large cities have at least 250,000 residents.
         Midsize cities have 100,000 to 249,999 residents. Small cities have fewer than 100,000.
         Admissions and earnings are historical group figures.</p>
@@ -179,6 +182,9 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
   }, key]);
   const cds = schools.map(({ college }) => cdsFor(college.scorecard_id));
   const extra: Row[] = [];
+  if (schools.some(({ college }) => college.officialFacts?.length)) {
+    extra.push(["University research", (c) => c.officialFacts?.length ? <OfficialFacts facts={c.officialFacts} compact /> : "—"]);
+  }
   if (cds.some((data) => data?.classes)) extra.push(["Class sizes", (c) => <ClassSizes unitId={c.scorecard_id} />]);
   if (cds.some((data) => data?.aid)) extra.push(["Financial aid", (c) => <FirstYearAid unitId={c.scorecard_id} />]);
   const rows: Row[] = [

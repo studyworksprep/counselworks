@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { sourceVersion } from "../../src/lib/colleges/official/catalog";
+import { officialSources } from "../../src/lib/colleges/official/manifest";
 import { createClient,type SupabaseClient } from "@supabase/supabase-js";
 import { test,expect,type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -371,6 +373,75 @@ test.describe.serial("Student interview and narrative bank",()=>{
   } finally {
    await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent, stage: 1 }));
    await done(await db.from("student_interview_answers").delete().match(respondent).in("id", answers.map((a) => a.id)));
+  }
+ });
+ test("a counselor can verify a university major for the firm and withdraw it from student and family research", async ({ page, browser }) => {
+  // This fixture writes a global observation. Use only the ephemeral CI database.
+  test.skip(process.env.E2E_DISPOSABLE_SOURCES !== "1", "Requires a disposable local source catalog");
+  test.setTimeout(150_000);
+  const source = officialSources.find(s => s.id === "uf-cs")!;
+  const { data: campus, error } = await db.from("colleges").select("id").eq("scorecard_id", source.unitId).single();
+  expect(error).toBeNull();
+  if (!campus) throw new Error("Missing UF campus");
+  await done(await db.from("college_source_checks").insert({
+   source_id: source.id, source_version: sourceVersion(source), source_url: source.url, scorecard_id: source.unitId,
+   field_id: source.field, title: source.title, summary: source.summary, category: source.category,
+   evidence: source.evidence, checked_at: new Date().toISOString(), status: "review", issue: "Check this campus and degree.",
+  }));
+  const school = randomUUID();
+  const respondent = { firm_id: firm, student_id: student, respondent_user_id: studentUser };
+  const answers = [["LIST_MAJOR_STATUS","set"],["LIST_FIELDS","cs"],["LIST_DIRECT_ADMIT","direct"]].map(([question_key,option])=>({
+   ...respondent,id:randomUUID(),respondent_kind:"student",question_key,template_version:3,state:"answered",audience:"counselor",
+   structured_response:{version:2,text:"",optionIds:[option],importance:"requirement"},
+  }));
+  const studentContext = await browser.newContext(), parentContext = await browser.newContext();
+  const portal = await studentContext.newPage(), parent = await parentContext.newPage();
+  const profile = "/student-explore/" + campus.id;
+  const research = portal.getByRole("region", {name:"From the university"});
+  const fit = portal.getByRole("region", {name:"How it fits"});
+  try {
+   await done(await db.from("student_interview_answers").insert(answers));
+   await done(await db.from("student_interview_checkpoints").insert({ ...respondent, stage: 1 }));
+   await done(await db.from("student_colleges").insert({ id:school,firm_id:firm,student_id:student,college_id:campus.id,
+    category:"target",created_by_user_id:counselor,updated_by_user_id:counselor }));
+   await signInAs(portal,emails.student,profile);
+   await expect(fit).toContainText(/offers Computer science/);
+   await expect(research).toHaveCount(0);
+   await signInAs(page,env!.counselorEmail,"/college-planning/sources");
+   await page.getByRole("combobox",{name:"Campus"}).selectOption(String(source.unitId));
+   const item = page.locator('article[data-source="uf-cs"]');
+   await expect(item).toContainText(source.evidence);
+   await expect(item.getByRole("link",{name:/Official source/})).toHaveAttribute("href",source.url);
+   await item.getByRole("button",{name:"Approve",exact:true}).click();
+   await expect(page.getByRole("status").filter({hasText:"approved for your firm"})).toBeVisible();
+   await portal.reload();
+   await expect(fit).toContainText("Computer Science (university website)");
+   await expect(fit).not.toContainText(/directly into the major|offers Computer science/i);
+   await research.locator("summary").filter({hasText:"Majors"}).press("Enter");
+   await expect(research.getByText(source.summary)).toBeVisible();
+   await expect(research.getByRole("link",{name:/Computer Science source/})).toHaveAttribute("href",source.url);
+   expect(await portal.content()).not.toContain("Check this campus and degree.");
+   await portal.setViewportSize({width:390,height:844});
+   expect(await research.evaluate((section)=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
+   expect((await new AxeBuilder({page:portal}).include('section[aria-labelledby="official-facts"]').analyze()).violations).toEqual([]);
+   await signInAs(parent,emails.parent1,"/family-applications/college/"+school);
+   await parent.locator("summary").filter({hasText:"From the university"}).click();
+   await parent.locator("summary").filter({hasText:"Majors"}).click();
+   await expect(parent.getByText(source.summary)).toBeVisible();
+   await page.getByRole("button",{name:/^Published/}).click();
+   await item.getByRole("button",{name:"Hide",exact:true}).click();
+   await expect(page.getByRole("status").filter({hasText:"hidden for your firm"})).toBeVisible();
+   await portal.reload();
+   await expect(fit).toContainText(/offers Computer science/);
+   await expect(research).toHaveCount(0);
+   await parent.reload();
+   await expect(parent.locator("summary").filter({hasText:"From the university"})).toHaveCount(0);
+  } finally {
+   await studentContext.close();
+   await parentContext.close();
+   await done(await db.from("student_colleges").delete().eq("id",school).eq("firm_id",firm));
+   await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent,stage:1 }));
+   await done(await db.from("student_interview_answers").delete().match(respondent).in("id",answers.map(a=>a.id)));
   }
  });
  test("college planning: sort by private interest or deadline and keep questions private", async ({ page, browser }) => {

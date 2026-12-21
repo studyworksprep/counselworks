@@ -1,6 +1,7 @@
 // Server-side only. One positive PBACHL record per campus and six-digit CIP,
 // including programs with no graduates. See docs/IPEDS_REFRESH.md.
 import type { ListAnswer } from "../interview/list-profile";
+import type { OfficialFact } from "./official/types";
 import snapshot from "./ipeds-offerings.json";
 
 const titles: Record<string, string> = snapshot.titles;
@@ -12,8 +13,10 @@ function codesFor(id: number | null | undefined) {
   return id ? programs[id] ?? [] : [];
 }
 
-export function programsFor(id: number | null | undefined): string[] {
-  return [...new Set(codesFor(id).map((code) => titles[code]))];
+export function programsFor(id: number | null | undefined, facts?: readonly OfficialFact[]): string[] {
+  const labels = new Set(codesFor(id).map((code) => titles[code]));
+  for (const fact of supplementalMajors(id, facts)) labels.add(fact.title);
+  return [...labels];
 }
 
 // Exact codes for specific choices. A broad choice can also match a CIP
@@ -59,15 +62,30 @@ export function firstProgram(id: number | null | undefined, prefixes: readonly s
   return null;
 }
 
-export function matchPrograms(answer: ListAnswer | undefined, id: number | null | undefined) {
+// Only published campus facts enter this module. A university page can fill
+// a missing field. Multiple sources for one field still represent one choice.
+export function supplementalMajors(id: number | null | undefined, facts?: readonly OfficialFact[]) {
+  if (!id || !facts?.length) return [];
+  return facts.filter((fact) => {
+    if (fact.unitId !== id || fact.category !== "major" || !fact.field || !fact.title.trim()) return false;
+    const prefixes = choices.get(fact.field);
+    return prefixes && !firstProgram(id, prefixes, relatedOnly);
+  });
+}
+
+export function matchPrograms(answer: Pick<ListAnswer, "options" | "unsure"> | undefined, id: number | null | undefined, facts?: readonly OfficialFact[]) {
   const reported: string[] = [];
+  const official: string[] = [];
   const unresolved: string[] = [];
   if (answer && !answer.unsure) {
+    const extra = supplementalMajors(id, facts);
     for (const choice of answer.options) {
       const program = firstProgram(id, choices.get(choice) ?? [], relatedOnly);
+      const university = extra.find((fact) => fact.field === choice);
       if (program) reported.push(program);
+      else if (university) official.push(university.title);
       else unresolved.push(choice);
     }
   }
-  return { reported, unresolved };
+  return { reported, official, unresolved, count: reported.length + official.length };
 }
