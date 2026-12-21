@@ -74,7 +74,7 @@ export function StudentSearchForm({ search, filters, browsing }: Props) {
         )}
       </div>
       <p className="meta mt-2" id="field-help">
-        Leave the college name blank to search by field. Results include related bachelor’s programs reported to IPEDS in {PROGRAM_YEAR}.
+        Leave the college name blank to search by field. Results include related programs from IPEDS {PROGRAM_YEAR} and reviewed university sources.
       </p>
       <div className="mt-3">
         <details className="min-w-0" open={count > (filters.field ? 1 : 0)}>

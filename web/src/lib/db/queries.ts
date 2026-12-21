@@ -9,6 +9,9 @@ import { essayCitation, essaySourceSchema, selectEssaySources, validateEssayAssi
 import { fitPreferences } from "../interview/fit";
 import { listProfile } from "../interview/list-profile";
 import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoundary } from "../interview/boundaries";
+import { publishedFacts, sourceReviewRows } from "../colleges/official/catalog";
+import { campuses } from "../colleges/official/manifest";
+import { canReviewCollegeSources } from "../auth/authorize";
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
 import { inAdmitRateRange, type BalanceFocus } from "../colleges/list-guidance";
 import { similarColleges } from "../colleges/similar";
@@ -1917,7 +1920,7 @@ export async function getCollegeRecommendations(studentId: string) {
   const list=listProfile((interview.data??[]) as InterviewAnswer[]);
   const existingIds = new Set((existing ?? []).map((e) => e.college_id));
 
-  const allColleges = (await getCollegeCatalog(db)).filter((college) => college.scorecard_synced_at);
+  const allColleges = (await getCollegeCatalog(db, ctx)).filter((college) => college.scorecard_synced_at);
 
   // v3 interview: stage 1 college-list answers drive filtering and scoring
   // (src/lib/colleges/list-fit.ts, unit-tested). Students who have only the
@@ -1933,7 +1936,7 @@ export async function getCollegeRecommendations(studentId: string) {
       .filter((c) => !existingIds.has(c.id))
       .map((college) => ({
         ...college,
-        ...scoreCollegeWithListProfile(profile, college, list, homeState),
+        ...scoreCollegeWithListProfile(profile, college, list, homeState, college.officialFacts),
         odds: classifyAdmissionOdds(profile, college),
       }));
     const excluded = all.filter((c) => c.excludedReasons.length > 0);
@@ -1981,12 +1984,48 @@ export async function getCollegeRecommendations(studentId: string) {
 const CATALOG_COLUMNS =
   "id, name, city, state_region, website_url, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, tuition_in_state, tuition_out_state, graduation_rate, earnings_median_10yr, usnews_national_rank, usnews_liberal_arts_rank, scorecard_synced_at, scorecard_id";
 
-function getCollegeCatalog(db: SupabaseClient, ids?: string[]) {
-  return readCollegeCatalog((from, to, options) => {
-    const query = db.from("colleges").select(CATALOG_COLUMNS, options);
-    if (ids) query.in("id", ids);
-    return query.order("name").order("id").range(from, to);
+/** Fetch only publication keys for this firm. The catalog is still usable
+ * from IPEDS if the optional research feed is unavailable during a rollout. */
+const universityFacts = cache(async (firmId: string, actorId: string) => {
+  const rows = await getDb().rpc("published_college_sources", {
+    p_firm: firmId, p_actor: actorId, p_unit_ids: Array.from(campuses.keys()),
   });
+  if (rows.error) {
+    console.error("College source feed unavailable", rows.error.code);
+    return publishedFacts([]);
+  }
+  return publishedFacts(rows.data ?? []);
+});
+
+/** Staff receive the current passage and only their own firm's decisions.
+ * Omit reviewer identities and never expose raw checks to portal clients. */
+export async function getCollegeSourceReview() {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !canReviewCollegeSources(ctx.role)) return null;
+  const db = getDb();
+  const [checks, decisions] = await Promise.all([
+    readCollegeCatalog((from, to, options) => db.from("college_source_checks")
+      .select("source_id,source_version,checked_at,revision,status,issue", options)
+      .in("scorecard_id", Array.from(campuses.keys())).order("source_id").range(from, to)),
+    readCollegeCatalog((from, to, options) => db.from("college_source_reviews")
+      .select("source_id,revision,decision,review_id,reviewed_at", options)
+      .eq("firm_id", ctx.firmId).order("source_id").range(from, to)),
+  ]);
+  return { rows: sourceReviewRows(checks, decisions) };
+}
+
+async function getCollegeCatalog(db: SupabaseClient, ctx: ActorContext, ids?: string[]) {
+  // One small lookup alongside the paged catalog. Never fetch an external
+  // page, or make a database request per result, during a student search.
+  const [catalog, byUnit] = await Promise.all([
+    readCollegeCatalog((from, to, options) => {
+      const query = db.from("colleges").select(CATALOG_COLUMNS, options);
+      if (ids) query.in("id", ids);
+      return query.order("name").order("id").range(from, to);
+    }),
+    universityFacts(ctx.firmId, ctx.dbUserId),
+  ]);
+  return catalog.map((college) => ({ ...college, officialFacts: byUnit.get(college.scorecard_id) }));
 }
 
 type CatalogCollege = Awaited<ReturnType<typeof getCollegeCatalog>>[number];
@@ -2012,6 +2051,7 @@ function exploreCard(college: CatalogCollege, fit?: CollegeFit) {
     earnings_median_10yr: college.earnings_median_10yr as number | null,
     scorecard_id: college.scorecard_id as number | null,
     scorecard_synced_at: college.scorecard_synced_at as string | null,
+    officialFacts: college.officialFacts,
     score: fit?.score ?? 0,
     factors: fit?.factors ?? [],
     fieldEvidence: fit?.fieldEvidence ?? null,
@@ -2113,7 +2153,7 @@ async function loadStudentExplore(
       .eq("firm_id", ctx.firmId)
       .eq("student_id", studentId)
       .order("submitted_at", { ascending: false }).order("id").range(from, to)) : [],
-    unlocked || browsing ? getCollegeCatalog(db, research?.options ? undefined : research?.ids) : [],
+    unlocked || browsing ? getCollegeCatalog(db, ctx, research?.options ? undefined : research?.ids) : [],
     // Explore only needs the saved state. Never prefill a shared message from a private note.
     readCollegeCatalog((from, to, options) => db.from("student_saved_colleges")
       .select("college_id", options)
@@ -2137,7 +2177,7 @@ async function loadStudentExplore(
   const requests = suggestions as StudentCollegeSuggestion[];
   const requestedIds = new Set(requests.map((row) => row.college_id));
   const card = (college: CatalogCollege) => exploreCard(college,
-    hasListAnswers ? scoreCollegeWithListProfile(profile, college, list, homeState) : undefined
+    hasListAnswers ? scoreCollegeWithListProfile(profile, college, list, homeState, college.officialFacts) : undefined
   );
   // Search pages score only visible rows. Recommendations must consider every
   // eligible campus before selecting the first twelve.
@@ -7251,10 +7291,14 @@ export async function getCollegeWorkspace(id: string): Promise<CollegeWorkspaceD
     if (result.error) throw new Error("Unable to load college workspace");
   }
   if (!student.data || !college.data || !list.data) return null;
-  const promptResult = college.data.scorecard_id == null ? { data: null, error: null } : await db.from("college_prompt_sets")
-    .select(PROMPT_PUBLIC_COLUMNS)
-    .or(`firm_id.is.null,firm_id.eq.${ctx.firmId}`).eq("review_state", "published")
-    .eq("scorecard_id", college.data.scorecard_id).eq("entry_year", student.data.graduation_year);
+  const unit = college.data.scorecard_id;
+  const [promptResult, byUnit] = await Promise.all([
+    unit == null ? { data: null, error: null } : db.from("college_prompt_sets")
+      .select(PROMPT_PUBLIC_COLUMNS)
+      .or(`firm_id.is.null,firm_id.eq.${ctx.firmId}`).eq("review_state", "published")
+      .eq("scorecard_id", unit).eq("entry_year", student.data.graduation_year),
+    campuses.has(unit) ? universityFacts(ctx.firmId, ctx.dbUserId) : publishedFacts([]),
+  ]);
   if (promptResult.error) throw new Error("Unable to load college requirements");
 
   const essayIds = (essays.data ?? []).map(e => e.id);
@@ -7279,7 +7323,7 @@ export async function getCollegeWorkspace(id: string): Promise<CollegeWorkspaceD
   return {
     surface, canManage: surface === "staff" && ctx.role !== "read_only_staff",
     canReviewPrompts: canMaintainCollegePrompts(ctx.role),
-    student: student.data, college: college.data, list: list.data,
+    student: student.data, college: college.data, list: list.data, officialFacts: byUnit.get(unit),
     application: application.data, promptSet: effectivePromptSets((promptResult.data ?? []) as CollegePromptSetRow[])[0] ?? null,
     essays: essays.data ?? [], tasks,
   };

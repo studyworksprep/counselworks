@@ -379,3 +379,9 @@ Isolation: `web/supabase/tests/student-list-actions.sql` and the order
 checks in `web/supabase/tests/college-suggestions.sql` (CI migrations job);
 `web/tests/unit/student-list-actions.test.ts` and
 `web/tests/unit/saved-colleges.test.ts`.
+
+## Official college sources
+
+The Inngest job in `web/src/lib/queue/functions.ts` uses the existing service-role allowance to maintain global public observations in `college_source_checks`. It has no user session. Its inputs are fixed campus URLs and previous check times. It sends no student, counselor or firm data to universities. It cannot follow redirects or use form-supplied URLs. It stores only configured claims, short evidence excerpts, check metadata and bounded issue messages.
+
+Migration 00082 enables RLS on both tables. Owners, admins and counselors can inspect checks and their own firm's decisions. Only `review_college_source` writes a firm decision, checking active membership, identity, source revision and previous review ID. `published_college_sources` checks active membership and provides keys, version digests and dates only. These functions use fixed search paths and explicit grants. Neither portal receives reviewer identities, raw check text, review status or issues. Application requests use the user-scoped database client. The [refresh guide](COLLEGE_SOURCES.md) describes versioning and withdrawal.

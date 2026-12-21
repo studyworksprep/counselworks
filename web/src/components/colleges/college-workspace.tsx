@@ -1,3 +1,4 @@
+import { OfficialFacts } from "@/components/colleges/official-facts";
 import { CdsFacts } from "@/components/colleges/cds-facts";
 import { CollegeRankings } from "@/components/colleges/college-rankings";
 import Link from "next/link";
@@ -148,6 +149,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
         </li>)}</ul> : <p className="text-sm text-gray-500">No visits logged yet.</p>}
         {canManage && <ArrowLink icon="colleges" href={listPath} className="mt-4">Record visits or update the college list</ArrowLink>}
       </CardContent></Card>
+      <OfficialFacts facts={data.officialFacts} compact />
       <CdsFacts unitId={college.scorecard_id} compact />
       <CollegeRankings unitId={college.scorecard_id} compact />
     </div>

@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { readableResponse, validateStructuredResponse } from "@/lib/interview/conversation";
 import { listProfile, parentListConflicts } from "@/lib/interview/list-profile";
 import { priorityFactor, scoreCollegeWithListProfile, selectRecommendations } from "@/lib/colleges/list-fit";
+import { officialSources } from "@/lib/colleges/official/manifest";
+import type { OfficialFact } from "@/lib/colleges/official/types";
 import { questionFor, type InterviewAnswer, type StructuredResponse } from "@/lib/interview/template";
 
 const id = (n: number) => `b7300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -185,6 +187,54 @@ describe("college-list scoring", () => {
       expect(result).toMatchObject({ fieldEvidence: null, score: 0, factors: [], excludedReasons: [] });
       expect(result.unverifiedRequirements).toHaveLength(2);
     }
+  });
+
+  describe("published university majors", () => {
+    const cs: OfficialFact = { ...officialSources.find((fact) => fact.id === "uf-cs")!, checkedAt: "2026-12-21T14:00:00Z" };
+    function score(fields: string[], facts: OfficialFact[], unitId = 134130) {
+      const list = listProfile([
+        answer("LIST_MAJOR_STATUS", [fields.length > 1 ? "few" : "set"]),
+        answer("LIST_FIELDS", fields, "requirement"),
+        answer("LIST_DIRECT_ADMIT", ["direct"], "requirement"),
+      ]);
+      return scoreCollegeWithListProfile(null, { id: id(1), scorecard_id: unitId }, list, null, facts);
+    }
+
+    it("replaces a related lead once and leaves freshman entry details for later", () => {
+      const result = score(["cs"], [cs, { ...cs, id: "another-source" }]);
+      expect(result).toMatchObject({ fieldEvidence: "Computer Science", factors: [], score: 20, unverifiedRequirements: [] });
+      expect(result.fitComparisons).toMatchObject([
+        { questionKey: "LIST_FIELDS", status: "match", points: 20, reason: "Bachelor’s program · Computer Science (university website)." },
+      ]);
+    });
+
+    it("labels each source separately and counts only confirmed selections", () => {
+      const result = score(["cs", "biology", "other"], [cs]);
+      expect(result.score).toBe(13);
+      expect(result.fitComparisons).toMatchObject([
+        { status: "match", points: 13, reason: expect.stringMatching(/Biology.*\(IPEDS 2024–25\) · Computer Science \(university website\)/) },
+        { status: "verify", points: 0 },
+      ]);
+      expect(result.unverifiedRequirements).toHaveLength(1);
+      expect(result.unverifiedRequirements[0]).not.toMatch(/Computer science|Biology|directly/);
+    });
+
+    it("preserves an existing IPEDS match and ignores other campuses, categories and fields", () => {
+      const emory = 139658;
+      expect(score(["cs"], [{ ...cs, unitId: emory, title: "Computer Science BS" }], emory)).toEqual(score(["cs"], [], emory));
+      const ignored: OfficialFact[] = [
+        { ...cs, unitId: emory },
+        { ...cs, category: "entry" },
+        { ...cs, category: "campus" },
+        { ...cs, category: "scholarship" },
+        { ...cs, field: "biology" },
+        { ...cs, field: "other" },
+        { ...cs, title: "" },
+      ];
+      for (const fields of [["cs"], ["cs", "other"]]) {
+        expect(score(fields, ignored)).toEqual(score(fields, []));
+      }
+    });
   });
 
   it("keeps the check when only a related program or an unrelated selection matches", () => {

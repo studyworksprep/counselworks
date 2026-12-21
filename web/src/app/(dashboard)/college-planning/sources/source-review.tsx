@@ -1,0 +1,159 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Alert } from "@/components/ui/alert";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/select";
+import { StatusChip } from "@/components/ui/status-chip";
+import { reviewCollegeSource } from "@/lib/actions/college-sources";
+import { categoryLabels, type SourceReviewRow } from "@/lib/colleges/official/types";
+
+const filters = [
+  { label: "Needs review", matches: (row: SourceReviewRow) => row.needsReview },
+  { label: "Published", matches: (row: SourceReviewRow) => row.published },
+  { label: "Hidden", matches: (row: SourceReviewRow) => row.decision === "hidden" },
+  { label: "All sources", matches: () => true },
+] as const;
+
+const dates = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
+
+function SourceStatus({ row }: { row: SourceReviewRow }) {
+  if (row.status === "pending") return <StatusChip tone="neutral" icon="clock">Awaiting first check</StatusChip>;
+  if (row.published) return <StatusChip tone="done">Published</StatusChip>;
+  if (row.decision === "hidden" && !row.needsReview) return <StatusChip tone="muted">Hidden</StatusChip>;
+  return <StatusChip tone="attention">Needs review</StatusChip>;
+}
+
+type Decision = NonNullable<SourceReviewRow["decision"]>;
+
+function SourceItem({ row, onSuccess }: { row: SourceReviewRow; onSuccess: (message: string) => void }) {
+  const [pending, startTransition] = useTransition();
+  const [choice, setChoice] = useState<Decision>();
+  const [error, setError] = useState<string>();
+  const matched = row.status === "verified" || row.status === "review";
+  const canDecide = row.revision && row.status !== "pending";
+
+  function decide(decision: Decision) {
+    const { id, revision, reviewId } = row;
+    if (!revision) return;
+    setError(undefined);
+    setChoice(decision);
+    startTransition(async () => {
+      try {
+        const result = await reviewCollegeSource({ id, revision, reviewId, decision });
+        if ("error" in result) setError(result.error);
+        else onSuccess(`${row.college} · ${row.title} ${decision === "approved" ? "approved" : "hidden"} for your firm.`);
+      } catch {
+        setError("Couldn’t confirm the decision. Refresh the page to check the latest status.");
+      }
+    });
+  }
+
+  return (
+    <article
+      data-source={row.id}
+      aria-labelledby={`source-${row.id}`}
+      aria-busy={pending}
+      className="space-y-3 px-5 py-5 [overflow-wrap:anywhere] sm:px-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="eyebrow">{row.college} · {categoryLabels[row.category]}</p>
+          <h2 id={`source-${row.id}`} className="section-title mt-1">{row.title}</h2>
+        </div>
+        <SourceStatus row={row} />
+      </div>
+      <p className="text-sm text-gray-800">{row.summary}</p>
+      {row.issue && !row.published && <p className="callout callout-warning">{row.issue}</p>}
+      {row.evidence && (
+        <div className="inset">
+          <p className="meta mb-1 font-semibold">{matched ? "Matched passage" : "Passage to check"}</p>
+          <blockquote cite={row.url} className="text-sm text-gray-700">“{row.evidence}”</blockquote>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <ArrowLink external href={row.url}>Official source</ArrowLink>
+          {row.academicYear && <span className="meta">{row.academicYear}</span>}
+          {row.checkedAt && <span className="meta">Checked {dates.format(new Date(row.checkedAt))}</span>}
+          {row.reviewedAt && <span className="meta">Reviewed {dates.format(new Date(row.reviewedAt))}</span>}
+        </div>
+        {canDecide && (
+          <div className="flex gap-2" role="group" aria-label={`Review ${row.title} at ${row.college}`}>
+            {(row.decision !== "hidden" || row.needsReview) && (
+              <Button size="sm" variant="outline" onClick={() => decide("hidden")}
+                disabled={pending} loading={pending && choice === "hidden"}>Hide</Button>
+            )}
+            {matched && !row.published && (
+              <Button size="sm" icon="approve" onClick={() => decide("approved")}
+                disabled={pending} loading={pending && choice === "approved"}>Approve</Button>
+            )}
+          </div>
+        )}
+      </div>
+      {error && <Alert>{error}</Alert>}
+    </article>
+  );
+}
+
+export function SourceReview({ rows }: { rows: SourceReviewRow[] }) {
+  const [campus, setCampus] = useState("");
+  const [filter, setFilter] = useState<(typeof filters)[number]>(() => rows.some((r) => r.needsReview) ? filters[0] : filters[3]);
+  const [message, setMessage] = useState("");
+  const colleges = new Map(rows.map((row) => [String(row.unitId), row.college]));
+  const scoped = campus ? rows.filter((row) => String(row.unitId) === campus) : rows;
+  const visible = scoped.filter(filter.matches);
+
+  return (
+    <Card>
+      <div className="toolbar flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Filter sources" className="flex flex-wrap gap-1.5">
+          {filters.map((option, index) => (
+            <Button key={option.label} variant={filter === option ? "primary" : "secondary"}
+              size="sm" aria-pressed={filter === option} aria-describedby={`count-${index}`}
+              onClick={() => { setFilter(option); setMessage(""); }}>
+              {option.label}
+              <span id={`count-${index}`} className="tabular-nums" aria-hidden="true">{scoped.filter(option.matches).length}</span>
+            </Button>
+          ))}
+        </div>
+        <Select
+          aria-label="Campus"
+          className="min-w-0 max-w-full sm:w-auto"
+          placeholder="All campuses"
+          options={Array.from(colleges, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))}
+          value={campus}
+          onChange={(event) => { setCampus(event.target.value); setMessage(""); }}
+        />
+      </div>
+      <details className="border-b border-gray-200 px-5 py-3 text-sm text-gray-700 sm:px-6">
+        <summary className="cursor-pointer font-semibold">How source checks work</summary>
+        <p className="mt-2 max-w-prose">
+          Counselworks checks official university pages in the background. Verified facts can appear automatically.
+          For a fact that needs review, compare the summary with the official page before approving it.
+        </p>
+        <p className="mt-2 max-w-prose">
+          Hide a fact to keep it out of your firm’s results until someone approves it.
+          A changed, unavailable or expired source needs a new successful check before you can approve it.
+        </p>
+      </details>
+      {message && <Alert className="mx-5 mt-4 sm:mx-6" variant="success">{message}</Alert>}
+      <div className="divide-y divide-gray-200">
+        {visible.map((row) => <SourceItem key={row.id} row={row} onSuccess={setMessage} />)}
+      </div>
+      {!visible.length && (
+        <EmptyState
+          title={filter === filters[0] ? "No sources need review" : "No matching sources"}
+          description={rows.length ? "View all sources or choose another campus." : "College sources will appear here as they are added."}
+          actionLabel={rows.length ? "View all sources" : undefined}
+          onAction={() => { setFilter(filters[3]); setCampus(""); setMessage(""); }}
+        />
+      )}
+    </Card>
+  );
+}

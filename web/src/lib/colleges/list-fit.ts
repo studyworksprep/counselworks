@@ -2,6 +2,7 @@ import { questionFor } from "../interview/template";
 import type { ListAnswer, ListProfile } from "../interview/list-profile";
 import type { RecommendationProfile, ScorableCollege } from "./recommendation";
 import { campusSetting, settingLabel, settingVerdict } from "./ipeds-locale";
+import type { OfficialFact } from "./official/types";
 import { PROGRAM_YEAR } from "./ipeds-programs";
 import { aidEvidence, cdsFor, classEvidence } from "./cds";
 import { listSignals } from "./list-signals";
@@ -242,8 +243,9 @@ export function scoreCollegeWithListProfile(
   college: ListScorableCollege,
   list: ListProfile,
   homeState: string | null,
+  facts: readonly OfficialFact[] = [],
 ): ListFitResult {
-  const base = listSignals(profile, college, list, priorityFactor(list.priorities, "academics"));
+  const base = listSignals(profile, college, list, priorityFactor(list.priorities, "academics"), facts);
   let score = base.score, requirementMismatches = 0;
   const comparisons: ListFitComparison[] = [], excludedReasons: string[] = [];
   for (const a of Object.values(list.answers)) {
@@ -252,7 +254,7 @@ export function scoreCollegeWithListProfile(
     if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
     // A reported major is enough for discovery. Keep the interview answer
     // for later research without giving points or implying guaranteed entry.
-    if (a.questionKey === "LIST_DIRECT_ADMIT" && a.options.includes("direct") && base.programs.reported.length) {
+    if (a.questionKey === "LIST_DIRECT_ADMIT" && a.options.includes("direct") && base.programs.count) {
       const fields = questionFor(a.questionKey, "student")?.branch?.options ?? [];
       if (list.answers.LIST_FIELDS.options.some((id) => fields.includes(id) && !base.programs.unresolved.includes(id))) continue;
     }
@@ -265,13 +267,16 @@ export function scoreCollegeWithListProfile(
     };
     // One question can have up to three choices. Score it at most once and
     // keep checks for the remaining fields separate from the positive evidence.
-    if (a.questionKey === "LIST_FIELDS" && base.programs.reported.length) {
-      const { reported, unresolved } = base.programs;
-      const points = Math.round(weight * reported.length / a.options.length);
+    if (a.questionKey === "LIST_FIELDS" && base.programs.count) {
+      const { reported, official, unresolved, count } = base.programs;
+      const descriptions = [];
+      if (reported.length) descriptions.push(`${reported.join(" · ")} (IPEDS ${PROGRAM_YEAR})`);
+      if (official.length) descriptions.push(`${official.join(" · ")} (university website)`);
+      const points = Math.round(weight * count / a.options.length);
       score += points;
       comparisons.push({
         ...source, status: "match", points,
-        reason: `Bachelor’s ${reported.length === 1 ? "program" : "programs"} · ${reported.join(" · ")} (IPEDS ${PROGRAM_YEAR}).`,
+        reason: `Bachelor’s ${count === 1 ? "program" : "programs"} · ${descriptions.join(" · ")}.`,
       });
       if (unresolved.length) {
         const check = evaluate({ ...a, options: unresolved }, college, homeState);

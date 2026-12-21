@@ -104,6 +104,7 @@ A known requirement conflict or explicit rule-out removes a school from the
 suggestions but remains visible on direct search. Reported bachelor’s programs
 can resolve matching fields for the stated year. A confirmed major that triggered
 the direct admission question defers entry details to application research.
+A [reviewed university source](COLLEGE_SOURCES.md) can fill a missing major.
 Related subjects and historical degrees alone leave the check open. Explore groups unresolved
 requirements in one disclosure. A page-level reminder covers written deal-breakers.
 No filters are inferred from written text.

@@ -1,6 +1,7 @@
 import { REGION_OF_STATE, stateCode, type ListFitResult } from "./list-fit";
 import { campusSetting, settingLabel } from "./ipeds-locale";
 import { programsFor } from "./ipeds-programs";
+import type { OfficialFact } from "./official/types";
 import { matchedField, REGIONS } from "./student-filters";
 
 type Campus = Pick<ListFitResult,
@@ -9,6 +10,7 @@ type Campus = Pick<ListFitResult,
   id: string;
   name: string;
   scorecard_id: number | null;
+  officialFacts?: readonly OfficialFact[];
   scorecard_synced_at: string | null;
   state_region: string | null;
   institution_type: string | null;
@@ -71,10 +73,10 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
     if (!title) return null;
     add(4, "Both reported programs related to your search. This school listed “" + title + "”.");
   } else if (a.fieldEvidence && a.fieldEvidence === b.fieldEvidence && fields.has(a.fieldEvidence) &&
-    programsFor(b.scorecard_id).includes(a.fieldEvidence)) {
+    programsFor(b.scorecard_id, b.officialFacts).includes(a.fieldEvidence)) {
     add(4, "Both reported a bachelor’s program in “" + a.fieldEvidence + "”.");
   } else if (fields.size) {
-    const otherFields = programsFor(b.scorecard_id);
+    const otherFields = programsFor(b.scorecard_id, b.officialFacts);
     const count = otherFields.filter((title) => fields.has(title)).length;
     // Use the fraction of distinct fields shared by both schools so that
     // simply offering many degrees does not favor a large institution.
@@ -114,7 +116,7 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
 export function similarColleges<T extends Campus>(source: Campus, candidates: readonly T[], field?: string, homeState?: string | null) {
   const home = stateCode(homeState);
   const activeField = field && matchedField(source, { field }) ? field : undefined;
-  const fields = new Set(programsFor(source.scorecard_id));
+  const fields = new Set(programsFor(source.scorecard_id, source.officialFacts));
   const options: Option<T>[] = [];
   for (const college of candidates) {
     if (college.id === source.id || !college.scorecard_synced_at || college.excludedReasons.length || college.namedByStudent) continue;

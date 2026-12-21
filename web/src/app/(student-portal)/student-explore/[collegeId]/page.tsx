@@ -1,3 +1,4 @@
+import { OfficialFacts } from "@/components/colleges/official-facts";
 import { CdsFacts } from "@/components/colleges/cds-facts";
 import { CollegeRankings } from "@/components/colleges/college-rankings";
 import { PROGRAM_YEAR } from "@/lib/colleges/ipeds-programs";
@@ -112,11 +113,12 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
           <div className="min-w-0 space-y-5 lg:col-span-3">
             <SectionCard title="Fields of study" icon="search" tone="violet" headingId="fields">
               <p className="text-sm text-gray-700">
-                Reported bachelor’s programs · IPEDS {PROGRAM_YEAR}. Choose a program to find other colleges.
+                Bachelor’s programs · IPEDS {PROGRAM_YEAR} unless labeled otherwise. Choose a program to find other colleges.
               </p>
               <StudyFields college={college} />
               <div className="mt-4 border-t border-gray-100 pt-4"><ResearchLinks college={college} /></div>
             </SectionCard>
+            <OfficialFacts facts={college.officialFacts} />
             <SectionCard title="How it fits" icon="interview" headingId="requirements">
               {research.unlocked ? <FitEvidence college={college} /> : (
                 <div className="space-y-3 text-sm text-gray-700">

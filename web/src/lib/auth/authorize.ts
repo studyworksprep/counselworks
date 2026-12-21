@@ -34,6 +34,15 @@ export class AuthorizationError extends Error {
   }
 }
 
+// These decisions affect what the entire firm sees, independently of caseload.
+export function canReviewCollegeSources(role: string) {
+  return ["firm_owner", "firm_admin", "counselor"].includes(role);
+}
+
+export function requireCollegeSourceReview(ctx: ActorContext) {
+  if (!canReviewCollegeSources(ctx.role)) throw new AuthorizationError("College source review access required");
+}
+
 export function canMaintainCollegePrompts(role: string) {
   return ["firm_owner", "firm_admin", "counselor", "essay_coach", "tutor"].includes(role);
 }

@@ -14,6 +14,10 @@ Students and counselors see one reminder per page for an active written deal-bre
 
 The [Common Data Set refresh guide](./CDS_REFRESH.md) explains which class and aid records pass validation and how they affect a preference. Student profiles and comparisons show section sizes and first-year aid separately, each with its own reporting period and source. Shared college workspaces offer the same figures in a disclosure for students, family members and staff. Missing records add no empty panel. Search cards retain the four-highlight cap. Aid figures stay on the profile.
 
+## Official university research
+
+[Official sources and counselor review](COLLEGE_SOURCES.md) describes how checked university pages can fill a program gap. Explore gives a reviewed major the same single share as an IPEDS match and identifies its source. Entry rules and scholarships stay in the research details. No university site is queried during a search.
+
 ## Programs and setting
 
 Explore, the college profile and comparisons show bachelor’s programs reported to IPEDS for 2024–25. Search accepts aliases and related subjects and shows the college’s actual program title. Matching applies narrower rules to the student’s structured choices. When a college reports a selected major that triggered the direct admission question, Explore leaves entry policies for application research. The program earns its normal points. Other unconfirmed fields still appear as checks. A program code confirms the field for the reporting year only.

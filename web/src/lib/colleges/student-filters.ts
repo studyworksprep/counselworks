@@ -1,12 +1,14 @@
 import { REGION_OF_STATE } from "./list-fit";
 import { campusSetting, citySize } from "./ipeds-locale";
-import { firstProgram, programsFor } from "./ipeds-programs";
+import { firstProgram, programsFor, supplementalMajors } from "./ipeds-programs";
+import type { OfficialFact } from "./official/types";
 import type { StudentFilters } from "./filter-params";
 
 export { filterParams, parseFilters, REGIONS, SETTINGS, SIZES, type StudentFilters } from "./filter-params";
 
 type Campus = {
   scorecard_id: number | null;
+  officialFacts?: readonly OfficialFact[];
   state_region: string | null;
   locale_type: string | null;
   undergraduate_size: number | null;
@@ -51,14 +53,21 @@ function normalize(title: string) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-export function matchedField(c: Pick<Campus, "scorecard_id">, filters: StudentFilters): string | null {
+export function matchedField(c: Pick<Campus, "scorecard_id" | "officialFacts">, filters: StudentFilters): string | null {
   if (!filters.field || c.scorecard_id == null) return null;
   const raw = normalize(filters.field);
   if (!raw) return null;
   const query = aliases.get(raw) ?? raw;
   const group = groups.get(query);
-  if (group) return firstProgram(c.scorecard_id, group);
-  const programs = programsFor(c.scorecard_id);
+  if (group) {
+    // An exact campus major takes precedence over an adjacent CIP match.
+    const exact = supplementalMajors(c.scorecard_id, c.officialFacts).find(({ title }) => {
+      const label = normalize(title);
+      return label === query || label.startsWith(query + " ");
+    });
+    return exact?.title ?? firstProgram(c.scorecard_id, group);
+  }
+  const programs = programsFor(c.scorecard_id, c.officialFacts);
   // Program links in profiles and comparisons should round-trip even when
   // one title is a prefix of another at the same school.
   if (programs.includes(filters.field)) return filters.field;
