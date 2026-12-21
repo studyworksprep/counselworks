@@ -1,0 +1,127 @@
+[
+  {
+    "provider": "NSF · NCSES",
+    "series": "herd",
+    "title": "Research spending",
+    "edition": "FY 2025",
+    "published": "2026-11-24",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-11-01",
+    "source": "https://ncses.nsf.gov/pubs/nsf27308/assets/data-tables/tables/nsf27308-tab004.xlsx",
+    "methodology": "https://ncses.nsf.gov/surveys/higher-education-research-development/2025",
+    "explanation": "The Higher Education Research and Development survey orders institutions by total annual research spending across all fields. It covers institutions that spent at least $150,000 on separately tracked research and development.",
+    "takeaway": "Large graduate programs and medical schools can drive this total. Ask which labs hire undergraduates and how early students can join.",
+    "weights": { "Total research and development spending": 100 },
+    "data": {
+      "rights": "public",
+      "permission": "https://ncses.nsf.gov/about/contact",
+      "attribution": "National Center for Science and Engineering Statistics, U.S. National Science Foundation, NSF 27-308, Table 4.",
+      "fieldSize": 934,
+      "valueUnit": "USD"
+    }
+  },
+  {
+    "provider": "NSF · NCSES",
+    "series": "herd",
+    "title": "Research spending",
+    "edition": "FY 2024",
+    "published": "2025-12-23",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-11-01",
+    "source": "https://ncses.nsf.gov/pubs/nsf26304/assets/data-tables/tables/nsf26304-tab004.xlsx",
+    "methodology": "https://ncses.nsf.gov/surveys/higher-education-research-development/2024",
+    "explanation": "The Higher Education Research and Development survey orders institutions by total annual research spending across all fields. It covers institutions that spent at least $150,000 on separately tracked research and development.",
+    "takeaway": "This is the original published result. We show this edition only where the campus and amount could be verified after later data revisions. The number of institutions can change each year.",
+    "weights": { "Total research and development spending": 100 },
+    "data": {
+      "rights": "public",
+      "permission": "https://ncses.nsf.gov/about/contact",
+      "attribution": "National Center for Science and Engineering Statistics, U.S. National Science Foundation, NSF 26-304, Table 4.",
+      "fieldSize": 925,
+      "valueUnit": "USD"
+    }
+  },
+  {
+    "provider": "U.S. News & World Report",
+    "series": "best-colleges",
+    "title": "Best Colleges",
+    "edition": "2027",
+    "published": "2026-09-22",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-09-01",
+    "source": "https://www.usnews.com/best-colleges",
+    "methodology": "https://www.prnewswire.com/news-releases/mit-claims-no-1-spot-in-us-news-2027-best-colleges-rankings-302885278.html",
+    "explanation": "U.S. News groups schools by mission and region. Graduation, retention, economic mobility and earnings together account for more than half of the score. Academic reputation and faculty resources also contribute.",
+    "takeaway": "Check the peer group first. Many colleges changed categories in 2027, and earnings by major replaced graduate debt in the formula.",
+    "data": { "rights": "link-only" }
+  },
+  {
+    "provider": "Niche",
+    "series": "best-colleges",
+    "title": "Best Colleges in America",
+    "edition": "2027",
+    "published": "2026-08-31",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-08-01",
+    "source": "https://www.niche.com/colleges/search/best-colleges/",
+    "methodology": "https://www.niche.com/colleges/rankings/methodology/best-colleges/",
+    "explanation": "Niche combines federal data with surveys of students and alumni. Academic quality and value together account for 62.5% of the score.",
+    "takeaway": "If the social experience matters most to you, read recent student reviews alongside the overall grade.",
+    "weights": {
+      "Academics": 35, "Value": 27.5, "Professors": 7.5, "Campus": 5,
+      "Diversity": 5, "Institutional success": 5, "Student life": 5,
+      "Overall experience surveys": 5, "Local area": 2.5, "Safety": 2.5
+    },
+    "data": { "rights": "link-only" }
+  },
+  {
+    "provider": "Niche",
+    "series": "best-programs",
+    "program": "110701",
+    "title": "Computer science",
+    "edition": "2027",
+    "published": "2026-08-31",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-08-01",
+    "source": "https://www.niche.com/colleges/search/best-colleges-for-computer-science/",
+    "methodology": "https://www.niche.com/colleges/rankings/methodology/best-colleges-for-computer-science/",
+    "explanation": "The university’s overall grade contributes more than a third of this score. Niche also considers how many students study computer science, how much interest the program attracts, student feedback and research activity.",
+    "takeaway": "The overall and program rankings share evidence. Check access to the major and course availability separately.",
+    "weights": {
+      "Overall college grade": 36.8, "Share of students in the major": 19.1, "Program demand": 13.5,
+      "Student and alumni feedback": 10.5, "Research spending per student": 7.7,
+      "Number of graduates": 7.7, "Total research spending in the field": 4.7
+    },
+    "data": { "rights": "link-only" }
+  },
+  {
+    "provider": "Washington Monthly",
+    "series": "public-value",
+    "title": "Tuition and tax dollars",
+    "edition": "2026",
+    "published": "2026-08-30",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-08-01",
+    "source": "https://washingtonmonthly.com/2026-college-guide/",
+    "methodology": "https://washingtonmonthly.com/2026/08/30/a-note-on-methodology-best-colleges-for-your-tuition-and-tax-dollars/",
+    "explanation": "Washington Monthly gives equal weight to who gets to attend, what families pay, how students fare and how the college serves the public. It compares graduation rates with expected results for similar student populations.",
+    "takeaway": "Use this list to explore social mobility and service. Your family’s aid offer may differ from the college average.",
+    "weights": { "Access": 25, "Affordability": 25, "Outcomes": 25, "Community and national service": 25 },
+    "data": { "rights": "link-only" }
+  },
+  {
+    "provider": "Money",
+    "series": "best-colleges",
+    "title": "College value",
+    "edition": "2026",
+    "published": "2026-06-23",
+    "verified": "2026-12-20",
+    "reviewBy": "2027-06-01",
+    "source": "https://money.com/best-colleges/",
+    "methodology": "https://money.com/best-colleges/methodology/",
+    "explanation": "Money gives star ratings based on educational quality, affordability and outcomes. Cost after aid, completion, debt and earnings all contribute.",
+    "takeaway": "Colleges can share the same rating. Compare your own net cost and likely borrowing before choosing.",
+    "weights": { "Educational quality": 30, "Affordability": 40, "Outcomes": 30 },
+    "data": { "rights": "link-only" }
+  }
+]

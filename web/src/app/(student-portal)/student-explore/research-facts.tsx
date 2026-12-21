@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { RankingDetails } from "@/components/colleges/college-rankings";
+import { editionKey, type RankingSeries } from "@/lib/colleges/rankings/catalog";
+import { rankingsFor } from "@/lib/colleges/rankings";
 import type { ReactNode } from "react";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -120,7 +123,7 @@ export function DataNotes() {
   );
 }
 
-type Row = [string, (c: ExploreCollege) => ReactNode];
+type Row = [string, (c: ExploreCollege) => ReactNode, key?: string];
 
 const facts: Row[] = [
   ["Location", (c) => [c.city, c.state_region].filter(Boolean).join(", ") || "—"],
@@ -152,12 +155,30 @@ export function CampusFacts({ college }: { college: ExploreCollege }) {
 }
 
 export function ComparisonTable({ schools, from, field }: { schools: School[]; from: string; field?: string }) {
+  // Keep each provider, program and peer group on its own row. No empty
+  // rankings row when none of the selected campuses has a published result.
+  const groups = new Map<string, { label: string; results: Map<string, RankingSeries> }>();
+  for (const { college } of schools) {
+    for (const ranking of rankingsFor(college.scorecard_id).rankings) {
+      const { provider, title, edition } = ranking.current.method;
+      const label = [title, provider, edition].join(" · ");
+      const key = editionKey(ranking.current.method);
+      const group = groups.get(key) ?? { label, results: new Map<string, RankingSeries>() };
+      group.results.set(college.id, ranking);
+      groups.set(key, group);
+    }
+  }
+  const rankings = Array.from(groups, ([key, { label, results }]): Row => [label, (c) => {
+    const item = results.get(c.id);
+    return item ? <RankingDetails {...item} comparison /> : "—";
+  }, key]);
   const rows: Row[] = [
     ...(field ? [["Field matching “" + field + "”", (c: ExploreCollege) => matchedField(c, { field }) ?? "Check with the college"] as Row] : []),
     ...facts.slice(0, 4),
     ["Bachelor’s programs", (c) => <StudyFields college={c} compact />],
     ...facts.slice(4, -1),
     ["Your requirements", (c) => <FitEvidence college={c} compact />],
+    ...rankings,
     ["Official resources", (c) => <ResearchLinks college={c} />],
     facts[facts.length - 1],
   ];
@@ -180,8 +201,8 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
           </tr>
         </thead>
         <tbody>
-          {rows.map(([label, value]) => (
-            <tr key={label} className="odd:bg-gray-50">
+          {rows.map(([label, value, key]) => (
+            <tr key={key ?? label} className="odd:bg-gray-50">
               <th scope="row" className="sticky left-0 z-10 w-32 border-b border-gray-100 bg-gray-100 p-3 align-top font-medium text-ink-900">{label}</th>
               {schools.map(({ college }) => (
                 <td key={college.id} className="border-b border-gray-100 p-3 align-top tabular-nums text-ink-900">{value(college)}</td>

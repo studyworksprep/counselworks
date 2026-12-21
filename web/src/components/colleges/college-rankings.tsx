@@ -1,0 +1,120 @@
+import { SectionCard } from "@/components/cards/section-card";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { rankingsFor } from "@/lib/colleges/rankings";
+import { editionKey, position, type Ranking, type RankingSeries } from "@/lib/colleges/rankings/catalog";
+import { formatCalendarDate } from "@/lib/utils";
+
+const summary = "cursor-pointer rounded-md py-2 font-semibold text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2";
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+function Method({ method, ranking }: { method: Ranking["method"]; ranking?: Ranking }) {
+  return (
+    <div className="space-y-3 pb-3 pt-1 leading-relaxed text-gray-700">
+      <p>{method.explanation}</p>
+      {method.weights && (
+        <dl className="divide-y divide-gray-200 rounded-lg bg-gray-50 px-3">
+          {Object.entries(method.weights).map(([label, weight]) => (
+            <div key={label} className="flex items-baseline justify-between gap-3 py-1.5">
+              <dt>{label}</dt>
+              <dd className="font-semibold tabular-nums text-ink-900">{weight}%</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p>{method.takeaway}</p>
+      {ranking && <p className="meta">{ranking.attribution}</p>}
+      <p className="meta">Published {formatCalendarDate(method.published)} · Checked {formatCalendarDate(method.verified)}</p>
+      <div className="flex flex-wrap gap-2">
+        <ArrowLink external href={method.source}>
+          {ranking ? "Source table (Excel)" : "View publisher’s list"}
+        </ArrowLink>
+        <ArrowLink external href={method.methodology}>How it’s calculated</ArrowLink>
+      </div>
+    </div>
+  );
+}
+
+function Result({ item, comparison }: { item: Ranking; comparison?: boolean }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold text-ink-900">
+        {!comparison && <span>{item.method.title}</span>}
+        <span className="tabular-nums">{position(item)}</span>
+      </div>
+      {!comparison && <p className="meta">{item.method.provider} · {item.method.edition}</p>}
+      {item.valueUnit === "USD" && item.result.value !== undefined && (
+        <p className="tabular-nums text-gray-700">
+          {dollars.format(item.result.value)}{item.result.estimated && " (estimated by NCSES)"}
+        </p>
+      )}
+      {Object.entries(item.result.components ?? {}).map(([label, value]) => (
+        <p key={label}>{label} · {value.toLocaleString("en-US")}</p>
+      ))}
+    </div>
+  );
+}
+
+export function RankingDetails({ current, history, comparison }: RankingSeries & { comparison?: boolean }) {
+  return (
+    <div className="text-sm">
+      <Result item={current} comparison={comparison} />
+      <details>
+        <summary className={summary}>How to read this rank</summary>
+        <Method method={current.method} ranking={current} />
+      </details>
+      {history.length > 0 && (
+        <details>
+          <summary className={summary}>Earlier editions</summary>
+          {history.map((item) => (
+            <div className="pt-2" key={item.method.edition}>
+              <Result item={item} />
+              <Method method={item.method} ranking={item} />
+            </div>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
+// All three roles see the same public campus facts in an authorized workspace.
+// Publisher guides describe an edition and imply no result for this campus.
+export function CollegeRankings({ unitId, compact = false }: { unitId: number | null; compact?: boolean }) {
+  const { rankings, guides } = rankingsFor(unitId);
+  if (!rankings.length && !guides.length) return null;
+  const body = (
+    <div className="divide-y divide-gray-200 text-sm [overflow-wrap:anywhere]">
+      {rankings.map(({ current, history }) => (
+        <div className="py-2 first:pt-0" key={editionKey(current.method)}>
+          <RankingDetails current={current} history={history} />
+        </div>
+      ))}
+      {guides.length > 0 && (
+        <details className="pt-1">
+          <summary className={summary}>Compare ranking methods</summary>
+          <p className="pb-2 text-gray-700">Explore what each publisher measures. Open its list to look up a college.</p>
+          <div className="divide-y divide-gray-100">
+            {guides.map((method) => (
+              <details key={editionKey(method)}>
+                <summary className={summary}>
+                  {method.provider} · {method.edition}
+                  <span className="block pl-4 font-normal text-gray-700">{method.title}</span>
+                </summary>
+                <Method method={method} />
+              </details>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+  if (compact) return (
+    <details className="surface px-5 py-2">
+      <summary className={summary}>College rankings and methods</summary>
+      <div className="max-w-2xl py-3">{body}</div>
+    </details>
+  );
+  return (
+    <SectionCard title="Rankings and methods" icon="reports" headingId="college-rankings">{body}</SectionCard>
+  );
+}
