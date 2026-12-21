@@ -4,7 +4,7 @@ vi.mock("resend", () => ({ Resend: class { emails = { send }; } }));
 import { sendEssayUpdateEmail } from "@/lib/email";
 import { promptQuestionText } from "@/lib/essays/prompt-text";
 import { locateQuote, locateQuotes, quoteAtPosition, quoteSegments, segmentForRange } from "@/lib/essays/quotes";
-import { countWords, essaysNeedingStudent, groupStudentEssays, studentEssayGroup } from "@/lib/essays/student-list";
+import { countWords, essaysNeedingStudent, groupEssaysByCollege, groupStudentEssays, studentEssayGroup } from "@/lib/essays/student-list";
 import { feedbackInputSchema } from "@/lib/essays/drafting";
 import { essayNotice, isEssayNoticeStatus, studentCanSeeEssay } from "@/lib/notifications/essay-activity";
 import { ESSAY_STATUS_VALUES } from "@/lib/constants/essays";
@@ -43,6 +43,21 @@ describe("the student's essay list", () => {
       ["needs_you", ["c"]], ["in_progress", ["d", "b"]], ["with_counselor", ["e"]], ["finished", ["f", "a"]],
     ]);
     expect(groupStudentEssays([essay("a", "draft", "2026-12-01")]).map((g) => g.key)).toEqual(["in_progress"]);
+  });
+  it("groups the same essays by college: general first, then by name, open work on top", () => {
+    const at = (id: string, status: string, college: string | null, name: string | null, updated_at = "2026-12-01") =>
+      ({ id, status, updated_at, student_college_id: college, college_name: name });
+    const groups = groupEssaysByCollege([
+      at("t1", "final", "c-tufts", "Tufts University"), at("b1", "draft", "c-brown", "Brown University"),
+      at("g1", "in_review", null, null), at("t2", "revision_requested", "c-tufts", "Tufts University"),
+      at("t3", "draft", "c-tufts", "Tufts University", "2026-12-05"), at("x1", "approved", "c-x", null),
+    ]);
+    expect(groups.map((g) => [g.name, g.id, g.finished, g.essays.map((e) => e.id)])).toEqual([
+      ["General essays", null, 0, ["g1"]],
+      ["Brown University", "c-brown", 0, ["b1"]],
+      ["College", "c-x", 1, ["x1"]],
+      ["Tufts University", "c-tufts", 1, ["t2", "t3", "t1"]],
+    ]);
   });
   it("lists a requested revision or a waiting comment, but not finished essays", () => {
     const needing = essaysNeedingStudent([

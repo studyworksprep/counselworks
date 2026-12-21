@@ -11,6 +11,8 @@ The board connects current college requirements, assigned essay drafts, and the 
 5. Students review the angle and material. Only they can confirm a plan or approve parent access to its note/approach. Experience responses require connected, student-confirmed material before confirmation. A research plan can be confirmed without a personal story. Plan review does not approve the essay draft.
 6. Open the existing essay editor to write, submit and revise. The board shows writing status, word/character counts, assigned limits and saved version. Revised prompt publications display the current requirement beside the preserved assignment rather than replacing writing or duplicating response slots.
 
+The board uses the shared page pieces: four summary figures, a filter bar (search, college, and Show buttons with counts for planning gaps, needs review, story overlap and reviewed), a header per college with how many plans are reviewed (finished essays for a parent), and one card per response whose edge color says whether it needs attention, is reviewed, or is not yet assigned. With one linked student, `/family-essay-planning` opens that student's board directly.
+
 ## Audiences and changes
 
 Plan drafts are deliberately visible to the student and assigned counseling team. Counselors retain their separate private working-notes section in the strategy brief. Parents read only essays shared with family, confirmed family-shared material, and planning notes explicitly approved by the student. The essay and every connected story/narrative must independently permit family access before a note can be shared. Sharing a plan never changes source audiences or exposes original interview snapshots.

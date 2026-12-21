@@ -39,7 +39,7 @@ describe("icon system", () => {
       "Your counselor",
       "Account",
     ]);
-    expect(NAV.family.flatMap((g) => g.items)).toHaveLength(12); // readiness now lives inside Applications
+    expect(NAV.family.flatMap((g) => g.items)).toHaveLength(13); // readiness folded into Applications; Shared Essays added
   });
 
   it("groups the student sidebar like the family one", () => {

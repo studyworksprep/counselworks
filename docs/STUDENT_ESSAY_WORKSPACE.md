@@ -44,6 +44,12 @@ that stays in view) and stacks them draft, feedback, plan, history on a phone.
   nothing was ever planned. If a plan exists (a counselor can still add one), the
   student can review it and outline as before.
 
+### By college, and the family list
+
+My Essays has a second layout, **By college** (`/student-essays?view=college`), for students writing twenty or more supplements: one section per college (general essays first) with a finished count, each essay on one line with status, word count against its limit and waiting comments, and a link to that college on the planning board. `groupEssaysByCollege` in `web/src/lib/essays/student-list.ts` builds it from the same `getStudentEssays` rows; the shared `EssayRowList` component draws the lines.
+
+Parents have **Shared Essays** (`/family-essays`, in the family navigation): the same compact list, per linked student and college, of the essays a counselor has shared with the family, each opening the read-only essay page. It adds no query: the rows come from `getApplicationReadiness`, which returns only family-visible essays to a parent, so private drafts are neither listed nor counted. Parents see status only, not word counts or comments.
+
 ## Submission state
 
 The counselor's review is bound to the submitted version, so any change to an

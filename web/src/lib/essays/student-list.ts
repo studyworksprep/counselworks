@@ -54,6 +54,37 @@ export function groupStudentEssays<
   })).filter((group) => group.essays.length > 0);
 }
 
+/**
+ * The same essays as one group per college: general essays (no college)
+ * first, then colleges by name. Within a group, what is least finished
+ * comes first so the open work is at the top.
+ */
+export function groupEssaysByCollege<
+  T extends { status: string; updated_at: string; student_college_id: string | null; college_name: string | null },
+>(essays: T[]) {
+  const order = STUDENT_ESSAY_GROUPS.map((group) => group.key);
+  const groups = new Map<string, { key: string; id: string | null; name: string; essays: T[] }>();
+  for (const essay of essays) {
+    const key = essay.student_college_id ?? "general";
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key, id: essay.student_college_id,
+        name: essay.student_college_id ? essay.college_name ?? "College" : "General essays", essays: [],
+      });
+    }
+    groups.get(key)!.essays.push(essay);
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      finished: group.essays.filter((essay) => studentEssayGroup(essay.status) === "finished").length,
+      essays: [...group.essays].sort((a, b) =>
+        order.indexOf(studentEssayGroup(a.status)) - order.indexOf(studentEssayGroup(b.status)) ||
+        b.updated_at.localeCompare(a.updated_at)),
+    }))
+    .sort((a, b) => (a.id ? 1 : 0) - (b.id ? 1 : 0) || a.name.localeCompare(b.name));
+}
+
 export function countWords(text: string | null | undefined): number {
   return (text ?? "").trim().split(/\s+/).filter(Boolean).length;
 }
