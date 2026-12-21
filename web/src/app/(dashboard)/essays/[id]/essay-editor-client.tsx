@@ -432,7 +432,6 @@ export function EssayEditorClient({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={handleTitleBlur}
-                aria-label="Essay title"
                 className="w-full rounded-md font-display text-xl font-bold text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 placeholder="Essay title..."
               />
