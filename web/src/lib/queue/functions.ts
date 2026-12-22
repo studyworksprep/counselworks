@@ -1,5 +1,6 @@
 import { officialSources } from "../colleges/official/manifest";
 import { checkOfficialSource } from "../colleges/official/check";
+import { dueDiscoveries, planDiscovery, refreshDiscovery, runDiscovery } from "../colleges/discovery/worker";
 import { dueSources } from "../colleges/official/catalog";
 import { checkSupplement, enabledSupplementSources } from "../colleges/fetch-supplement";
 import { deliverTaskNotices } from "../notifications/task-delivery";
@@ -1436,7 +1437,8 @@ export const refreshCollegeSources = inngest.createFunction(
     // The browser suite seeds isolated review cases and never contacts live campuses.
     if (process.env.E2E_DISPOSABLE_SOURCES === "1") return { processed: 0 };
     const due = await step.run("find-due-sources", async () => {
-      const checks = await db.from("college_source_checks").select("source_id,source_version,status,revision,issue,checked_at");
+      const checks = await db.from("college_source_checks").select("source_id,source_version,status,revision,issue,checked_at")
+        .in("source_id", officialSources.map((s) => s.id));
       if (checks.error) throw new Error("Unable to load college source checks");
       return dueSources(checks.data ?? []).map((s) => s.id);
     });
@@ -1450,7 +1452,15 @@ export const refreshCollegeSources = inngest.createFunction(
         return check.status;
       });
     }
-    return { processed: due.length };
+    const rechecks = await step.run("due-discoveries", () => dueDiscoveries(db));
+    for (const id of rechecks) {
+      await step.run("recheck-" + id, () => refreshDiscovery(db, id));
+    }
+    const slots = await step.run("plan-discovery", () => planDiscovery(db));
+    for (const slot of slots) {
+      await step.run("discover-" + slot.scorecard_id, () => runDiscovery(db, slot));
+    }
+    return { processed: due.length, rechecks: rechecks.length, scheduled: slots.length };
   },
 );
 

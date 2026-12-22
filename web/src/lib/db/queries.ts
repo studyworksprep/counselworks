@@ -11,6 +11,11 @@ import { listProfile } from "../interview/list-profile";
 import { BOUNDARY_QUESTION_KEYS, boundaryTopics, essayBoundaries, type EssayBoundary } from "../interview/boundaries";
 import { publishedFacts, sourceReviewRows } from "../colleges/official/catalog";
 import { campuses } from "../colleges/official/manifest";
+import {
+  addPublishedDiscoveries, checkColumns, discoveryReviewRows, type DiscoveryPublication,
+} from "../colleges/discovery/evidence";
+import { discoverySummary } from "../colleges/discovery/schedule";
+import { eligibleCampuses } from "../colleges/discovery/targets";
 import { canReviewCollegeSources } from "../auth/authorize";
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
 import { inAdmitRateRange, type BalanceFocus } from "../colleges/list-guidance";
@@ -1984,17 +1989,22 @@ export async function getCollegeRecommendations(studentId: string) {
 const CATALOG_COLUMNS =
   "id, name, city, state_region, website_url, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, tuition_in_state, tuition_out_state, graduation_rate, earnings_median_10yr, usnews_national_rank, usnews_liberal_arts_rank, scorecard_synced_at, scorecard_id";
 
-/** Fetch only publication keys for this firm. The catalog is still usable
- * from IPEDS if the optional research feed is unavailable during a rollout. */
+/** Both feeds are optional. Never broaden visibility if a publication
+ * request fails or a deployment temporarily lacks one of the RPCs. */
 const universityFacts = cache(async (firmId: string, actorId: string) => {
-  const rows = await getDb().rpc("published_college_sources", {
-    p_firm: firmId, p_actor: actorId, p_unit_ids: Array.from(campuses.keys()),
-  });
-  if (rows.error) {
-    console.error("College source feed unavailable", rows.error.code);
-    return publishedFacts([]);
-  }
-  return publishedFacts(rows.data ?? []);
+  const db = getDb();
+  const actor = { p_firm: firmId, p_actor: actorId };
+  const [curated, discovered] = await Promise.all([
+    db.rpc("published_college_sources", { ...actor, p_unit_ids: Array.from(campuses.keys()) }),
+    readCollegeCatalog<DiscoveryPublication>((from, to, options) =>
+      db.rpc("published_discovered_sources", { ...actor, p_unit_ids: Array.from(eligibleCampuses.keys()) }, options)
+        .order("source_id").range(from, to)).catch(() => {
+      console.error("College discovery feed unavailable");
+      return [];
+    }),
+  ]);
+  if (curated.error) console.error("College source feed unavailable", curated.error.code);
+  return addPublishedDiscoveries(publishedFacts(curated.data ?? []), discovered);
 });
 
 /** Staff receive the current passage and only their own firm's decisions.
@@ -2003,15 +2013,20 @@ export async function getCollegeSourceReview() {
   const ctx = await resolveUserAndFirm();
   if (!ctx || !canReviewCollegeSources(ctx.role)) return null;
   const db = getDb();
-  const [checks, decisions] = await Promise.all([
+  const [checks, decisions, runs] = await Promise.all([
     readCollegeCatalog((from, to, options) => db.from("college_source_checks")
-      .select("source_id,source_version,checked_at,revision,status,issue", options)
-      .in("scorecard_id", Array.from(campuses.keys())).order("source_id").range(from, to)),
+      .select(checkColumns, options).order("source_id").range(from, to)),
     readCollegeCatalog((from, to, options) => db.from("college_source_reviews")
       .select("source_id,revision,decision,review_id,reviewed_at", options)
       .eq("firm_id", ctx.firmId).order("source_id").range(from, to)),
+    readCollegeCatalog((from, to, options) => db.from("college_discovery_runs")
+      .select("scorecard_id,started_at,status,pages_checked,candidates", options)
+      .order("started_at", { ascending: false }).order("id").range(from, to)),
   ]);
-  return { rows: sourceReviewRows(checks, decisions) };
+  return {
+    rows: [...sourceReviewRows(checks, decisions), ...discoveryReviewRows(checks, decisions)],
+    discovery: discoverySummary(runs),
+  };
 }
 
 async function getCollegeCatalog(db: SupabaseClient, ctx: ActorContext, ids?: string[]) {
@@ -7297,7 +7312,8 @@ export async function getCollegeWorkspace(id: string): Promise<CollegeWorkspaceD
       .select(PROMPT_PUBLIC_COLUMNS)
       .or(`firm_id.is.null,firm_id.eq.${ctx.firmId}`).eq("review_state", "published")
       .eq("scorecard_id", unit).eq("entry_year", student.data.graduation_year),
-    campuses.has(unit) ? universityFacts(ctx.firmId, ctx.dbUserId) : publishedFacts([]),
+    campuses.has(unit) || eligibleCampuses.has(unit)
+      ? universityFacts(ctx.firmId, ctx.dbUserId) : publishedFacts([]),
   ]);
   if (promptResult.error) throw new Error("Unable to load college requirements");
 

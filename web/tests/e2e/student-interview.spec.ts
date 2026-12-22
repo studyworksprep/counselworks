@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { buildObservation } from "../../src/lib/colleges/discovery/evidence";
+import { discoveryCampuses } from "../../src/lib/colleges/discovery/targets";
 import { sourceVersion } from "../../src/lib/colleges/official/catalog";
 import { officialSources } from "../../src/lib/colleges/official/manifest";
 import { createClient,type SupabaseClient } from "@supabase/supabase-js";
@@ -378,7 +380,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
  test("a counselor can verify a university major for the firm and withdraw it from student and family research", async ({ page, browser }) => {
   // This fixture writes a global observation. Use only the ephemeral CI database.
   test.skip(process.env.E2E_DISPOSABLE_SOURCES !== "1", "Requires a disposable local source catalog");
-  test.setTimeout(150_000);
+  test.setTimeout(210_000);
   const source = officialSources.find(s => s.id === "uf-cs")!;
   const { data: campus, error } = await db.from("colleges").select("id").eq("scorecard_id", source.unitId).single();
   expect(error).toBeNull();
@@ -388,7 +390,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    field_id: source.field, title: source.title, summary: source.summary, category: source.category,
    evidence: source.evidence, checked_at: new Date().toISOString(), status: "review", issue: "Check this campus and degree.",
   }));
-  const school = randomUUID();
+  const school = randomUUID(), discoveredSchool = randomUUID();
   const respondent = { firm_id: firm, student_id: student, respondent_user_id: studentUser };
   const answers = [["LIST_MAJOR_STATUS","set"],["LIST_FIELDS","cs"],["LIST_DIRECT_ADMIT","direct"]].map(([question_key,option])=>({
    ...respondent,id:randomUUID(),respondent_kind:"student",question_key,template_version:3,state:"answered",audience:"counselor",
@@ -436,10 +438,74 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(research).toHaveCount(0);
    await parent.reload();
    await expect(parent.locator("summary").filter({hasText:"From the university"})).toHaveCount(0);
+
+   await test.step("AI discovery needs counselor approval and a changed source withdraws it", async () => {
+    // A campus outside the four curated schools exercises the workspace lookup too.
+    const ucf = discoveryCampuses.get(132903)!;
+    const { data: college } = await db.from("colleges").select("id").eq("scorecard_id", ucf.unitId).single();
+    if (!college) throw new Error("Missing UCF campus");
+    await done(await db.from("student_colleges").insert({ id:discoveredSchool,firm_id:firm,student_id:student,
+     college_id:college.id,category:"target",created_by_user_id:counselor,updated_by_user_id:counselor }));
+    const url = "https://www.ucf.edu/academics/fixture/";
+    const evidence = "Undergraduates can earn a Bachelor of Science degree in Computer Science.";
+    const summary = "UCF lists Computer Science as an undergraduate major.";
+    const observation = buildObservation(ucf, {
+     page: 0, category: "major", field: "cs", title: "Computer Science", academicYear: null, evidence, summary,
+    }, { url, title: "Undergraduate majors", text: evidence, html: `<main><p>${evidence}</p></main>` }, Date.now() - 60_000);
+    if (!observation) throw new Error("Invalid UCF discovery fixture");
+    await done(await db.from("college_source_checks").insert(observation));
+
+    const familyResearch = parent.locator("summary").filter({hasText:"From the university"});
+    async function expectUnpublished() {
+     await Promise.all([portal.reload(), parent.reload()]);
+     await expect(fit).toContainText(/offers Computer science/);
+     await expect(research).toHaveCount(0);
+     await expect(familyResearch).toHaveCount(0);
+     for (const viewer of [portal, parent]) expect(await viewer.content()).not.toContain(summary);
+    }
+    await Promise.all([portal.goto("/student-explore/" + college.id), parent.goto("/family-applications/college/" + discoveredSchool)]);
+    await expectUnpublished();
+    await page.reload();
+    await page.getByRole("combobox", {name:"Campus"}).selectOption(String(source.unitId));
+    await page.getByRole("button", {name:/^All sources/}).click();
+    await expect(item).toBeVisible();
+    await page.getByRole("combobox", {name:"Campus"}).selectOption(String(ucf.unitId));
+    const aiOnly = page.getByRole("checkbox", {name:"AI candidates only"});
+    await aiOnly.check();
+    await expect(item).toHaveCount(0);
+    const candidate = page.locator(`article[data-source="${observation.source_id}"]`);
+    await expect(candidate.getByText("AI candidate", {exact:true})).toBeVisible();
+    await expect(candidate).toContainText("Needs counselor review");
+    await expect(candidate).toContainText(evidence);
+    await expect(candidate).toContainText("Matching field · Computer science");
+    await expect(candidate.getByRole("link", {name:/Official source/})).toHaveAttribute("href", url);
+    await candidate.getByRole("button", {name:"Approve",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"approved for your firm"})).toBeVisible();
+    await expect(aiOnly).toBeChecked();
+    await expect(candidate).toContainText("Published");
+    await Promise.all([portal.reload(), parent.reload()]);
+    await expect(fit).toContainText("Computer Science (university website)");
+    await research.locator("summary").filter({hasText:"Majors"}).press("Enter");
+    await expect(research.getByText(summary)).toBeVisible();
+    await expect(research.getByRole("link", {name:/Computer Science source/})).toHaveAttribute("href", url);
+    await familyResearch.click();
+    await parent.locator("summary").filter({hasText:"Majors"}).click();
+    await expect(parent.getByText(summary)).toBeVisible();
+    for (const viewer of [portal, parent]) {
+     const content = await viewer.content();
+     expect(content).not.toContain(evidence);
+     expect(content).not.toContain(observation.issue);
+    }
+
+    await done(await db.from("college_source_checks").update({
+     checked_at: new Date().toISOString(), status: "changed", issue: "The official passage changed.",
+    }).eq("source_id", observation.source_id).select("source_id").single());
+    await expectUnpublished();
+   });
   } finally {
    await studentContext.close();
    await parentContext.close();
-   await done(await db.from("student_colleges").delete().eq("id",school).eq("firm_id",firm));
+   await done(await db.from("student_colleges").delete().in("id",[school,discoveredSchool]).eq("firm_id",firm));
    await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent,stage:1 }));
    await done(await db.from("student_interview_answers").delete().match(respondent).in("id",answers.map(a=>a.id)));
   }
