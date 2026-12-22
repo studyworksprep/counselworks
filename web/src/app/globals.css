@@ -247,6 +247,9 @@
   .date-tile[data-tone="warning"] {
     @apply bg-warning-100 text-warning-800 ring-warning-200;
   }
+  .date-tile[data-tone="danger"] {
+    @apply bg-danger-100 text-danger-800 ring-danger-200;
+  }
   .date-tile > span:first-child {
     @apply text-[10px] font-bold uppercase leading-none tracking-wide;
   }

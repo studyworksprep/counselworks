@@ -1137,6 +1137,9 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await student.goto("/student-tasks");
     await expect(student.locator("li", { hasText: studentTask }).getByRole("button", { name: "Mark complete" })).toBeVisible();
     await expect(student.locator("li", { hasText: parentTask }).getByRole("button", { name: "Mark complete" })).toHaveCount(0);
+    // The board separates the student's own work from what others are doing.
+    await expect(student.getByRole("region", { name: "My work", exact: true }).getByRole("link", { name: studentTask, exact: true })).toBeVisible();
+    await expect(student.getByRole("region", { name: "Waiting on others", exact: true }).getByRole("link", { name: parentTask, exact: true })).toBeVisible();
     await student.getByRole("link", { name: studentTask, exact: true }).focus();
     await student.getByRole("link", { name: studentTask, exact: true }).press("Enter");
     await student.waitForURL(/\/student-tasks\/[0-9a-f-]{36}$/);
@@ -1149,7 +1152,9 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await parent1.goto("/family-tasks");
     await expect(parent1.getByText(parentTask, { exact: true })).toBeVisible();
     await expect(parent1.locator("li", { hasText: parentTask }).getByRole("button", { name: "Mark complete" })).toHaveCount(0);
+    await expect(parent1.getByRole("region", { name: "Waiting on others", exact: true }).getByRole("link", { name: parentTask, exact: true })).toBeVisible();
     await parent2.goto("/family-tasks");
+    await expect(parent2.getByRole("region", { name: "My work", exact: true }).getByRole("link", { name: parentTask, exact: true })).toBeVisible();
     await parent2.locator("li", { hasText: parentTask }).getByRole("button", { name: "Mark complete" }).click();
     await expect(parent2.locator("li", { hasText: parentTask }).getByRole("button", { name: "Mark complete" })).toHaveCount(0);
   });
