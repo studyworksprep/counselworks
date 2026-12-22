@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 17, 2026 (theme refresh, phases 1–2; interview polish).
+Living document. Last verified December 22, 2026 (theme refresh, phases 1–2; interview polish).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -62,7 +62,7 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `pane-empty` | A centered placeholder in an empty pane |
 | `stat-strip` | A row of small label-over-value figures inside a card (a `dl` of `div > dt + dd`) |
 | `detail-grid` | Facts about one record, label over value on soft insets (a `dl` of `div > dt + dd`); used by the task page and the meeting dialog |
-| `date-tile` | A calendar-page date, month over day (two spans); `data-tone="warning"` for deadlines |
+| `date-tile` | A calendar-page date, month over day (two spans); `data-tone="warning"` for deadlines, `"danger"` once overdue |
 | `callout` (+ `callout-warning` / `-info` / `-danger` / `-success`) | A short in-page note that is not live feedback; use `Alert` for feedback after an action |
 | `progress-chip` (+`data-done`) | One part of a record on a completeness strip: green with a check once it holds something, amber until then, and a link to that part of the page. Used by `ProfileProgress` (`components/profile/profile-view.tsx`), the shared read side of the staff Profile tab and the student Profile page |
 | `auth-panel` | The dark brand panel on the landing page and in `BrandFrame` (`components/brand/brand-frame.tsx`), the frame around sign-in, sign-up and the welcome page. Its feature list is `FeatureHighlights`. The Clerk widgets themselves are themed in `components/brand/clerk-appearance.ts`, which restates the theme tokens as plain colors |
@@ -102,6 +102,8 @@ and `Textarea` set from their `error` prop.
 - Actions: `Button`, `LinkButton`, `ArrowLink`, `QuickLinks`.
 - Status: `StatusChip`, `Badge`.
 - Lists: `DataTable`, `EmptyState`.
+- Portal documents pages: `PortalDocumentBoard` (`components/documents/portal-document-board.tsx`), shared by
+  My Documents and Family Documents; `lib/documents/portal-board.ts` groups the files by category.
 
 ## Rules
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -24,7 +24,7 @@ export function PortalUploadButton({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
+  const commitWrite = useWriteRefresh();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,8 +36,7 @@ export function PortalUploadButton({
         setError(result.error);
         return;
       }
-      setOpen(false);
-      router.refresh();
+      commitWrite(() => setOpen(false));
     });
   }
 
@@ -56,25 +55,25 @@ export function PortalUploadButton({
           {error && (
             <Alert>{error}</Alert>
           )}
-          <div>
-            <label className="field-label">
-              File *
-            </label>
+          <label className="block">
+            <span className="field-label">File *</span>
             <input
               type="file"
               name="file"
               required
               className="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-primary-700 hover:file:bg-primary-100"
             />
-          </div>
-          <Input name="title" label="Title" placeholder="Defaults to file name" />
+          </label>
+          <Input id="portal-upload-title" name="title" label="Title" placeholder="Defaults to file name" />
           <Select
+            id="portal-upload-category"
             name="category"
             label="Category"
             options={[...PORTAL_UPLOAD_CATEGORIES]}
           />
           {students && students.length > 0 && (
             <Select
+              id="portal-upload-student"
               name="student_id"
               label="Student"
               options={students.map((s) => ({ value: s.id, label: s.name }))}

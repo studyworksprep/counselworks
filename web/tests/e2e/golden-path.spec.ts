@@ -954,6 +954,8 @@ test.describe.serial("golden path: signed family → final decision", () => {
     }
     await upForm.getByRole("button", { name: /Upload/i }).click();
     await expect(parent1.getByText(transcriptTitle)).toBeVisible();
+    // Filed under its category on the shared documents board.
+    await expect(parent1.getByRole("region", { name: /^Transcripts/ }).getByText(transcriptTitle)).toBeVisible();
 
     // The counselor sees it.
     await counselor.goto("/documents");
