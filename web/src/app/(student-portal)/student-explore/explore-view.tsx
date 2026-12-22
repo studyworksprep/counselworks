@@ -218,7 +218,7 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
               Each college matches a stage 1 preference or has records related to a field you chose.
               Discuss where each school fits with your counselor.
             </p>
-            {data.suggested.length || data.toVerify.length ? cards([...data.suggested, ...data.toVerify]) : (
+            {data.suggested.length ? cards(data.suggested) : (
               <SectionEmpty>We couldn’t confirm a new match in this range. Review your preferences or ask your counselor for ideas.</SectionEmpty>
             )}
             <ArrowLink className="mt-4" href="/student-interview" icon="interview">Review preferences</ArrowLink>
@@ -233,35 +233,25 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
                   <Icon name="ai" className="h-4 w-4 text-primary-700" />How we choose these colleges
                 </summary>
                 <p className="mt-2">
-                  We start with your interview and give extra weight to your top priorities.
                   We leave out schools already on your list, those you ruled out and known deal-breaker conflicts.
-                  Expand the requirement count on a card to see what still needs checking.
+                  Colleges you named appear first. Your top priorities give extra weight to the matches and differences we can verify.
+                  Missing details never lower a score. Expand the requirement count on a card to see what still needs checking.
                 </p>
                 <p className="mt-2">
                   We compare your fields with reported bachelor’s programs. Past degrees can suggest related fields.
                   We use reported class sizes and aid history when they relate to your answers.
-                  Your profile and graduation rates can also help order the results.
-                  We count your closest SAT or ACT match once. Rankings count only if reputation is a top priority.
-                  Open a college for full details and sources.
+                  Your saved profile preferences can fill gaps in your interview. We count your closest SAT or ACT match once.
+                  Rankings are for research only. Open a college for full details and sources.
                 </p>
                 <p className="meta mt-2"><CdsCredit /></p>
               </details>
               <ArrowLink href="/student-interview" icon="interview">Update preferences</ArrowLink>
             </div>
-            {data.suggested.length > 0 && (
+            {data.suggested.length ? (
               <SectionCard title="Suggested for you" icon="colleges" count={data.suggested.length} headingId="suggested-for-you">
                 {cards(data.suggested)}
               </SectionCard>
-            )}
-            {data.toVerify.length > 0 && (
-              <SectionCard title="Schools to verify" icon="search" tone="violet" count={data.toVerify.length} headingId="schools-to-verify">
-                <p className="meta mb-4">
-                  These colleges have requirements to confirm. Expand the count on a card to see which ones.
-                </p>
-                {cards(data.toVerify)}
-              </SectionCard>
-            )}
-            {!data.suggested.length && !data.toVerify.length && (
+            ) : (
               <SectionEmpty>No additional schools to suggest right now. Browse the catalog to see how other schools compare with your preferences.</SectionEmpty>
             )}
           </>

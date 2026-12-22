@@ -1987,7 +1987,7 @@ export async function getCollegeRecommendations(studentId: string) {
 // ---------------------------------------------------------------------------
 
 const CATALOG_COLUMNS =
-  "id, name, city, state_region, website_url, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, tuition_in_state, tuition_out_state, graduation_rate, earnings_median_10yr, usnews_national_rank, usnews_liberal_arts_rank, scorecard_synced_at, scorecard_id";
+  "id, name, city, state_region, website_url, undergraduate_size, locale_type, institution_type, acceptance_rate, sat_avg, act_avg, net_price_avg, tuition_in_state, tuition_out_state, graduation_rate, earnings_median_10yr, scorecard_synced_at, scorecard_id";
 
 /** Both feeds are optional. Never broaden visibility if a publication
  * request fails or a deployment temporarily lacks one of the RPCs. */
@@ -2068,6 +2068,7 @@ function exploreCard(college: CatalogCollege, fit?: CollegeFit) {
     scorecard_synced_at: college.scorecard_synced_at as string | null,
     officialFacts: college.officialFacts,
     score: fit?.score ?? 0,
+    priorities: fit?.priorities ?? [],
     factors: fit?.factors ?? [],
     fieldEvidence: fit?.fieldEvidence ?? null,
     namedByStudent: fit?.namedByStudent ?? false,
@@ -2224,8 +2225,8 @@ async function loadStudentExplore(
     totalCount: LIST_STAGE_KEYS.size,
     hasListAnswers,
     hasWrittenDealbreakers: list.hasWrittenDealbreakers,
-    suggested: picks.filter((c) => !c.unverifiedRequirements.length),
-    toVerify: picks.filter((c) => c.unverifiedRequirements.length),
+    // Keep the scorer's order. Each card discloses its own open questions.
+    suggested: picks,
     browsing,
     search: term,
     ...matches,

@@ -10,6 +10,8 @@ import { ChevronRightIcon } from "@/components/icons";
 import { IconTile } from "@/components/ui/icon-tile";
 import { TONE_ACTIVE, TONE_BAR, TONE_EDGE, TONE_SOLID, TONE_STROKE, TONE_TEXT, TONE_TILE, TONE_TRACK, type AreaTone } from "@/components/ui/area-tones";
 import { stageLook } from "./stage-tones";
+import { CollegePriorities } from "./college-priorities";
+import { collegeGuidance } from "@/lib/interview/college-guidance";
 import { ActionForm, Hidden } from "./action-form";
 import { interviewProgress, resumeIn, type InterviewProgress } from "@/lib/interview/progress";
 import { Select } from "@/components/ui/select";
@@ -1112,11 +1114,26 @@ function QuestionEditor({
                 Useful for: {ESSAY_TAGS[question.key].join(" · ")}
               </p>
             )}
+            {data.kind === "student" && collegeGuidance[question.key] && (
+              <p className="text-sm leading-relaxed text-gray-600">{collegeGuidance[question.key]}</p>
+            )}
             {question.format === "colleges" ? (
               <CollegePicker
                 id={id}
                 colleges={data.collegeOptions}
                 selected={options}
+                onChange={(next) => {
+                  setOptions(next);
+                  setState("answered");
+                  changed();
+                }}
+              />
+            ) : data.kind === "student" && question.key === "LIST_PRIORITIES" ? (
+              <CollegePriorities
+                id={id}
+                choices={question.options ?? []}
+                selected={options}
+                active={state === "answered"}
                 onChange={(next) => {
                   setOptions(next);
                   setState("answered");
@@ -1185,12 +1202,6 @@ function QuestionEditor({
               options.includes("correction") ||
               options.includes("other")) &&
               responseField}
-            {question.key === "LIST_FIELDS" && (
-              <p className="meta">Explore checks each field against reported bachelor’s programs.</p>
-            )}
-            {question.key === "LIST_DEALBREAKERS" && (
-              <p className="meta">Your counselor can review this note with you. Explore won’t automatically filter schools based on written answers.</p>
-            )}
             {question.criterion && (
               <Select
                 id={`${id}-importance`}

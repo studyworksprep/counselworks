@@ -1,3 +1,4 @@
+import { opportunityLabel } from "../opportunities";
 import { createHash } from "node:crypto";
 import { matchPrograms } from "../ipeds-programs";
 import contexts from "./context.json";
@@ -76,7 +77,7 @@ export function sourceReviewRow(
     ? prior.decision : null;
   const published = decision !== "hidden" && (status === "verified" || (decision === "approved" && status === "review"));
   return {
-    ...source, college, status,
+    ...source, college, status, matchingField: opportunityLabel(source),
     checkedAt: check?.checked_at ?? null, revision: check?.revision ?? null,
     issue: outdated ? "This catalog edition is outside the current academic year." : status === "expired" ? "The last check is over 30 days old." : check?.issue ?? "",
     decision, reviewId: prior?.review_id ?? null, reviewedAt: decision && prior ? prior.reviewed_at : null,

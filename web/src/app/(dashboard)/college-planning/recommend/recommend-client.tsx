@@ -1,5 +1,6 @@
 "use client";
 
+import { PriorityDetails } from "@/components/colleges/priority-details";
 import { OfficialFacts } from "@/components/colleges/official-facts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CdsCredit } from "@/components/colleges/cds-credit";
@@ -52,8 +53,7 @@ interface Recommendation {
   net_price_avg: number | null;
   graduation_rate: number | null;
   institution_type: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
+  priorities?: import("@/lib/colleges/list-fit").PriorityEffect[];
   score: number;
   factors: string[];
   odds: "reach" | "target" | "likely" | null;
@@ -137,7 +137,7 @@ export function RecommendClient({
       </Card>
 
       {selectedStudentId&&(interviewVersion===3
-        ?<p className="mb-4 text-sm text-gray-600">Ranked by the student’s interview, academic profile and college data. Known conflicts with deal-breakers are excluded. Check any flagged requirements before recommending a school. Average net price is a general guide to cost. <CdsCredit /></p>
+        ?<p className="mb-4 text-sm text-gray-600">The student’s choices and academic profile guide these matches. Missing information carries no penalty. Known conflicts with deal-breakers are excluded. Check any flagged requirements before recommending a school. Average net price is a general guide to cost. <CdsCredit /></p>
         :<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
       {hasWrittenDealbreakers && (
         <p className="mb-4 text-sm text-gray-700">
@@ -159,12 +159,6 @@ export function RecommendClient({
       ) : (
         <div className="space-y-4">
           {recommendations.map((rec, index) => {
-            const rank = rec.usnews_national_rank
-              ? `#${rec.usnews_national_rank}`
-              : rec.usnews_liberal_arts_rank
-                ? `#${rec.usnews_liberal_arts_rank} LAC`
-                : null;
-
             return (
               <Card key={rec.id}>
                 <CardContent className="py-4">
@@ -227,10 +221,11 @@ export function RecommendClient({
                       )}
                     </div>
                   </div>
+                  {!!rec.priorities?.length && <div className="mt-3"><PriorityDetails priorities={rec.priorities} staff /></div>}
                   {rec.fitComparisons.length>0&&(interviewVersion===3
-                    ?<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="eyebrow">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
+                    ?<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify" || f.status==="unknown").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="eyebrow">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
                     :<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: matches and questions to check</summary><ul className="mt-3 space-y-2">{rec.fitComparisons.map((fit,i)=><li key={i} className="text-sm"><span className="font-medium">{fit.status} · </span>{fit.reason} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source {fit.questionKey}, v{fit.version}, revision {fit.revision}</Link></li>)}</ul></details>)}
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-5 mt-4 pt-3 border-t border-gray-100">
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 mt-4 pt-3 border-t border-gray-100">
                     <div>
                       <p className="text-xs text-gray-500">Accept Rate</p>
                       <p className="text-sm font-medium">{pct(rec.acceptance_rate)}</p>
@@ -246,10 +241,6 @@ export function RecommendClient({
                     <div>
                       <p className="text-xs text-gray-500">Grad Rate</p>
                       <p className="text-sm font-medium">{pct(rec.graduation_rate)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Rank</p>
-                      <p className="text-sm font-medium">{rank ?? "--"}</p>
                     </div>
                   </div>
                   <OfficialFacts facts={rec.officialFacts} compact />

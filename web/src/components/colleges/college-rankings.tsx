@@ -58,6 +58,9 @@ export function RankingDetails({ current, history, comparison }: RankingSeries &
   return (
     <div className="text-sm">
       <Result item={current} comparison={comparison} />
+      {current.method.series === "herd" && (
+        <p className="mt-1 text-gray-700">Research spending alone doesn’t measure undergraduate teaching quality.</p>
+      )}
       <details>
         <summary className={summary}>How to read this rank</summary>
         <Method method={current.method} ranking={current} />
@@ -90,21 +93,32 @@ export function CollegeRankings({ unitId, compact = false }: { unitId: number | 
         </div>
       ))}
       {guides.length > 0 && (
-        <details className="pt-1">
-          <summary className={summary}>Compare ranking methods</summary>
-          <p className="pb-2 text-gray-700">Explore what each publisher measures. Open its list to look up a college.</p>
-          <div className="divide-y divide-gray-100">
+        <div className="pt-3 first:pt-0">
+          <p className="font-semibold text-ink-900">Look up rankings on publisher sites</p>
+          <ul aria-label="Publisher ranking lists" className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {guides.map((method) => (
-              <details key={editionKey(method)}>
-                <summary className={summary}>
-                  {method.provider} · {method.edition}
-                  <span className="block pl-4 font-normal text-gray-700">{method.title}</span>
-                </summary>
-                <Method method={method} />
-              </details>
+              <li key={editionKey(method)} className="max-w-full">
+                <ArrowLink external href={method.source} className="max-w-full rounded-md bg-transparent px-0 ring-0 hover:bg-transparent hover:underline">
+                  {method.provider}{method.program && " · " + method.title}
+                </ArrowLink>
+              </li>
             ))}
-          </div>
-        </details>
+          </ul>
+          <details className="pt-1">
+            <summary className={summary}>Compare ranking methods</summary>
+            <div className="divide-y divide-gray-100">
+              {guides.map((method) => (
+                <details key={editionKey(method)}>
+                  <summary className={summary}>
+                    {method.provider} · {method.edition}
+                    <span className="block pl-4 font-normal text-gray-700">{method.title}</span>
+                  </summary>
+                  <Method method={method} />
+                </details>
+              ))}
+            </div>
+          </details>
+        </div>
       )}
     </div>
   );

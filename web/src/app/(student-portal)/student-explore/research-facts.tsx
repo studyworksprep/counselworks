@@ -1,3 +1,4 @@
+import { PriorityDetails } from "@/components/colleges/priority-details";
 import { OfficialFacts } from "@/components/colleges/official-facts";
 import Link from "next/link";
 import { ClassSizes, FirstYearAid } from "@/components/colleges/cds-facts";
@@ -56,6 +57,7 @@ export function FitEvidence({ college, compact = false }: { college: ExploreColl
   }
   return (
     <div className="space-y-2">
+      {!compact && <PriorityDetails priorities={college.priorities} />}
       {required.length > 0 ? (
         <div>
           {!compact && <p className="eyebrow">Your requirements</p>}

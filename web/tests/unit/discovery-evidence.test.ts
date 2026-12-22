@@ -4,6 +4,8 @@ import { dailyLimit, discoverySummary, planSlots } from "@/lib/colleges/discover
 import { discoveryCampuses, discoveryTargets, isDiscoveryId } from "@/lib/colleges/discovery/targets";
 import type { Candidate } from "@/lib/colleges/discovery/types";
 import { officialSources } from "@/lib/colleges/official/manifest";
+import { matchingOpportunity } from "@/lib/colleges/opportunities";
+import type { ListAnswer } from "@/lib/interview/list-profile";
 
 const now = Date.UTC(2026, 11, 21);
 const day = 86_400_000;
@@ -71,6 +73,96 @@ describe("discovered university evidence", () => {
     expect(addPublishedDiscoveries(new Map(), [{ ...row, source_id: "bad" }, { ...row, title: "edited" },
       { ...row, scorecard_id: 134130 }, { ...row, source_url: "javascript:bad" }], now).size).toBe(0);
     for (const when of [now - 1, now + 31 * day]) expect(addPublishedDiscoveries(new Map(), [row], when).size).toBe(0);
+  });
+});
+
+describe("discovered opportunities", () => {
+  const club: Candidate = {
+    page: 0, category: "campus", field: null, academicYear: null, title: "Robotics Club",
+    evidence: "The Robotics Club is open to all students.", summary: "Students can join the robotics club.",
+  };
+  const activity: ListAnswer = {
+    questionKey: "LIST_ACTIVITIES", answerId: "activity", revision: 1, version: 3, criterion: "activities",
+    options: ["building"], text: "", importance: "important", unsure: false,
+  };
+  const sourcePage = (text: string) => ({
+    url: "https://www.emory.edu/activities", title: "Student activities", text, html: "<main>" + text + "</main>",
+  });
+  const original = sourcePage(club.evidence);
+  const observation = { ...buildObservation(campus, club, original, now)!, revision: "club-v1" };
+  const decision = { ...approval, source_id: observation.source_id, revision: observation.revision };
+
+  it("names the quoted opportunity for review and matches the approved tag only on its own campus", () => {
+    expect(observation).toMatchObject({ status: "review", field_id: "opportunity-building", evidence: club.evidence });
+    expect(discoveryReviewRows([observation], [], now)[0]).toMatchObject({
+      matchingField: "Robotics or coding", published: false, needsReview: true,
+    });
+    expect(discoveryReviewRows([observation], [decision], now)[0].published).toBe(true);
+    expect(discoveryReviewRows([observation], [{ ...decision, decision: "hidden" }], now)[0].published).toBe(false);
+    expect(discoveryReviewRows([{ ...observation, revision: "club-v2" }], [decision], now)[0].published).toBe(false);
+
+    // The publication RPC supplies only approvals. Matching never needs the raw quotation.
+    const facts = addPublishedDiscoveries(new Map(), [observation], now).get(campus.unitId)!;
+    expect(facts[0]).not.toHaveProperty("evidence");
+    expect(matchingOpportunity(activity, campus.unitId, facts)?.id).toBe(observation.source_id);
+    expect(matchingOpportunity(activity, 134130, facts)).toBeUndefined();
+    expect(matchingOpportunity({ ...activity, options: ["debate"] }, campus.unitId, facts)).toBeUndefined();
+  });
+
+  it("blocks retagged publications and detects edits around an unchanged quote on recheck", () => {
+    const tampered = { ...observation, field_id: "opportunity-debate" };
+    expect(addPublishedDiscoveries(new Map(), [tampered], now).size).toBe(0);
+    expect(discoveryReviewRows([tampered], [decision], now)[0].published).toBe(false);
+    expect(recheckObservation(tampered, original, now + day)?.status).toBe("changed");
+    expect(recheckObservation(observation, original, now + day)).toMatchObject({
+      status: "review", source_version: observation.source_version,
+    });
+    const archive = sourcePage("This entry is no longer current. " + club.evidence);
+    expect(recheckObservation(observation, archive, now + day)?.status).toBe("changed");
+    const changed = { ...observation, status: "changed" as const };
+    expect(discoveryReviewRows([changed], [decision], now)[0].published).toBe(false);
+  });
+
+  it("keeps older untagged approvals unscored even when a recheck sees a recognizable club", () => {
+    const old = { ...observation, field_id: null };
+    const update = recheckObservation(old, original, now + day)!;
+    expect(update.status).toBe("review");
+    expect(update).not.toHaveProperty("field_id");
+    expect(update.source_version).not.toBe(observation.source_version);
+    const renewed = { ...old, source_version: update.source_version, checked_at: update.checked_at };
+    const review = discoveryReviewRows([renewed], [decision], now + day)[0];
+    expect(review.published).toBe(true);
+    expect(review.matchingField).toBeUndefined();
+    const facts = addPublishedDiscoveries(new Map(), [renewed], now + day).get(campus.unitId)!;
+    expect(facts).toHaveLength(1);
+    expect(matchingOpportunity(activity, campus.unitId, facts)).toBeUndefined();
+  });
+
+  it("does not infer tags from a title, summary, surrounding page or ambiguous quotation", () => {
+    for (const evidence of ["All students can attend.", "The Robotics Club and Debate Team meet on Fridays."]) {
+      const page = sourcePage(evidence + " Contact the Robotics Club for details.");
+      const check = buildObservation(campus, { ...club, field: "opportunity-building", evidence }, page, now)!;
+      expect(check.field_id).toBeNull();
+      expect(discoveryReviewRows([{ ...check, revision: "other" }], [], now)[0].matchingField).toBeUndefined();
+      const facts = addPublishedDiscoveries(new Map(), [check], now).get(campus.unitId)!;
+      expect(matchingOpportunity(activity, campus.unitId, facts)).toBeUndefined();
+    }
+    expect(buildObservation(campus, club, sourcePage(club.evidence + " " + club.evidence), now)).toBeNull();
+  });
+
+  it("limits a quoted merit scholarship to the cost question and its approved category", () => {
+    const evidence = "The Founders Scholarship is a merit-based scholarship for first-year students.";
+    const award: Candidate = { ...club, category: "scholarship", title: "Founders Scholarship",
+      summary: "First-year students can apply for a merit scholarship.", evidence };
+    const page = sourcePage(evidence);
+    const check = buildObservation(campus, award, page, now)!;
+    expect(check.field_id).toBe("opportunity-merit");
+    expect(discoveryReviewRows([{ ...check, revision: "award" }], [], now)[0].matchingField).toBe("Merit scholarships");
+    const facts = addPublishedDiscoveries(new Map(), [check], now).get(campus.unitId)!;
+    const merit = { ...activity, options: ["merit"] };
+    expect(matchingOpportunity(merit, campus.unitId, facts)).toBeUndefined();
+    expect(matchingOpportunity({ ...merit, questionKey: "LIST_COST" }, campus.unitId, facts)?.id).toBe(check.source_id);
+    expect(buildObservation(campus, { ...award, category: "campus" }, page, now)?.field_id).toBeNull();
   });
 });
 

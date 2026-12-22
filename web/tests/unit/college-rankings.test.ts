@@ -1,7 +1,8 @@
+import { parse } from "next/dist/compiled/node-html-parser";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { CollegeRankings } from "@/components/colleges/college-rankings";
+import { CollegeRankings, RankingDetails } from "@/components/colleges/college-rankings";
 import { rankingsFor } from "@/lib/colleges/rankings";
 import { buildCatalog, position } from "@/lib/colleges/rankings/catalog";
 import editions from "@/lib/colleges/rankings/editions.json";
@@ -52,6 +53,39 @@ describe("published rankings", () => {
       expect(compact).toContain("#928 (tie) of 934");
       expect(compact).toContain("estimated by NCSES");
       expect(render(999999)).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows eligible publisher lists before opening the methods and distinguishes research spending from teaching", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(today));
+    try {
+      const render = (unitId: number, compact = false) => parse(renderToStaticMarkup(createElement(CollegeRankings, { unitId, compact })));
+      const emory = render(139658);
+      const { rankings, guides } = rankingsFor(139658, today);
+      const links = emory.querySelectorAll('ul[aria-label="Publisher ranking lists"] a');
+      expect(links.map((a) => a.getAttribute("href"))).toEqual(guides.map((g) => g.source));
+      for (const [index, a] of links.entries()) {
+        expect(a.text).toContain(guides[index].provider);
+        expect(a.getAttribute("target")).toBe("_blank");
+        expect(a.getAttribute("rel")).toContain("noopener");
+      }
+      expect(emory.text).toContain("Compare ranking methods");
+      for (const disclosure of emory.querySelectorAll("details")) disclosure.remove();
+      expect(emory.text).toContain("Niche · Computer science");
+      expect(emory.text).toContain("Research spending alone");
+      expect(emory.text).toContain("#30 of 934");
+      expect(emory.text).not.toContain("#29 of 925");
+      const compact = render(139658, true);
+      expect(compact.querySelectorAll("details ul a")).toHaveLength(5);
+      const comparison = renderToStaticMarkup(createElement(RankingDetails, { ...rankings[0], comparison: true }));
+      expect(comparison).toContain("Research spending alone");
+      expect(comparison).not.toContain("Publisher ranking lists");
+      const guidesOnly = render(100812);
+      expect(guidesOnly.querySelectorAll("ul a")).toHaveLength(4);
+      expect(guidesOnly.text).not.toMatch(/Computer science|Research spending|#\d/);
     } finally {
       vi.useRealTimers();
     }
