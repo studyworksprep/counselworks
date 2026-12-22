@@ -15,7 +15,9 @@ import { PageShell } from "@/components/layout/page-shell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { EssayStatusHeader } from "@/components/essays/essay-status-header";
+import { TONE_EDGE } from "@/components/ui/area-tones";
+import { cn } from "@/lib/utils";
 import { Modal } from "@/components/modals/modal";
 import {
   updateEssayDraft,
@@ -34,8 +36,7 @@ import {
 import type { EssayFeedbackRow } from "@/lib/db/queries";
 import {
   ESSAY_STATUSES,
-  ESSAY_STATUS_LABELS,
-  ESSAY_STATUS_BADGES,
+  ESSAY_STATUS_AREA_TONES,
   ESSAY_TYPE_LABELS,
   resolveWordLimit,
 } from "@/lib/constants/essays";
@@ -380,10 +381,19 @@ export function EssayEditorClient({
 
   return (
     <PageShell
-      title=""
-      description=""
+      title={essay.student_name}
+      description={[
+        ESSAY_TYPE_LABELS[essay.essay_type] ?? essay.essay_type,
+        collegeOptions.find((c) => c.id === essay.student_college_id)?.name,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      icon="essays"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Check access on navigation; do not cache a session-refresh redirect. */}
+          {essay.student_college_id && <ArrowLink back prefetch={false} href={`/students/${essay.student_id}/colleges/${essay.student_college_id}`}>Back to college workspace</ArrowLink>}
+          <ArrowLink back href={`/students/${essay.student_id}/essays`}>Student essays</ArrowLink>
           {saveMessage && (
             <span
               className={`text-sm ${
@@ -415,58 +425,55 @@ export function EssayEditorClient({
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         {/* Editor (main area) */}
         <div className="space-y-5 xl:col-span-3">
-          <Card>
+          <div className={cn("accent-card", TONE_EDGE[ESSAY_STATUS_AREA_TONES[essay.status] ?? "slate"])}>
             {/* Title bar */}
-            <div className="border-b border-gray-200 px-6 py-3">
+            <div className="px-5 pt-4 sm:px-6">
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={handleTitleBlur}
-                className="w-full font-display text-xl font-bold text-ink-900 focus:outline-none"
+                className="w-full rounded-md font-display text-xl font-bold text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 placeholder="Essay title..."
               />
-              <div className="mt-1 flex items-center gap-3 text-xs text-gray-500">
-                <span>{essay.student_name}</span>
-                <span>&middot;</span>
-                <span>
-                  {ESSAY_TYPE_LABELS[essay.essay_type] ?? essay.essay_type}
-                </span>
-                <span>&middot;</span>
-                <Badge variant={ESSAY_STATUS_BADGES[essay.status] ?? "default"}>
-                  {ESSAY_STATUS_LABELS[essay.status] ?? essay.status}
-                </Badge>
-              </div>
             </div>
-
-            {/* Prompt */}
-            {essay.prompt_text && (
-              <div className="px-6 pt-4">
-                <div className="inset">
+            <EssayStatusHeader
+              status={essay.status}
+              meta={[
+                `v${essay.current_version_number}`,
+                wordLimit ? `${wordLimit} word limit` : null,
+                essay.character_count_limit ? `${essay.character_count_limit} character limit` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              {essay.prompt_text && (
+                <div className="inset mt-4">
                   <p className="eyebrow">Prompt</p>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-700">
                     {essay.prompt_text}
                   </p>
                 </div>
+              )}
+              <div className="mt-2">
+                <EssayPromptSource snapshot={essay.library_prompt_snapshot} />
               </div>
-            )}
+            </EssayStatusHeader>
 
             {/* Editor area */}
-            <div className="px-6 py-4">
-              <EssayPromptSource snapshot={essay.library_prompt_snapshot} />
-              {essay.student_college_id && <ArrowLink back className="my-3" prefetch={false} href={`/students/${essay.student_id}/colleges/${essay.student_college_id}`}>Back to college workspace</ArrowLink>}
+            <div className="px-5 py-4 sm:px-6">
               <textarea
                 ref={textareaRef}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Start writing..."
                 aria-label="Essay draft"
-                className="w-full resize-none text-sm leading-relaxed text-gray-800 focus:outline-none"
+                className="w-full resize-none text-base leading-7 text-gray-900 focus:outline-none"
                 style={{ minHeight: 400 }}
               />
             </div>
 
             {/* Footer */}
-            <div className="border-t border-gray-200 px-6 py-3 flex flex-wrap gap-3 items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-5 py-3 sm:px-6">
               <div className="flex flex-wrap items-center gap-4">
                 <span
                   className={`text-sm font-medium ${
@@ -487,7 +494,7 @@ export function EssayEditorClient({
                 <span className="text-xs text-warning-700">Unsaved changes</span>
               )}
             </div>
-          </Card>
+          </div>
 
           {/* Commentary for next save */}
           {hasUnsaved && (
@@ -524,10 +531,9 @@ export function EssayEditorClient({
 
         {/* Writing context stays beside the draft on wide screens. */}
         <div className="space-y-4 xl:col-span-2">
-          {drafting&&<EssayWritingContext data={drafting} counselorOutline={essay.latest_outline?.content}/>}
-          {/* Status */}
+          {/* Status: the counselor's main action, so it leads the side column. */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="approve" tone={ESSAY_STATUS_AREA_TONES[essay.status]}>
               <h2 className="subsection-title">Status</h2>
             </CardHeader>
             <CardContent>
@@ -559,9 +565,10 @@ export function EssayEditorClient({
             </CardContent>
           </Card>
 
+          {drafting&&<EssayWritingContext data={drafting} counselorOutline={essay.latest_outline?.content}/>}
           {/* Sharing & linking */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="link" tone="teal">
               <h2 className="subsection-title">
                 Sharing &amp; Linking
               </h2>
@@ -612,21 +619,11 @@ export function EssayEditorClient({
 
           {/* Details */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="catalog" tone="slate">
               <h2 className="subsection-title">Details</h2>
             </CardHeader>
             <CardContent>
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="text-gray-500">Student</dt>
-                  <dd className="text-gray-900">{essay.student_name}</dd>
-                </div>
-                <div>
-                  <dt className="text-gray-500">Type</dt>
-                  <dd className="text-gray-900">
-                    {ESSAY_TYPE_LABELS[essay.essay_type] ?? essay.essay_type}
-                  </dd>
-                </div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <div>
                   <dt className="text-gray-500">Created</dt>
                   <dd className="text-gray-900">
@@ -655,7 +652,7 @@ export function EssayEditorClient({
 
           {/* Recent Versions */}
           <Card>
-            <CardHeader>
+            <CardHeader icon="due" tone="slate">
               <div className="flex items-center justify-between">
                 <h2 className="subsection-title">
                   Versions
@@ -682,7 +679,7 @@ export function EssayEditorClient({
                           by {v.author_name}
                         </span>
                       </p>
-                      <p className="text-[10px] text-gray-500">
+                      <p className="text-xs text-gray-500">
                         {format(parseISO(v.created_at), "MMM d, h:mm a")}
                       </p>
                       {v.commentary && (
@@ -698,14 +695,12 @@ export function EssayEditorClient({
           </Card>
 
           {/* Danger zone */}
-          <Card>
-            <CardContent>
-              <Button variant="ghost" size="sm" icon="delete" onClick={handleDelete} disabled={isPending}>
-                Delete Essay Draft
-              </Button>
-              {deleteError && <p role="alert" className="mt-3 text-sm text-danger-700">{deleteError}</p>}
-            </CardContent>
-          </Card>
+          <div className="px-1">
+            <Button variant="ghost" size="sm" icon="delete" onClick={handleDelete} disabled={isPending}>
+              Delete Essay Draft
+            </Button>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-danger-700">{deleteError}</p>}
+          </div>
         </div>
       </div>
 

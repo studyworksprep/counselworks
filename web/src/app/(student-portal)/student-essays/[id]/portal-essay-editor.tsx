@@ -18,7 +18,8 @@ import {
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { EssayStatusHeader } from "@/components/essays/essay-status-header";
+import { TONE_EDGE } from "@/components/ui/area-tones";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -27,8 +28,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { updateEssayDraft, submitEssayForReview } from "@/lib/actions/essays";
 import { useUnsavedChangesWarning } from "@/lib/hooks/use-unsaved-changes-warning";
 import {
-  ESSAY_STATUS_PORTAL_LABELS,
-  ESSAY_STATUS_BADGES,
+  ESSAY_STATUS_AREA_TONES,
   ESSAY_TYPE_LABELS,
   resolveWordLimit,
 } from "@/lib/constants/essays";
@@ -269,6 +269,7 @@ export function PortalEssayEditor({
     <PageShell
       title={essay.title || typeLabel || "Essay"}
       description={[essay.college_name, typeLabel].filter(Boolean).join(" · ")}
+      icon="essays"
       actions={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {/* Check access on navigation; do not cache a session-refresh redirect. */}
@@ -327,23 +328,21 @@ export function PortalEssayEditor({
               </Alert>
             )}
 
-            <Card>
-              <div className="border-b border-gray-200 px-5 py-4">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Badge variant={ESSAY_STATUS_BADGES[essay.status] ?? "default"}>
-                    {ESSAY_STATUS_PORTAL_LABELS[essay.status] ?? essay.status}
-                  </Badge>
-                  <span className="text-xs text-gray-500">
-                    {[
-                      limit ? `${limit} word limit` : null,
-                      essay.character_count_limit ? `${essay.character_count_limit} character limit` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "No word limit recorded"}
-                  </span>
-                </div>
+            <div className={cn("accent-card", TONE_EDGE[ESSAY_STATUS_AREA_TONES[essay.status] ?? "slate"])}>
+              <EssayStatusHeader
+                status={essay.status}
+                portal
+                meta={
+                  [
+                    limit ? `${limit} word limit` : null,
+                    essay.character_count_limit ? `${essay.character_count_limit} character limit` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "No word limit recorded"
+                }
+              >
                 {prompt && (
-                  <div className="inset mt-3">
+                  <div className="inset mt-4">
                     <p className="eyebrow">
                       Prompt
                     </p>
@@ -371,7 +370,7 @@ export function PortalEssayEditor({
                   <EssayPromptSource snapshot={essay.library_prompt_snapshot} compact />
                 </div>
                 {prompt && <EssayPromptAnalysis analysis={essay.prompt_analysis} />}
-              </div>
+              </EssayStatusHeader>
 
               {finalized && (
                 <p className="callout callout-success mx-5 mt-4">
@@ -493,7 +492,7 @@ export function PortalEssayEditor({
                 )}
                 {error && <Alert>{error}</Alert>}
               </div>
-            </Card>
+            </div>
           </div>
 
           {drafting && (

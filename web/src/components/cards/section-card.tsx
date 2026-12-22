@@ -50,6 +50,35 @@ export function SectionCard({
   );
 }
 
+/**
+ * The heading row of a side panel: a small icon tile, the title and one
+ * action. The compact counterpart of SectionCard's header, for the narrow
+ * panels beside an essay.
+ */
+export function PanelHeading({
+  title,
+  icon,
+  tone,
+  id,
+  action,
+}: {
+  title: string;
+  icon: IconName;
+  tone?: AreaTone;
+  id?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+      <IconTile icon={icon} tone={tone} size="sm" />
+      <h2 id={id} className="subsection-title min-w-0 flex-1 basis-28">
+        {title}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
 /** The one-line "nothing here" message inside a SectionCard. */
 export function SectionEmpty({ children }: { children: React.ReactNode }) {
   return (

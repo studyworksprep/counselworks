@@ -129,3 +129,16 @@ new Inngest function registers on deploy.
 Migration 00072 was applied to production and the application deployed on
 December 6, 2026. The rollout record, including what was not verified, is in
 [FIX_PLAN.md](FIX_PLAN.md) under "Student essay writing workspace".
+
+## Editor layout (December 2026)
+
+The student editor, the staff editor and the parent's read-only essay page
+open the writing card the same way, through `EssayStatusHeader`
+(`components/essays/essay-status-header.tsx`): the essay tile and the card's
+top edge take the status color (`ESSAY_STATUS_AREA_TONES`), followed by the
+status, the limits and a four-step stage track (`ESSAY_PATH`: draft, review,
+approved, final). A requested revision sits on the review step in the warning
+color. Side panels (Feedback, Writing plan, Connected material, Essay outline,
+Compare saved versions) share `PanelHeading`. In the staff editor the page
+header names the student and links back to their essays, and the Status card
+leads the side column because it is the counselor's main action.

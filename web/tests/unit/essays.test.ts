@@ -53,3 +53,12 @@ describe("resolveWordLimit (one rule for both editors)", () => {
     expect(resolveWordLimit({})).toBeNull();
   });
 });
+
+describe("essay stage track constants", () => {
+  it("gives every status a tone and keeps a requested revision off the path", async () => {
+    const { ESSAY_PATH, ESSAY_STATUS_AREA_TONES } = await import("@/lib/constants/essays");
+    for (const status of ESSAY_STATUS_VALUES) expect(ESSAY_STATUS_AREA_TONES[status]).toBeTruthy();
+    expect(ESSAY_PATH.map((s) => s.value)).toEqual(["draft", "in_review", "approved", "final"]);
+    expect(ESSAY_STATUS_AREA_TONES.revision_requested).toBe("amber");
+  });
+});

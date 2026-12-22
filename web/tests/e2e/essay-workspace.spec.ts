@@ -146,6 +146,8 @@ test.describe.serial("Student essay workspace", () => {
     await signInAs(page, "cw-ux-student+clerk_test@example.com", `/student-essays/${draftEssay}`);
     await page.getByRole("button", { name: "Submit for review", exact: true }).click();
     await expect(page.getByText("With your counselor", { exact: true })).toBeVisible();
+    // The writing card's stage track follows the status.
+    await expect(page.getByRole("img", { name: "Step 2 of 4: With your counselor", exact: true })).toBeVisible();
     await expect(page.getByText("Submitted for review.", { exact: true })).toBeVisible();
     await expect(page.getByPlaceholder("Start writing...")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Submit for review", exact: true })).toHaveCount(0);
