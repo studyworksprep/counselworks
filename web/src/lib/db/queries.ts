@@ -620,7 +620,7 @@ export async function getParentTasks() {
     .from("tasks")
     .select(
       `id, title, description, task_type, status, completion_mode, dependency_blocked, needs_attention, priority, due_at, due_on, due_timezone, completed_at,
-       student_id, assigned_user_id, students(first_name, last_name)`
+       student_id, assigned_user_id, owner_role, students(first_name, last_name)`
     )
     .eq("firm_id", ctx.firmId).eq("owner_pending", false).is("archived_at", null)
     .in("student_id", studentIds)
@@ -5702,7 +5702,7 @@ export const getFirmTodayIso = cache(async (): Promise<string> => {
 });
 
 /** The signed-in user's firm timezone (null when signed out). */
-const getFirmTimezone = cache(async (): Promise<string | null> => {
+export const getFirmTimezone = cache(async (): Promise<string | null> => {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return null;
   const { data } = await getDb().from("firms").select("timezone").eq("id", ctx.firmId).maybeSingle();
