@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { buildRankingObservation } from "../../src/lib/colleges/rankings/observations";
 import { buildObservation } from "../../src/lib/colleges/discovery/evidence";
 import { discoveryCampuses } from "../../src/lib/colleges/discovery/targets";
 import { sourceVersion } from "../../src/lib/colleges/official/catalog";
@@ -451,6 +452,64 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(research).toHaveCount(0);
    await parent.reload();
    await expect(parent.locator("summary").filter({hasText:"From the university"})).toHaveCount(0);
+
+   await test.step("a ranking review publishes only the university link and its topics, then withdraws it", async () => {
+    const uf = discoveryCampuses.get(source.unitId)!;
+    const url = "https://news.ufl.edu/2026/09/rankings-fixture-" + randomUUID() + "/";
+    const attribution = "U.S. News 2027 Best Colleges";
+    const evidence = "Florida was ranked No. 8 among public universities.";
+    const text = attribution + ". " + evidence;
+    const observation = buildRankingObservation(uf, {
+     page: 0, provider: "usnews", edition: 2027, category: "Public Universities",
+     group: "Public institutions", program: null, tied: null, value: "#8", attribution, evidence,
+    }, { url, title: "University of Florida rankings", text, html: `<main><p>${text}</p></main>` });
+    if (!observation) throw new Error("Invalid UF ranking fixture");
+    await done(await db.from("college_source_checks").insert(observation));
+
+    async function expectPrivateRanking() {
+     await Promise.all([portal.reload(), parent.reload()]);
+     for (const viewer of [portal, parent]) {
+      await expect(viewer.locator(`a[href="${url}"]`)).toHaveCount(0);
+      const content = await viewer.content();
+      expect(content).not.toContain(url);
+      expect(content).not.toContain(evidence);
+     }
+    }
+    await expectPrivateRanking();
+    await page.reload();
+    await page.getByRole("combobox", {name:"Campus"}).selectOption(String(uf.unitId));
+    const publisher = page.getByRole("combobox", {name:"Ranking publisher"});
+    await publisher.selectOption("usnews");
+    await page.getByRole("button", {name:/^All sources/}).click();
+    await expect(item).toHaveCount(0);
+    const ranking = page.locator(`article[data-source="${observation.source_id}"]`);
+    await expect(ranking).toContainText("#8");
+    await expect(ranking).toContainText(evidence);
+    await expect(ranking.getByRole("link", {name:/Official source/})).toHaveAttribute("href", url);
+    await ranking.getByRole("button", {name:"Approve link", exact:true}).click();
+    await expect(ranking).toContainText("Published");
+    await Promise.all([portal.reload(), parent.reload()]);
+    await parent.locator("summary").filter({hasText:"College rankings and methods"}).click();
+    for (const viewer of [portal, parent]) {
+     const announcements = viewer.getByRole("list", {name:"University ranking announcements"});
+     const link = announcements.getByRole("link", {name:/U.S. News · 2027/});
+     await expect(link).toBeVisible();
+     await expect(link).toHaveAttribute("href", url);
+     await expect(announcements).toContainText("Public Universities");
+     await expect(announcements).not.toContainText("#8");
+     await announcements.getByText("How U.S. News evaluates colleges", {exact:true}).press("Enter");
+     await expect(announcements.getByRole("link", {name:/U.S. News methodology/})).toBeVisible();
+     const content = await viewer.content();
+     expect(content).not.toContain(evidence);
+     expect(content).not.toContain(observation.issue);
+    }
+    await expect(fit).toContainText(/offers Computer science/);
+    await ranking.getByRole("button", {name:"Hide", exact:true}).click();
+    await expect(ranking).toContainText("Hidden");
+    await expectPrivateRanking();
+    await page.reload();
+    await publisher.selectOption("");
+   });
 
    await test.step("AI discovery needs counselor approval and a changed source withdraws it", async () => {
     // A campus outside the four curated schools exercises the workspace lookup too.

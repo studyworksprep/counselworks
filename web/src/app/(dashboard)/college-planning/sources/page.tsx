@@ -16,6 +16,9 @@ export default async function CollegeSourcesPage() {
       {review ? (
         <>
           <DiscoveryProgress discovery={review.discovery} />
+          {review.rankingDiscovery
+            ? <DiscoveryProgress discovery={review.rankingDiscovery} rankings />
+            : <Alert variant="info">Ranking discovery is temporarily unavailable. Other sources are still available.</Alert>}
           <SourceReview rows={review.rows} />
         </>
       ) : (

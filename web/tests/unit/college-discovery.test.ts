@@ -89,7 +89,7 @@ beforeEach(() => {
           const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
         }
-        if (table === "published_college_sources" || table === "published_discovered_sources") {
+        if (table === "published_college_sources" || table === "published_discovered_sources" || table === "published_college_ranking_links") {
           expect(JSON.parse(String(init?.body))).toMatchObject({ p_firm: "firm", p_actor: "user" });
           return Response.json([], { headers: { "Content-Range": "*/0" } });
         }

@@ -29,6 +29,7 @@ export const PROMPT_COVERAGE_LABELS = {
 };
 
 export interface CollegeWorkspaceData {
+  rankingLinks?: import("./rankings/publishers").UniversityRankingLink[];
   officialFacts?: import("./official/types").OfficialFact[];
   surface: TaskSurface;
   canManage: boolean;

@@ -151,7 +151,7 @@ export function CollegeWorkspace({ data, children }: { data: CollegeWorkspaceDat
       </CardContent></Card>
       <OfficialFacts facts={data.officialFacts} compact />
       <CdsFacts unitId={college.scorecard_id} compact />
-      <CollegeRankings unitId={college.scorecard_id} compact />
+      <CollegeRankings unitId={college.scorecard_id} links={data.rankingLinks} compact />
     </div>
   </Shell>;
 }

@@ -10,6 +10,27 @@ For example, Emory University (UNITID 139658) has one current numeric result in 
 
 Rankings and reputation contribute no [personal fit points](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11), even when the student ranks reputation first. The separate legacy U.S. News fields lack a confirmed edition and tie information. They supply neither a result in this panel nor a score bonus in the earlier staff fallback.
 
+## Phase 12A and 12B · University announcements
+
+Counselworks looks for U.S. News, Niche, Forbes, The Princeton Review, Money and TIME on university sites. These are selective announcements. A missing result says nothing about placement. Keep the existing public snapshots, external publisher guides and university announcements distinct. This process never downloads a commercial ranking list or gives a ranking fit points.
+
+### Review and publication
+
+In **College Planning → Sources**, select **All rankings** or a particular publisher. Check each candidate against its **Official source**, including the campus, publication, edition, category, comparison group, undergraduate program, result and any explicit tie. Review the edition excerpt separately from the result excerpt. A campus can report multiple categories in one article. An unnumbered mention is distinct from a rank. Money uses stars. An edition range such as 2026–27 is indexed by its end year. The release date alone cannot establish the edition.
+
+**Approve link** shares the official university URL, publisher, edition, check date and an eligible topic label with the firm. The numeric value, unreviewed labels and excerpts stay in the staff review queue. A decision does not confer rights to display ranking numbers. See the reuse requirements below before changing the public projection. **Hide** removes that claim. If other approved claims use the same link, the link remains with their topics. A new revision requires fresh approval. A hold persists until explicitly reversed.
+
+Students see **University announcements** on profiles and in comparisons. Shared college workspaces provide the same links to authorized staff, students and families. Expand the publisher guide by click, tap or keyboard for an explanation and methodology link. The newest approved edition appears first. Earlier approved announcements stay available while the university pages remain verifiable. The panel disappears when there are no eligible links. Searches, scoring and recommendation cards never request this feed.
+
+### Release checklist
+
+1. Apply migration `00084_college_ranking_sources.sql` after 00083. Verify `supabase/tests/college-ranking-sources.sql` on the disposable test database. Confirm that general source checks and discovery still work.
+2. Deploy and confirm registration of **refresh-college-rankings** at 06:37 UTC. The worker uses the existing server-side model key. Set `COLLEGE_RANKING_DAILY_LIMIT` to an integer from 1 through 10 for paid searches. Unset, invalid or zero values pause new searches without stopping citation checks. The general discovery budget is unchanged.
+3. Start with one campus per day to inspect the first Emory run. The [starting URLs](../web/src/lib/colleges/discovery/ranking-pages.ts) take priority on the first sweep, followed by student-list frequency and campus ID. The 250 campuses require at least 25 days at 10 per day. The two colleges sharing csbsju.edu require distinct campus names in each supporting quotation. The separate general discovery pilot continues to exclude these two.
+4. Check **Ranking discovery** in Sources for new attempts, page and candidate counts, and recent failures. Each reserved campus consumes its slot even on empty results, timeout or retry. The crawler follows pinned campus hosts and respects robots policies. One search reads up to four pages and submits at most one structured extraction with up to 6,500 characters per page and 12 candidate claims. The model receives only campus name, page indices, titles and public text. No external fetch or model call occurs at page view time.
+5. Each day, refresh healthy citations due after a week and retry changed or unavailable sources after a day. Claims on one page share a fetch. Checks older than 30 days stop publishing. A change to either supporting excerpt or its surrounding context withdraws the link pending verification and review. The next search can propose a replacement. An unchanged university URL may support an additional edition. The worker returns to least recently attempted campuses after at least 30 days, including during annual publication season.
+6. Review the starting URLs, year ranges, publisher guides and newly announced editions each year. During rollback, pause searches, revert the application and leave migration 00084 in place so earlier publication functions continue to exclude the ranking records.
+
 ## What can be published
 
 [Editions](../web/src/lib/colleges/rankings/editions.json) separates the provider, series, optional six-digit CIP, edition, dates, sources, factor weights and interpretation. Preserve all four identity fields when loading and comparing data.

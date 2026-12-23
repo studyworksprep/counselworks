@@ -1,3 +1,5 @@
+import { UniversityRankings } from "@/components/colleges/university-rankings";
+import type { UniversityRankingLink } from "@/lib/colleges/rankings/publishers";
 import { SectionCard } from "@/components/cards/section-card";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { rankingsFor } from "@/lib/colleges/rankings";
@@ -82,11 +84,15 @@ export function RankingDetails({ current, history, comparison }: RankingSeries &
 
 // All three roles see the same public campus facts in an authorized workspace.
 // Publisher guides describe an edition and imply no result for this campus.
-export function CollegeRankings({ unitId, compact = false }: { unitId: number | null; compact?: boolean }) {
+export function CollegeRankings({ unitId, compact = false, links = [] }: {
+  unitId: number | null; compact?: boolean; links?: readonly UniversityRankingLink[];
+}) {
+  const announcements = links.filter((link) => link.unitId === unitId);
   const { rankings, guides } = rankingsFor(unitId);
-  if (!rankings.length && !guides.length) return null;
+  if (!rankings.length && !guides.length && !announcements.length) return null;
   const body = (
     <div className="divide-y divide-gray-200 text-sm [overflow-wrap:anywhere]">
+      <UniversityRankings links={announcements} compact={compact} />
       {rankings.map(({ current, history }) => (
         <div className="py-2 first:pt-0" key={editionKey(current.method)}>
           <RankingDetails current={current} history={history} />

@@ -14,8 +14,9 @@ import { campuses } from "../colleges/official/manifest";
 import {
   addPublishedDiscoveries, checkColumns, discoveryReviewRows, type DiscoveryPublication,
 } from "../colleges/discovery/evidence";
-import { discoverySummary } from "../colleges/discovery/schedule";
-import { eligibleCampuses } from "../colleges/discovery/targets";
+import { discoverySummary, rankingLimit } from "../colleges/discovery/schedule";
+import { rankingLinks, rankingReviewRows, type RankingPublication } from "../colleges/rankings/observations";
+import { discoveryCampuses, eligibleCampuses } from "../colleges/discovery/targets";
 import { canReviewCollegeSources } from "../auth/authorize";
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
 import { inAdmitRateRange, type BalanceFocus } from "../colleges/list-guidance";
@@ -2007,25 +2008,49 @@ const universityFacts = cache(async (firmId: string, actorId: string) => {
   return addPublishedDiscoveries(publishedFacts(curated.data ?? []), discovered);
 });
 
+// Request only the campuses visible on this profile, comparison or workspace.
+// There is no rankings query while searching, filtering or scoring the catalog.
+async function universityRankingLinks(db: SupabaseClient, ctx: ActorContext, ids: (number | null)[]) {
+  const units = ids.filter((id): id is number => id != null && discoveryCampuses.has(id));
+  if (!units.length) return rankingLinks([]);
+  const rows = await readCollegeCatalog<RankingPublication>((from, to, options) =>
+    db.rpc("published_college_ranking_links", {
+      p_firm: ctx.firmId, p_actor: ctx.dbUserId, p_unit_ids: units,
+    }, options).order("source_id").range(from, to)
+  ).catch(() => {
+    console.error("University ranking links unavailable");
+    return [];
+  });
+  return rankingLinks(rows);
+}
+
 /** Staff receive the current passage and only their own firm's decisions.
  * Omit reviewer identities and never expose raw checks to portal clients. */
 export async function getCollegeSourceReview() {
   const ctx = await resolveUserAndFirm();
   if (!ctx || !canReviewCollegeSources(ctx.role)) return null;
   const db = getDb();
-  const [checks, decisions, runs] = await Promise.all([
+  const [checks, decisions, runs, rankingRuns, rankingChecks] = await Promise.all([
     readCollegeCatalog((from, to, options) => db.from("college_source_checks")
-      .select(checkColumns, options).order("source_id").range(from, to)),
+      .select(checkColumns, options).neq("category", "ranking").order("source_id").range(from, to)),
     readCollegeCatalog((from, to, options) => db.from("college_source_reviews")
       .select("source_id,revision,decision,review_id,reviewed_at", options)
       .eq("firm_id", ctx.firmId).order("source_id").range(from, to)),
     readCollegeCatalog((from, to, options) => db.from("college_discovery_runs")
       .select("scorecard_id,started_at,status,pages_checked,candidates", options)
       .order("started_at", { ascending: false }).order("id").range(from, to)),
+    // The existing review queue remains available during the migration.
+    readCollegeCatalog((from, to, options) => db.from("college_ranking_runs")
+      .select("scorecard_id,started_at,status,pages_checked,candidates", options)
+      .order("started_at", { ascending: false }).order("id").range(from, to)).catch(() => null),
+    readCollegeCatalog((from, to, options) => db.from("college_source_checks")
+      .select(`${checkColumns},ranking` as const, options)
+      .eq("category", "ranking").order("source_id").range(from, to)).catch(() => null),
   ]);
   return {
-    rows: [...sourceReviewRows(checks, decisions), ...discoveryReviewRows(checks, decisions)],
+    rows: [...sourceReviewRows(checks, decisions), ...discoveryReviewRows(checks, decisions), ...rankingReviewRows(rankingChecks ?? [], decisions)],
     discovery: discoverySummary(runs),
+    rankingDiscovery: rankingChecks && rankingRuns ? discoverySummary(rankingRuns, rankingLimit(), discoveryCampuses) : null,
   };
 }
 
@@ -2200,7 +2225,8 @@ async function loadStudentExplore(
   const matches = catalogPage(research
     ? catalog.filter((college) => research.ids.includes(college.id))
     : browsing ? searchColleges(catalog, term).filter((college) => matchesFilters(college, filters)) : [], page);
-  const results = matches.results.map(card);
+  const announcements = await universityRankingLinks(db, ctx, research ? matches.results.map((c) => c.scorecard_id) : []);
+  const results = matches.results.map((c) => ({ ...card(c), rankingLinks: announcements.get(c.scorecard_id) }));
   const savedCollegeIds = bookmarks.map((row) => row.college_id as string);
   const known = new Set([...savedCollegeIds, ...listedIds, ...requestedIds]);
   const alternatives = research?.options && results.length === 1
@@ -7308,13 +7334,14 @@ export async function getCollegeWorkspace(id: string): Promise<CollegeWorkspaceD
   }
   if (!student.data || !college.data || !list.data) return null;
   const unit = college.data.scorecard_id;
-  const [promptResult, byUnit] = await Promise.all([
+  const [promptResult, byUnit, announcements] = await Promise.all([
     unit == null ? { data: null, error: null } : db.from("college_prompt_sets")
       .select(PROMPT_PUBLIC_COLUMNS)
       .or(`firm_id.is.null,firm_id.eq.${ctx.firmId}`).eq("review_state", "published")
       .eq("scorecard_id", unit).eq("entry_year", student.data.graduation_year),
     campuses.has(unit) || eligibleCampuses.has(unit)
       ? universityFacts(ctx.firmId, ctx.dbUserId) : publishedFacts([]),
+    universityRankingLinks(db, ctx, [unit]),
   ]);
   if (promptResult.error) throw new Error("Unable to load college requirements");
 
@@ -7341,6 +7368,7 @@ export async function getCollegeWorkspace(id: string): Promise<CollegeWorkspaceD
     surface, canManage: surface === "staff" && ctx.role !== "read_only_staff",
     canReviewPrompts: canMaintainCollegePrompts(ctx.role),
     student: student.data, college: college.data, list: list.data, officialFacts: byUnit.get(unit),
+    rankingLinks: announcements.get(unit),
     application: application.data, promptSet: effectivePromptSets((promptResult.data ?? []) as CollegePromptSetRow[])[0] ?? null,
     essays: essays.data ?? [], tasks,
   };

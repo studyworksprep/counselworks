@@ -11,10 +11,14 @@ export function dailyLimit(value = process.env.COLLEGE_DISCOVERY_DAILY_LIMIT, ke
   return key?.trim() && value && /^(?:[1-9]|10)$/.test(value) ? Number(value) : 0;
 }
 
-export function discoverySummary(runs: DiscoveryRun[], limit = dailyLimit()): DiscoverySummary {
+export function rankingLimit() {
+  return dailyLimit(process.env.COLLEGE_RANKING_DAILY_LIMIT ?? "0");
+}
+
+export function discoverySummary(runs: DiscoveryRun[], limit = dailyLimit(), eligible = eligibleCampuses): DiscoverySummary {
   // The query orders newest first, with a unique ID as tie breaker.
   return {
-    targetCount: discoveryCampuses.size, eligibleCount: eligibleCampuses.size, dailyLimit: limit,
+    targetCount: discoveryCampuses.size, eligibleCount: eligible.size, dailyLimit: limit,
     attempted: new Set(runs.map((r) => r.scorecard_id)).size,
     pages: runs.reduce((n, r) => n + r.pages_checked, 0),
     candidates: runs.reduce((n, r) => n + r.candidates, 0),
@@ -28,7 +32,7 @@ export function discoverySummary(runs: DiscoveryRun[], limit = dailyLimit()): Di
 
 // Give every campus a first pass before repeating. Within a pass, use active
 // list frequency first, then UNITID. Failed and empty attempts use a slot too.
-export function planSlots(priority: number[], attempts: Slot[], limit: number, now = Date.now()): Slot[] {
+export function planSlots(priority: number[], attempts: Slot[], limit: number, now = Date.now(), eligible = eligibleCampuses): Slot[] {
   const today = new Date(now).toISOString().slice(0, 10);
   const used = new Set<number>();
   const latest = new Map<number, string>();
@@ -37,8 +41,8 @@ export function planSlots(priority: number[], attempts: Slot[], limit: number, n
     if ((latest.get(a.scorecard_id) ?? "") < a.run_day) latest.set(a.scorecard_id, a.run_day);
   }
   const cutoff = new Date(now - 30 * day).toISOString().slice(0, 10);
-  const order = [...new Set([...priority, ...eligibleCampuses.keys()])]
-    .filter((id) => eligibleCampuses.has(id) && (latest.get(id) ?? "") <= cutoff)
+  const order = [...new Set([...priority, ...eligible.keys()])]
+    .filter((id) => eligible.has(id) && (latest.get(id) ?? "") <= cutoff)
     .sort((a, b) => (latest.get(a) ?? "").localeCompare(latest.get(b) ?? ""));
   const result: Slot[] = [];
   for (let slot = 1; slot <= limit && result.length + used.size < limit && order.length; slot++) {
