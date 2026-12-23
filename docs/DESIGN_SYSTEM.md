@@ -97,6 +97,8 @@ and `Textarea` set from their `error` prop.
 
 - Page frame: `PageShell` (header with section eyebrow, area icon tile and
   serif title). Navigation and area icons: `components/layout/nav-config.ts`.
+- Portal documents pages: `PortalDocumentBoard` (`components/documents/portal-document-board.tsx`), shared by
+  My Documents and Family Documents; `lib/documents/portal-board.ts` groups the files by category.
 - Cards: `Card`, `SectionCard` (icon tile, title, one action), `StatCard`,
   `FeatureBanner`, `ShortcutTiles`.
 - Actions: `Button`, `LinkButton`, `ArrowLink`, `QuickLinks`.

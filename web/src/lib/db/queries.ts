@@ -424,9 +424,9 @@ export async function getStudentDocuments() {
   const { data, error } = await db
     .from("documents")
     .select(
-      `id, title, category, mime_type, file_size_bytes, storage_key,
+      `id, title, category, mime_type, file_size_bytes,
        visibility_scope, created_at,
-       uploader:uploaded_by_user_id(first_name, last_name)`
+       uploaded_by_user_id, uploader:uploaded_by_user_id(first_name, last_name)`
     )
     .eq("firm_id", ctx.firmId)
     .eq("student_id", studentId)
@@ -692,10 +692,10 @@ export async function getParentDocuments() {
   let query = db
     .from("documents")
     .select(
-      `id, title, category, mime_type, file_size_bytes, storage_key,
+      `id, title, category, mime_type, file_size_bytes,
        visibility_scope, created_at, student_id,
        students(first_name, last_name),
-       uploader:uploaded_by_user_id(first_name, last_name)`
+       uploaded_by_user_id, uploader:uploaded_by_user_id(first_name, last_name)`
     )
     .eq("firm_id", ctx.firmId)
     .in("visibility_scope", ["family", "firm"])
