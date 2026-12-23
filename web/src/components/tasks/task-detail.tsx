@@ -2,7 +2,7 @@ import { LinkButton } from "@/components/ui/link-button";
 import { getTaskOwnerChoices } from "@/lib/actions/tasks";
 import { isStaffRole } from "@/lib/auth/resolve";
 import { TASK_STATUS_LABELS, taskPriorityLabel } from "@/lib/constants/tasks";
-import { DownloadButton } from "@/app/(student-portal)/student-documents/download-button";
+import { DownloadButton } from "@/components/documents/download-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
