@@ -1,3 +1,4 @@
+import type { ConversationRow } from "../messages/threads";
 import type { SeasonApplication } from "../applications/season";
 import { canPolishMeetingSummary } from "../auth/meeting-summary";
 import { requireEssayAiAccess } from "../auth/essay-ai";
@@ -441,6 +442,61 @@ export async function getStudentDocuments() {
   return data ?? [];
 }
 
+/**
+ * One portal conversation row per thread: the other people in it (never the
+ * viewer), the latest message and how many the viewer has not read.
+ */
+function toPortalConversations(
+  rows: { id: string }[],
+  viewerId: string
+): ConversationRow[] {
+  return rows.map((c) => {
+    const participants = (
+      (c as Record<string, unknown>).conversation_participants as Array<{
+        user_id: string;
+        users: { first_name: string; last_name: string };
+      }>
+    ) ?? [];
+    const messages = (
+      (c as Record<string, unknown>).messages as Array<{
+        id: string;
+        body: string;
+        sent_at: string;
+        sender_user_id: string;
+        message_reads: Array<{ user_id: string }> | null;
+        sender: { first_name: string; last_name: string };
+      }>
+    ) ?? [];
+
+    const latest = messages.length > 0
+      ? messages.reduce((newest, m) =>
+          m.sent_at > newest.sent_at ? m : newest
+        )
+      : null;
+
+    return {
+      id: c.id,
+      studentName: null,
+      people: participants
+        .filter((p) => p.user_id !== viewerId)
+        .map((p) => `${p.users.first_name} ${p.users.last_name}`),
+      latest: latest
+        ? {
+            body: latest.body,
+            senderName: latest.sender.first_name,
+            isMine: latest.sender_user_id === viewerId,
+            sentAt: latest.sent_at,
+          }
+        : null,
+      unreadCount: messages.filter(
+        (m) =>
+          m.sender_user_id !== viewerId &&
+          !(m.message_reads ?? []).some((r) => r.user_id === viewerId)
+      ).length,
+    };
+  });
+}
+
 export async function getStudentConversations() {
   const resolved = await resolveStudentForPortal();
   if (!resolved) return [];
@@ -471,54 +527,7 @@ export async function getStudentConversations() {
     return [];
   }
 
-  return (data ?? []).map((c) => {
-    const participants = (
-      (c as Record<string, unknown>).conversation_participants as Array<{
-        user_id: string;
-        users: { first_name: string; last_name: string };
-      }>
-    ) ?? [];
-    const messages = (
-      (c as Record<string, unknown>).messages as Array<{
-        id: string;
-        body: string;
-        sent_at: string;
-        sender_user_id: string;
-        message_reads: Array<{ user_id: string }> | null;
-        sender: { first_name: string; last_name: string };
-      }>
-    ) ?? [];
-
-    const lastMessage = messages.length > 0
-      ? messages.reduce((latest, m) =>
-          m.sent_at > latest.sent_at ? m : latest
-        )
-      : null;
-    const unreadCount = messages.filter(
-      (m) =>
-        m.sender_user_id !== ctx.dbUserId &&
-        !(m.message_reads ?? []).some((r) => r.user_id === ctx.dbUserId)
-    ).length;
-
-    return {
-      id: c.id,
-      conversation_type: c.conversation_type,
-      updated_at: c.updated_at,
-      participants: participants.map((p) => ({
-        userId: p.user_id,
-        name: `${p.users.first_name} ${p.users.last_name}`,
-      })),
-      lastMessage: lastMessage
-        ? {
-            body: lastMessage.body,
-            senderName: `${lastMessage.sender.first_name}`,
-            sentAt: lastMessage.sent_at,
-          }
-        : null,
-      messageCount: messages.length,
-      unreadCount,
-    };
-  });
+  return toPortalConversations(data ?? [], ctx.dbUserId);
 }
 
 // ---------------------------------------------------------------------------
@@ -729,7 +738,6 @@ export async function getParentConversations() {
     .from("conversations")
     .select(
       `id, conversation_type, visibility_scope, created_at, updated_at,
-       student_id, students(first_name),
        my_participation:conversation_participants!inner(user_id),
        conversation_participants(
          user_id,
@@ -749,54 +757,7 @@ export async function getParentConversations() {
     return [];
   }
 
-  return (data ?? []).map((c) => {
-    const participants = (
-      (c as Record<string, unknown>).conversation_participants as Array<{
-        user_id: string;
-        users: { first_name: string; last_name: string };
-      }>
-    ) ?? [];
-    const messages = (
-      (c as Record<string, unknown>).messages as Array<{
-        id: string;
-        body: string;
-        sent_at: string;
-        sender_user_id: string;
-        message_reads: Array<{ user_id: string }> | null;
-        sender: { first_name: string; last_name: string };
-      }>
-    ) ?? [];
-
-    const lastMessage = messages.length > 0
-      ? messages.reduce((latest, m) =>
-          m.sent_at > latest.sent_at ? m : latest
-        )
-      : null;
-    const unreadCount = messages.filter(
-      (m) =>
-        m.sender_user_id !== ctx.dbUserId &&
-        !(m.message_reads ?? []).some((r) => r.user_id === ctx.dbUserId)
-    ).length;
-
-    return {
-      id: c.id,
-      conversation_type: c.conversation_type,
-      updated_at: c.updated_at,
-      participants: participants.map((p) => ({
-        userId: p.user_id,
-        name: `${p.users.first_name} ${p.users.last_name}`,
-      })),
-      lastMessage: lastMessage
-        ? {
-            body: lastMessage.body,
-            senderName: `${lastMessage.sender.first_name}`,
-            sentAt: lastMessage.sent_at,
-          }
-        : null,
-      messageCount: messages.length,
-      unreadCount,
-    };
-  });
+  return toPortalConversations(data ?? [], ctx.dbUserId);
 }
 
 // ---------------------------------------------------------------------------
@@ -2899,7 +2860,7 @@ export async function getStaffForSelect() {
 /** Recent-activity cap for the staff inbox (fix plan 11.1). */
 export const CONVERSATIONS_WINDOW = 200;
 
-export async function getConversations(filters?: { search?: string }) {
+export async function getConversations(): Promise<ConversationRow[]> {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return [];
 
@@ -2942,7 +2903,7 @@ export async function getConversations(filters?: { search?: string }) {
     return [];
   }
 
-  let results = (data ?? []).map((c) => {
+  return (data ?? []).map((c) => {
     const student = (c as Record<string, unknown>).students as
       | { id: string; first_name: string; last_name: string }
       | undefined;
@@ -2975,36 +2936,24 @@ export async function getConversations(filters?: { search?: string }) {
 
     return {
       id: c.id,
-      conversation_type: c.conversation_type,
-      visibility_scope: c.visibility_scope,
-      created_at: c.created_at,
-      updated_at: c.updated_at,
-      student_name: student
+      audience: c.visibility_scope as string,
+      studentName: student
         ? `${student.first_name} ${student.last_name}`
         : null,
-      participants: participants.map(
-        (p) => `${p.users.first_name} ${p.users.last_name}`
-      ),
-      last_message: latest?.body ?? null,
-      last_message_at: latest?.sent_at ?? null,
-      last_sender: latest
-        ? `${latest.sender.first_name} ${latest.sender.last_name}`
+      people: participants
+        .filter((p) => p.user_id !== ctx.dbUserId)
+        .map((p) => `${p.users.first_name} ${p.users.last_name}`),
+      latest: latest
+        ? {
+            body: latest.body,
+            senderName: latest.sender.first_name,
+            isMine: latest.sender_user_id === ctx.dbUserId,
+            sentAt: latest.sent_at,
+          }
         : null,
-      unread_count: unreadCount,
+      unreadCount,
     };
   });
-
-  if (filters?.search) {
-    const term = filters.search.toLowerCase();
-    results = results.filter(
-      (c) =>
-        c.student_name?.toLowerCase().includes(term) ||
-        c.participants.some((p) => p.toLowerCase().includes(term)) ||
-        c.last_message?.toLowerCase().includes(term)
-    );
-  }
-
-  return results;
 }
 
 export async function getConversationMessages(conversationId: string) {
@@ -3061,6 +3010,7 @@ export async function getConversationMessages(conversationId: string) {
     id: conv.id,
     conversation_type: conv.conversation_type,
     visibility_scope: conv.visibility_scope,
+    student_id: student?.id ?? null,
     student_name: student
       ? `${student.first_name} ${student.last_name}`
       : null,

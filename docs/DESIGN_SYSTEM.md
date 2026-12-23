@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 22, 2026 (theme refresh, phases 1–2; interview polish).
+Living document. Last verified December 23, 2026 (theme refresh, phases 1–2; interview polish; messages).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -57,8 +57,9 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `tile-box` | A plain bordered box |
 | `card-head` | Applied by `CardHeader` when it is given an `icon`: icon tile, then the title row |
 | `thread-item` | A conversation in a message list (`data-active` marks the open one) |
-| `bubble`, `bubble-meta` | A message bubble and its timestamp (`data-mine` for the sender's own) |
-| `compose-bar` | The reply row under a thread |
+| `bubble` | A message bubble (`data-mine` for the sender's own) |
+| `day-divider` | The date between two days of messages |
+| `unread-count` | The unread count on a list row, matching the sidebar's |
 | `pane-empty` | A centered placeholder in an empty pane |
 | `stat-strip` | A row of small label-over-value figures inside a card (a `dl` of `div > dt + dd`) |
 | `detail-grid` | Facts about one record, label over value on soft insets (a `dl` of `div > dt + dd`); used by the task page and the meeting dialog |
@@ -102,6 +103,9 @@ and `Textarea` set from their `error` prop.
 - Actions: `Button`, `LinkButton`, `ArrowLink`, `QuickLinks`.
 - Status: `StatusChip`, `Badge`.
 - Lists: `DataTable`, `EmptyState`.
+- Messages pages: `MessageCenter` (`components/messages/message-center.tsx`) with
+  `useConversation`, shared by staff, students and families; `lib/messages/threads.ts` groups a
+  conversation by day and sender. Clock times use the viewer's own time zone (`useViewerTimezone`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
   My Tasks and Family Tasks; `buildPortalTaskBoard` (`lib/tasks/portal-board.ts`) groups the
   rows by due date on the firm's calendar.

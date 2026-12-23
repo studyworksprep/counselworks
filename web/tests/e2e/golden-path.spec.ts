@@ -1310,7 +1310,10 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // participants is dispatched via Inngest + Resend — asserted by the
     // unit/integration layers, not observable from the browser.)
     await counselor.goto("/messages");
-    await expect(counselor.getByText(replyBody).first()).toBeVisible();
+    await counselor.getByText(replyBody).first().click();
+    const thread = counselor.getByRole("log");
+    await expect(thread.getByText(messageBody)).toBeVisible();
+    await expect(thread.getByText(replyBody)).toBeVisible();
   });
 
   test("10. counselor builds a categorized college list with rounds; fit analysis renders", async () => {

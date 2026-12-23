@@ -270,19 +270,26 @@
     box-shadow: inset 3px 0 0 var(--color-primary-600);
   }
   .bubble {
-    @apply max-w-[80%] rounded-2xl rounded-bl-md bg-gray-100 px-4 py-2 text-sm text-gray-900;
+    @apply max-w-full rounded-2xl rounded-bl-md bg-gray-100 px-4 py-2.5 text-sm text-gray-900;
   }
   .bubble[data-mine="true"] {
     @apply rounded-bl-2xl rounded-br-md bg-primary-600 text-white;
   }
-  .bubble-meta {
-    @apply mt-1 text-[11px] text-gray-600;
+  .bubble[data-mine="true"] .link {
+    @apply text-white;
   }
-  .bubble[data-mine="true"] .bubble-meta {
-    @apply text-white/75;
+  /* A day between messages: the date on a hairline. */
+  .day-divider {
+    @apply flex items-center gap-3 text-xs font-semibold text-gray-600;
   }
-  .compose-bar {
-    @apply flex items-end gap-2 border-t border-gray-200 bg-canvas/60 p-3;
+  .day-divider::before,
+  .day-divider::after {
+    content: "";
+    @apply h-px flex-1 bg-gray-200;
+  }
+  /* Unread messages in a list row, matching the sidebar's count. */
+  .unread-count {
+    @apply inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white;
   }
   /* Centered placeholder inside an empty pane. */
   .pane-empty {
