@@ -118,53 +118,39 @@ export function similarColleges<T extends Campus>(source: Campus, candidates: re
   const activeField = field && matchedField(source, { field }) ? field : undefined;
   const fields = new Set(programsFor(source.scorecard_id, source.officialFacts));
   const options: Option<T>[] = [];
+  const seen = new Set([source.id]);
   for (const college of candidates) {
-    if (college.id === source.id || !college.scorecard_synced_at || college.excludedReasons.length || college.namedByStudent) continue;
+    if (seen.has(college.id) || !college.scorecard_synced_at || college.excludedReasons.length || college.namedByStudent) continue;
+    seen.add(college.id);
     const option = compare(source, college, fields, home, activeField);
     if (option) options.push(option);
   }
   const strength = (o: Option<T>) => o.similarity + Math.max(-4, Math.min(4, o.college.score / 8));
   options.sort((a, b) =>
-    a.college.unverifiedRequirements.length - b.college.unverifiedRequirements.length ||
     strength(b) - strength(a) ||
     a.college.name.localeCompare(b.college.name, "en") || a.college.id.localeCompare(b.college.id)
   );
 
-  // Don't trade a substantially better peer or fewer unresolved requirements
-  // just to show a third kind of difference.
+  // Reserve rare contrasts among similarly strong peers, then present them
+  // in strength order. Unresolved questions stay on the individual cards.
   const cutoff = options[2];
-  const peers = cutoff ? options.filter((o) =>
-    o.college.unverifiedRequirements.length < cutoff.college.unverifiedRequirements.length ||
-    (o.college.unverifiedRequirements.length === cutoff.college.unverifiedRequirements.length &&
-      strength(o) >= strength(cutoff) - 3)
-  ) : options;
-  // Fill the best-verified group before considering the next. Within a
-  // group, reserve a rare contrast for a campus that can illustrate it.
-  const selected = new Map<string, { college: T; label: Contrast; difference: string; shared: string[] }>();
-  const available = new Set<Contrast>(contrasts);
-  for (const count of new Set(peers.map((o) => o.college.unverifiedRequirements.length))) {
-    const group = peers.filter((o) => o.college.unverifiedRequirements.length === count);
-    const byContrast = [...available].map((label) => ({
-      label, choices: group.filter((o) => o.differences[label]),
-    })).sort((a, b) => a.choices.length - b.choices.length);
-    function pick(option: Option<T>, label: Contrast) {
-      available.delete(label);
-      selected.set(option.college.id, {
-        college: option.college, label, difference: option.differences[label]!, shared: option.shared,
-      });
-    }
-    for (const { label, choices } of byContrast) {
-      if (selected.size >= 3) break;
-      const choice = choices.find((o) => !selected.has(o.college.id));
-      if (choice) pick(choice, label);
-    }
-    for (const option of group) {
-      if (selected.size >= 3) break;
-      if (!selected.has(option.college.id)) pick(option, contrasts.find((label) => option.differences[label])!);
+  const peers = cutoff ? options.filter((o) => strength(o) >= strength(cutoff) - 3) : options;
+  const selected = new Map<string, Contrast>();
+  const byContrast = contrasts.map((label) => ({
+    label, choices: peers.filter((o) => o.differences[label]),
+  })).sort((a, b) => a.choices.length - b.choices.length);
+  for (const { label, choices } of byContrast) {
+    const choice = choices.find((o) => !selected.has(o.college.id));
+    if (choice) selected.set(choice.college.id, label);
+  }
+  for (const option of peers) {
+    if (selected.size >= 3) break;
+    if (!selected.has(option.college.id)) {
+      selected.set(option.college.id, contrasts.find((label) => option.differences[label])!);
     }
   }
-  return [...selected.values()].sort((a, b) =>
-    a.college.unverifiedRequirements.length - b.college.unverifiedRequirements.length ||
-    contrasts.indexOf(a.label) - contrasts.indexOf(b.label)
-  );
+  return peers.flatMap(({ college, shared, differences }) => {
+    const label = selected.get(college.id);
+    return label ? [{ college, label, difference: differences[label]!, shared }] : [];
+  });
 }

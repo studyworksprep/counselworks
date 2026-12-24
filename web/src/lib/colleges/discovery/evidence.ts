@@ -1,3 +1,4 @@
+import { opportunityLabel, proposeOpportunity } from "../opportunities";
 import { cdsFor, editionLabel } from "../cds";
 import {
   currentEdition, fresh, reportedMajor, sha256, sourceReviewRow,
@@ -59,7 +60,11 @@ function readSource(row: DiscoveryPublication, evidence = ""): OfficialSource | 
 export function buildObservation(campus: DiscoveryCampus, candidate: Candidate, page: DiscoveryPage, now = Date.now()) {
   const { unitId } = campus;
   if (!eligiblePage(unitId, page.url) || !currentEdition(candidate, now) || pageEdition(page) !== candidate.academicYear) return null;
-  const { title, summary, category, field, academicYear, evidence } = candidate;
+  const { title, summary, category, academicYear, evidence } = candidate;
+  // Category namespaces field_id. A tag change invalidates the revision
+  // exactly like a change in the academic field of a major.
+  const field = category === "campus" || category === "scholarship"
+    ? proposeOpportunity(category, evidence) : candidate.field;
   const source: OfficialSource = {
     id: discoveryId(unitId, page.url), unitId, url: page.url, title, summary, category,
     field: field ?? undefined, academicYear, evidence,
@@ -78,6 +83,12 @@ export function recheckObservation(row: DiscoveryCheck, page: DiscoveryPage | nu
   const source = readSource(row, row.evidence);
   if (!source || !row.context_digest) return null;
   const stamp = { checked_at: new Date(now).toISOString(), source_version: version(source) };
+  // An old approval with no tag stays untagged. A changed interpretation
+  // of a previously tagged quotation needs a new observation and review.
+  if (source.field && (source.category === "campus" || source.category === "scholarship") &&
+      proposeOpportunity(source.category, source.evidence) !== source.field) {
+    return { ...stamp, status: "changed", issue: "The cited evidence no longer supports this preference. Await new evidence." };
+  }
   if (!page) return { ...stamp, status: "unavailable", issue: "Couldn’t read the page. The next check will retry." };
   const passage = page.url === source.url && currentEdition(source, now) &&
     pageEdition(page) === source.academicYear && extractPassage(source, page.html);
@@ -96,7 +107,7 @@ export function discoveryReviewRows(checks: DiscoveryCheck[], reviews: Review[],
     if (!source) continue;
     const current = row.source_version === version(source) ? row : undefined;
     const item = sourceReviewRow(source, eligibleCampuses.get(source.unitId)!.name, current, decisions.get(source.id), now);
-    const matchingField = source.category === "major" ? fields.find((f) => f.id === source.field)?.label : undefined;
+    const matchingField = source.category === "major" ? fields.find((f) => f.id === source.field)?.label : opportunityLabel(source);
     result.push({ ...item, discovered: true, matchingField });
   }
   return result;

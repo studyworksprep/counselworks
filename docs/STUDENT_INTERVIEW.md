@@ -35,13 +35,22 @@ Every question now has one job. **Stage 1 builds the college list**; stage 2 gat
 
 ### How stage 1 answers build the list
 
-`list-profile.ts` reads the student's current, active `LIST_*` answers (never parent answers, outdated wordings, inactive branches, deferred/declined answers, or free text). `colleges/list-fit.ts` scores each catalog college and returns sourced lines with a status: **match / mismatch** (catalog data compared, ±8 nice to have, ±14 important, ±20 deal-breaker), **verify** (no catalog data yet: a named check for that college), **unknown** (the college is missing the value) or **flexible**. Weights are multiplied by the student's ranked priorities (1.5×, 1.25×, 1.1×). Reputation and career-outcome priorities add a rank or 10-year-earnings bonus.
+Phase 11 adds examples and guidance alongside the existing questions. Students can choose up to three priorities in order, move a choice up or clear it. The remaining choices close any gaps. Each choice explains how Explore can use it. The saved order uses the existing answer format.
 
-| Scored now (catalog data) | Checked per college until the data exists |
+`list-profile.ts` reads current, active student `LIST_*` answers. Parent responses, older wordings, inactive branches, deferred and declined answers supply no preferences. An unsure answer contributes no choices. Free text can clarify a research question, but it never generates points or exclusions.
+
+`colleges/list-fit.ts` records each comparison against the answer ID, version and revision. A **match** or **mismatch** carries points according to the answer’s importance and the strength of the evidence. **Verify**, **unknown** and **flexible** carry zero points. Missing evidence never lowers the score or moves a college to a later group. See [personal fit in Phase 11](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11) for weights, partial credit and examples.
+
+| Evidence that can influence fit | What still needs research |
 | --- | --- |
-| Reported bachelor’s programs, size bands, campus setting and city size, preferred and avoided regions, weather (approximate, by state), public/private and in-state public (family home state), average net price, [CDS section sizes and first-year aid evidence](./CDS_REFRESH.md), city/outdoors Saturday picks | Unconfirmed fields, direct admission when the relevant major is unconfirmed, class discussion and faculty access, personal aid, academic workload, college-town life, distance from home, Greek life, sports, housing, student body, support services, special programs, activities |
+| Reported bachelor’s programs and reviewed university majors, with partial credit across several fields | Unconfirmed fields. Entry policies remain application research even when major availability is unknown. |
+| Enrollment, setting and city size, regions, public or private status and in-state public status | Travel time, college-town life and local climate. State climate estimates can support a preference only. |
+| [CDS section sizes and first-year aid](./CDS_REFRESH.md), comparable average net price and specific merit awards | Discussion formats, faculty access, academic workload, award eligibility and personal cost. Public net prices require matching known home and campus states. |
+| [Published university evidence](./COLLEGE_SOURCES.md) of a selected activity or event | Campus culture, housing, Greek life, varsity teams, student body, services and special programs. A single example cannot settle a requirement. |
 
-A college is **excluded** only when it is ruled out by the student or a deal-breaker contradicts known catalog data; unknown data never excludes or penalizes. Excluded colleges are summarized by reason on the recommendations page, with the best-scoring ones listed and addable. Colleges the student names always appear, badged. Students with only v2 answers keep the earlier v2 scoring until they answer the new stage 1.
+The priority adjustment applies once to the strongest match and once to the strongest difference in a ranked area. Ranking career can add points for graduation and earnings. Reputation and unsupported preferences guide research only. Students and counselors can expand the priority breakdown for a college to see the adjustment already included in its score.
+
+A rule-out or known deal-breaker conflict excludes a college from recommendations. Counselors can review the reasons, all named exclusions and up to ten other high-scoring exclusions. Students who have only v2 answers retain the earlier staff scoring path described below.
 
 ## Interview v4: essay material, boundaries and the parent interview (migration 00074)
 
@@ -96,19 +105,19 @@ again on submission. Parent and staff routes do not expose this student view.
 Explore, the interview picker, and staff recommendations read all pages of
 the catalog with a unique ordering. Search includes unsynced schools and uses
 the same aliases in Explore and the interview. Explore pages results 20 at a
-time after sorting. Both recommendation views rank synced colleges using the
-student's academic profile, stage 1 choices, and the existing score and ranking
-bonuses. Parent responses, staff notes and admission odds do not affect fit.
+time after sorting. Both recommendation views use synced colleges, structured stage 1 choices
+and supporting academic profile data. Publisher rankings, parent responses,
+staff notes and admission odds do not affect fit.
 
 A known requirement conflict or explicit rule-out removes a school from the
 suggestions but remains visible on direct search. Reported bachelor’s programs
-can resolve matching fields for the stated year. A confirmed major that triggered
-the direct admission question defers entry details to application research.
+can resolve matching fields for the stated year. Explore leaves direct admission to
+application research and never creates a second check for entry policy.
 A [reviewed university source](COLLEGE_SOURCES.md) can fill a missing major.
 Related subjects and historical degrees alone leave the check open. Explore groups unresolved
 requirements in one disclosure. A page-level reminder covers written deal-breakers.
 No filters are inferred from written text.
-Named schools are retained within their group unless excluded or already listed.
+Eligible named schools appear first, followed by other suggestions in score order.
 
 From a college card the student can suggest the college to their counselor with
 an optional note. Suggestions live in `student_college_suggestions`:
@@ -144,11 +153,11 @@ Predictable branches:
 
 An earlier follow-up stays readable/editable in review if the trigger changes. It does not affect current matching/context while inactive. Deferred/declined and legacy skipped/discussion topics stay out of AI sources and suggested questionnaire topics. An answered preference with the **new** discussion checkbox remains available under its existing source permissions.
 
-## College matching and data gaps
+## Earlier v2 matching and historical data gaps
 
-Read-only production audit on November 17, 2026: all 250 catalog rows have size, normalized setting and institution type; only 25 have a state. State comparisons therefore remain unknown for the other 225; this migration does not invent or backfill locations. Local seed rows do not have the same coverage, so browser fixtures provide explicit college attributes.
+The November 17, 2026 production audit found size, normalized setting and institution type on all 250 colleges in that snapshot. Only 25 had a state. The other 225 stayed unknown for state comparisons. Browser fixtures supply explicit college attributes because seed coverage differs.
 
-The actual catalog stores Scorecard `undergraduate_size`, normalized `locale_type` (City/Suburb/Town/Rural), state and ownership type. `getCollegeRecommendations` now uses authorized current **student** responses and `scoreCollegeWithInterview`; it never writes interview values into manually maintained profiles.
+When no current Stage 1 list answers exist, staff recommendations fall back to `scoreCollegeWithInterview` and the earlier profile rules. The table below describes that fallback. Interview values never overwrite manually maintained profiles.
 
 | Question / options | College field and rule | Ranking effect |
 | --- | --- | --- |
@@ -160,7 +169,7 @@ The actual catalog stores Scorecard `undergraduate_size`, normalized `locale_typ
 | FIT_DISTANCE; FIT_FRIDAY; FIT_COMMUNITY; FIT_LEARNING; FIT_ACTIVITIES | Travel, social life, belonging, teaching and activities need research | No ranking effect |
 | FIT_AID; P3; A3; J2; P2 and their short follow-ups | Costs/aid, services, programs, practical limits and tradeoffs need direct verification | No ranking effect |
 
-For a supported direct preference, an available matching attribute adds 8 points for a flexible preference, 14 for important, or 20 for a requirement; a mismatch subtracts the same amount. Multi-select means any selected option can match. An explicit no-preference choice adds no weight. Unknown attributes add/subtract nothing and requirements remain unverified. Known requirement mismatches are listed after other candidates, with explicit explanations; they are not silently hidden. Existing academic, graduation and ranking signals remain, and average net price is labeled as an aggregate rather than a personal aid offer.
+For a supported direct preference, an available matching attribute adds 8 points for a flexible preference, 14 for important, or 20 for a requirement; a mismatch subtracts the same amount. Multi-select means any selected option can match. An explicit no-preference choice adds no weight. Unknown attributes add/subtract nothing and requirements remain unverified. This fallback orders candidates by fewest known requirement mismatches, then by score. Academic and graduation signals remain. The older U.S. News fields no longer add points. Average net price is a campus aggregate.
 
 An answered interview state/type choice supplies that criterion during scoring so it is not counted twice with the old profile. A disjoint manual profile value is flagged for confirmation, and the profile is unchanged. Uncertain/deferred/declined choices supply no preference. Scenarios do not imply personality, campus setting or a firm requirement. The counselor summary exposes priorities, requirements, flexibility, uncertainty, separate parent observations and research gaps. Parent-facing summaries receive only their currently authorized sources; the full ranking interface remains staff-only.
 

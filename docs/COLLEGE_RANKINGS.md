@@ -1,6 +1,14 @@
 # College rankings and annual review
 
-Phase 8B starts with versioned, public snapshots on the server, following the [IPEDS refresh](./IPEDS_REFRESH.md) model. It requires no migration, live publisher requests on page views or new privileges. The student profile and comparison and the existing authorized student, family and staff workspaces use the same campus evidence. Search cards, recommendations, fit weights and the older U.S. News columns are unchanged. The old seed lacks a confirmed edition and tie flags, so it cannot supply this feature.
+Phase 8B introduced versioned public snapshots on the server, following the [IPEDS refresh](./IPEDS_REFRESH.md) model. Profiles, comparisons and authorized student, family and staff workspaces read the same campus evidence without live publisher requests.
+
+## Reading the Phase 11 panel
+
+**Rankings and methods** lists the current published results for the campus. **How to read this rank** explains the measure and links to the source table. **Earlier editions** preserves each year’s comparison group. **Look up rankings on publisher sites** surfaces direct links above **Compare ranking methods**, where each publisher’s guide expands separately. The compact workspace shows the same links inside **College rankings and methods**. Side-by-side comparisons show campus results and their methods.
+
+For example, Emory University (UNITID 139658) has one current numeric result in the snapshot. NSF reports $1,283,202,000 in research spending for FY 2025, placing Emory 30th of 934. Its FY 2024 result, 29th of 925, appears in history. Research spending alone cannot establish undergraduate teaching quality. Emory also has five publisher links covering Washington Monthly, U.S. News, Money and two Niche guides, including computer science. Those editions are configured for links and methods only.
+
+Rankings and reputation contribute no [personal fit points](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11), even when the student ranks reputation first. The separate legacy U.S. News fields lack a confirmed edition and tie information. They supply neither a result in this panel nor a score bonus in the earlier staff fallback.
 
 ## What can be published
 
@@ -9,6 +17,12 @@ Phase 8B starts with versioned, public snapshots on the server, following the [I
 - **Public** requires a reuse source, attribution, a verified field size and approved data. Include only exact IPEDS UNITIDs. Preserve the original ranks, ties, ranges, estimates and field sizes even when the campus roster is smaller. Results are shown only when a current entry exists. Individual earlier editions can be expanded with their own methods.
 - **Link only** supports an editorial explanation and links to a publisher's list and method. It cannot include rank rows. The Niche computer science guide appears only for schools reporting CIP 11.0701. Guide availability makes no claim that a publisher ranked the college.
 - Never commit proprietary data files, credentials or contracts. Before adding licensed results, establish permitted audiences, storage, historical retention, display terms, corrections and deletion at expiry. A limited license needs separate restricted storage and access checks. The current public snapshot path only supports data approved for indefinite redistribution. No source contributes to an aggregate rank.
+
+### U.S. News intake
+
+The [third-party scraper](https://github.com/kaijchang/USNews-College-Scraper) illustrates search response fields, including a display rank and ties. The sample lacks a verified edition and exact campus IDs. Keep it out of the import path. A business reputation score cannot substitute for an undergraduate business rank.
+
+Request an edition-specific export or supported feed from the publisher and confirm display rights for students, families and staff. Record the category, program when applicable, display rank or band, ties, cohort size, source and methodology. Resolve campuses to verified UNITIDs before publication. Quarantine ambiguous campuses and missing editions for review. Check corrections during the year and keep expired results out of the current view.
 
 ## Current coverage
 
