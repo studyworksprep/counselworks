@@ -238,7 +238,7 @@ BEGIN
 END
 $$;
 
--- 00084: a conversation filed under a student is listed as about them, and
+-- 00085: a conversation filed under a student is listed as about them, and
 -- no one can link a conversation to another firm's student.
 INSERT INTO conversations (id, firm_id, student_id, family_id, conversation_type,
                            visibility_scope, created_by_user_id)

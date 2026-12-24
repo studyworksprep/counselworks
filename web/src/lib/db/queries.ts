@@ -762,7 +762,7 @@ export async function getParentConversations() {
 
   const rows = toPortalConversations(data ?? [], ctx.dbUserId);
   if (students.length < 2) return rows;
-  // Conversations from before migration 00084 carry no family_id. A parent's
+  // Conversations from before migration 00085 carry no family_id. A parent's
   // were filed under one child without asking, so they get no label rather
   // than a wrong one.
   return rows.map((row, i) => ({
