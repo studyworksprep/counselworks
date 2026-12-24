@@ -181,6 +181,22 @@ async function getOwnStudentId(
   return data?.id ?? null;
 }
 
+async function isFamilyMember(
+  db: SupabaseClient,
+  ctx: ActorContext,
+  familyId: string
+): Promise<boolean> {
+  const { data } = await db
+    .from("family_members")
+    .select("id")
+    .eq("firm_id", ctx.firmId)
+    .eq("family_id", familyId)
+    .eq("user_id", ctx.dbUserId)
+    .limit(1)
+    .maybeSingle();
+  return !!data;
+}
+
 /** Student IDs of the families this parent belongs to. */
 async function getFamilyStudentIds(
   db: SupabaseClient,
@@ -361,7 +377,7 @@ export async function requireDocumentAccess(
 ): Promise<AuthorizedDocument> {
   const { data: doc } = await db
     .from("documents")
-    .select("id, storage_key, student_id, visibility_scope")
+    .select("id, storage_key, student_id, family_id, visibility_scope")
     .eq("id", documentId)
     .eq("firm_id", ctx.firmId)
     .is("archived_at", null)
@@ -369,11 +385,13 @@ export async function requireDocumentAccess(
 
   if (!doc) throw new AuthorizationError("Document not found");
 
-  const relationship = await resolveStudentRelationship(
-    db,
-    ctx,
-    doc.student_id
-  );
+  // A household document names a family instead of a student. Its parents
+  // already see it in Family Documents, so they may open it too.
+  const relationship =
+    !doc.student_id && doc.family_id && ctx.role === "parent_guardian" &&
+    (await isFamilyMember(db, ctx, doc.family_id))
+      ? "family_parent"
+      : await resolveStudentRelationship(db, ctx, doc.student_id);
   if (!documentReadAllowed(doc.visibility_scope, relationship)) {
     throw new AuthorizationError("Document not found");
   }

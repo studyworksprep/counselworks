@@ -1,48 +1,17 @@
 "use client";
-import { TaskReference, MessageBody } from "@/components/messages/task-reference";
 
-import { useState, useTransition, useRef, useEffect } from "react";
-import { format, parseISO } from "date-fns";
+import { useEffect, useState, useTransition } from "react";
 import { PageShell } from "@/components/layout/page-shell";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
+import { MessageCenter } from "@/components/messages/message-center";
+import { TaskReference } from "@/components/messages/task-reference";
+import { useConversation } from "@/components/messages/use-conversation";
 import { Modal } from "@/components/modals/modal";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Icon } from "@/components/ui/icon";
 import { Alert } from "@/components/ui/alert";
-import { useRouter } from "next/navigation";
-import { humanizeToken } from "@/lib/utils";
-import {
-  createConversation,
-  sendMessage,
-  loadConversationMessages,
-  listClientParticipants,
-} from "@/lib/actions/messages";
-import {
-  AttachmentChips,
-  AttachFileButton,
-} from "@/components/messages/attachments";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-interface ConversationSummary {
-  id: string;
-  conversation_type: string;
-  visibility_scope: string;
-  created_at: string;
-  updated_at: string;
-  student_name: string | null;
-  participants: string[];
-  last_message: string | null;
-  last_message_at: string | null;
-  last_sender: string | null;
-  unread_count: number;
-}
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { createConversation, listClientParticipants } from "@/lib/actions/messages";
+import type { ConversationRow } from "@/lib/messages/threads";
 
 interface ClientParticipant {
   id: string;
@@ -50,39 +19,18 @@ interface ClientParticipant {
   role: "student" | "parent";
 }
 
-interface Message {
-  id: string;
-  body: string;
-  sent_at: string;
-  edited_at: string | null;
-  sender_id: string;
-  sender_name: string;
-  is_mine: boolean;
-  attachments?: { id: string; title: string }[];
-}
+const CLIENT_ROLE_LABELS: Record<ClientParticipant["role"], string> = {
+  student: "Student",
+  parent: "Parent",
+};
 
-interface ConversationDetail {
-  id: string;
-  conversation_type: string;
-  visibility_scope: string;
-  student_name: string | null;
-  participants: { id: string; name: string }[];
-  messages: Message[];
-  current_user_id: string;
-}
-
-// ---------------------------------------------------------------------------
-// New Conversation Modal
-// ---------------------------------------------------------------------------
 function NewConversationModal({
-  open,
   onClose,
   students,
   staff,
   onCreated,
   initialMessage = "",
 }: {
-  open: boolean;
   onClose: () => void;
   students: { id: string; name: string }[];
   staff: { id: string; name: string }[];
@@ -98,10 +46,12 @@ function NewConversationModal({
   function handleStudentChange(studentId: string) {
     setClients([]);
     setCheckedClients(new Set());
+    setError(null);
     if (!studentId) return;
     startLoadingClients(async () => {
       const result = await listClientParticipants(studentId);
-      if (!("error" in result)) setClients(result.clients);
+      if ("error" in result) setError(result.error ?? "Portal accounts didn't load");
+      else setClients(result.clients);
     });
   }
 
@@ -139,7 +89,7 @@ function NewConversationModal({
 
   return (
     <Modal
-      open={open}
+      open
       onClose={onClose}
       title="New Conversation"
       description="Start a conversation with staff or about a student"
@@ -150,6 +100,7 @@ function NewConversationModal({
         )}
 
         <Select
+          id="new-conversation-student"
           name="student_id"
           label="Related Student"
           placeholder="None"
@@ -158,20 +109,19 @@ function NewConversationModal({
         />
 
         <Select
+          id="new-conversation-staff"
           name="participant_ids"
           label="Add Staff Participant"
           placeholder="Select staff member"
           options={staff.map((s) => ({ value: s.id, label: s.name }))}
         />
 
-        <div>
-          <label className="field-label">
-            Client Participants
-          </label>
+        <fieldset>
+          <legend className="field-label">Client Participants</legend>
           {loadingClients ? (
-            <p className="text-xs text-gray-500">Loading portal accounts…</p>
+            <p className="text-xs text-gray-600">Loading portal accounts…</p>
           ) : clients.length === 0 ? (
-            <p className="text-xs text-gray-500">
+            <p className="inset text-xs text-gray-600">
               Select a student to message them or their parents. Only
               household members with an <span className="font-medium">active
               portal account</span> can join a conversation — invite the rest
@@ -191,27 +141,27 @@ function NewConversationModal({
                     onChange={() => toggleClient(c.id)}
                   />
                   {c.name}
-                  <Badge variant="default">{c.role}</Badge>
+                  <Badge variant="default">{CLIENT_ROLE_LABELS[c.role]}</Badge>
                 </label>
               ))}
             </div>
           )}
-          <p className="mt-2 rounded-md bg-primary-50 px-2.5 py-1.5 text-xs font-medium text-primary-700">
-            Audience after sending: {audience}
-          </p>
-        </div>
+          <p className="callout callout-info mt-3">{audience}</p>
+        </fieldset>
 
         <div>
-          <label className="field-label">
+          <label htmlFor="new-conversation-message" className="field-label">
             Message *
           </label>
           <TaskReference body={initialMessage} />
           <textarea
+            id="new-conversation-message"
             name="message"
             defaultValue={initialMessage}
             required
             rows={3}
-            placeholder="Type your message..." className="field"
+            placeholder="Write a message..."
+            className="field"
           />
         </div>
 
@@ -228,106 +178,17 @@ function NewConversationModal({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Thread List Item
-// ---------------------------------------------------------------------------
-function ThreadItem({
-  convo,
-  isActive,
-  onClick,
-}: {
-  convo: ConversationSummary;
-  isActive: boolean;
-  onClick: () => void;
-}) {
-  const label =
-    convo.student_name ??
-    convo.participants.slice(0, 2).join(", ") ??
-    "Conversation";
-
-  return (
-    <button
-      onClick={onClick}
-      className="thread-item"
-      data-active={isActive}
-      aria-current={isActive ? "true" : undefined}
-    >
-      <Avatar firstName={label.split(" ")[0] ?? ""} lastName={label.split(" ").slice(1).join(" ")} size="sm" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
-          <span
-            className={`truncate text-sm text-gray-900 ${
-              convo.unread_count > 0 ? "font-bold" : "font-medium"
-            }`}
-          >
-            {label}
-          </span>
-          {convo.unread_count > 0 && (
-            <Badge variant="primary" className="flex-shrink-0">
-              {convo.unread_count}
-            </Badge>
-          )}
-          {convo.last_message_at && (
-            <span className="meta flex-shrink-0">
-              {format(parseISO(convo.last_message_at), "MMM d")}
-            </span>
-          )}
-        </span>
-        {convo.last_message && (
-          <span className="mt-0.5 block truncate text-xs text-gray-600">
-            {convo.last_sender && (
-              <span className="font-medium">{convo.last_sender.split(" ")[0]}: </span>
-            )}
-            {convo.last_message}
-          </span>
-        )}
-        <Badge variant="default" className="mt-1">
-          {humanizeToken(convo.conversation_type)}
-        </Badge>
-      </span>
-    </button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Message Bubble
-// ---------------------------------------------------------------------------
-function MessageBubble({ message }: { message: Message }) {
-  return (
-    <div
-      className={`flex ${message.is_mine ? "justify-end" : "justify-start"} mb-3`}
-    >
-      <div className="bubble" data-mine={message.is_mine}>
-        {!message.is_mine && (
-          <p className="text-xs font-medium mb-0.5 opacity-70">
-            {message.sender_name}
-          </p>
-        )}
-        <MessageBody body={message.body} />
-        <AttachmentChips
-          attachments={message.attachments}
-          mine={message.is_mine}
-        />
-        <p className="bubble-meta">
-          {format(parseISO(message.sent_at), "h:mm a")}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
 export function MessagesClient({
   conversations,
+  timezone,
   students,
   staff,
   capped = false,
   initialConversationId = null,
   initialMessage = "",
 }: {
-  conversations: ConversationSummary[];
+  conversations: ConversationRow[];
+  timezone: string;
   students: { id: string; name: string }[];
   staff: { id: string; name: string }[];
   /** True when the recent-activity window was hit (fix plan 11.1). */
@@ -336,287 +197,55 @@ export function MessagesClient({
   initialConversationId?: string | null;
   initialMessage?: string;
 }) {
-  const [showNewModal, setShowNewModal] = useState(!!initialMessage);
-  const [search, setSearch] = useState("");
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<ConversationDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [messageText, setMessageText] = useState("");
-  const [, startTransition] = useTransition();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
+  const conversation = useConversation();
+  const { open } = conversation;
+  const [showNew, setShowNew] = useState(!!initialMessage);
 
-  // Deep-link open (fix plan 11.3): quick-find lands on /messages?c=<id>.
-  // Deferred so the async load never sets state synchronously in-effect.
+  // Deferred so opening never sets state synchronously in the effect.
   useEffect(() => {
     if (!initialConversationId) return;
-    const t = setTimeout(() => {
-      setActiveId(initialConversationId);
-      setLoadingDetail(true);
-      loadConversationMessages(initialConversationId).then((data) => {
-        setDetail(data);
-        setLoadingDetail(false);
-      });
-    }, 0);
+    const t = setTimeout(() => void open(initialConversationId), 0);
     return () => clearTimeout(t);
-  }, [initialConversationId]);
-
-  // Light polling: refresh the thread list and the open conversation so
-  // incoming replies appear without a manual reload.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      router.refresh();
-      if (activeId) {
-        loadConversationMessages(activeId).then((data) => {
-          if (data) setDetail(data);
-        });
-      }
-    }, 20000);
-    return () => clearInterval(interval);
-  }, [activeId, router]);
-
-  const filtered = search
-    ? conversations.filter(
-        (c) =>
-          c.student_name?.toLowerCase().includes(search.toLowerCase()) ||
-          c.participants.some((p) =>
-            p.toLowerCase().includes(search.toLowerCase())
-          ) ||
-          c.last_message?.toLowerCase().includes(search.toLowerCase())
-      )
-    : conversations;
-
-  async function loadConversation(id: string) {
-    setActiveId(id);
-    setLoadingDetail(true);
-    const data = await loadConversationMessages(id);
-    setDetail(data);
-    setLoadingDetail(false);
-  }
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [detail?.messages.length]);
-
-  function handleSend() {
-    if (!activeId || !messageText.trim()) return;
-    const body = messageText;
-    setMessageText("");
-
-    // Optimistic: add message locally
-    if (detail) {
-      setDetail({
-        ...detail,
-        messages: [
-          ...detail.messages,
-          {
-            id: `temp-${Date.now()}`,
-            body,
-            sent_at: new Date().toISOString(),
-            edited_at: null,
-            sender_id: detail.current_user_id,
-            sender_name: "You",
-            is_mine: true,
-          },
-        ],
-      });
-    }
-
-    startTransition(async () => {
-      await sendMessage(activeId, body);
-      // Reload to get server-confirmed message
-      const data = await loadConversationMessages(activeId);
-      setDetail(data);
-    });
-  }
+  }, [initialConversationId, open]);
 
   return (
     <PageShell
       title="Messages"
-      description="Communicate with students, parents, and staff"
+      description="Conversations with students, parents and your team."
       actions={
-        <Button icon="add" onClick={() => setShowNewModal(true)}>New Conversation</Button>
+        <Button icon="add" onClick={() => setShowNew(true)}>
+          New Conversation
+        </Button>
       }
     >
-      <div
-        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
-        style={{ minHeight: "calc(100vh - 200px)" }}
-      >
-        {/* Thread List */}
-        <div className="lg:col-span-4">
-          <Card className="h-full flex flex-col">
-            <div className="border-b border-gray-200 p-4">
-              <Input
-                placeholder="Search conversations..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {filtered.length === 0 ? (
-                <CardContent>
-                  <EmptyState
-                    icon={<Icon name="messages" className="h-6 w-6" />}
-                    title="No conversations"
-                    description="Start a new conversation to message students, parents, or staff."
-                    actionLabel="New Conversation"
-                    onAction={() => setShowNewModal(true)}
-                  />
-                </CardContent>
-              ) : (
-                <>
-                  {filtered.map((c) => (
-                    <ThreadItem
-                      key={c.id}
-                      convo={c}
-                      isActive={activeId === c.id}
-                      onClick={() => loadConversation(c.id)}
-                    />
-                  ))}
-                  {capped && (
-                    <p className="px-4 py-3 text-center text-xs text-gray-500">
-                      Showing the {conversations.length} most recent
-                      conversations. Older threads aren&apos;t listed — open a
-                      student or family to reach theirs.
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          </Card>
-        </div>
-
-        {/* Active Conversation */}
-        <div className="lg:col-span-5">
-          <Card className="h-full flex flex-col">
-            {!activeId ? (
-              <p className="pane-empty">Select a conversation to view messages</p>
-            ) : loadingDetail ? (
-              <p className="pane-empty">Loading...</p>
-            ) : detail ? (
-              <>
-                {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-4">
-                  {detail.messages.length === 0 ? (
-                    <p className="text-sm text-gray-500 text-center mt-8">
-                      No messages yet
-                    </p>
-                  ) : (
-                    detail.messages.map((msg) => (
-                      <MessageBubble key={msg.id} message={msg} />
-                    ))
-                  )}
-                  <div ref={messagesEndRef} />
-                </div>
-
-                {/* Compose */}
-                <div className="compose-bar">
-                  <div className="flex flex-1 gap-2">
-                    <input
-                      value={messageText}
-                      onChange={(e) => setMessageText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSend();
-                        }
-                      }}
-                      placeholder="Type a message..."
-                      className="flex-1 control"
-                    />
-                    <AttachFileButton
-                      conversationId={activeId}
-                      caption={messageText}
-                      onSent={() => {
-                        setMessageText("");
-                        if (activeId) {
-                          loadConversationMessages(activeId).then((data) => {
-                            if (data) setDetail(data);
-                          });
-                        }
-                      }}
-                    />
-                    <Button icon="send" onClick={handleSend} size="sm">
-                      Send
-                    </Button>
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </Card>
-        </div>
-
-        {/* Detail Panel */}
-        <div className="lg:col-span-3">
-          <Card className="h-full">
-            <CardContent>
-              {detail ? (
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="eyebrow mb-1">
-                      Type
-                    </h3>
-                    <Badge variant="default">
-                      {humanizeToken(detail.conversation_type)}
-                    </Badge>
-                  </div>
-
-                  {detail.student_name && (
-                    <div>
-                      <h3 className="eyebrow mb-1">
-                        Student
-                      </h3>
-                      <p className="text-sm text-gray-600">
-                        {detail.student_name}
-                      </p>
-                    </div>
-                  )}
-
-                  <div>
-                    <h3 className="eyebrow mb-1">
-                      Participants
-                    </h3>
-                    {detail.participants.length === 0 ? (
-                      <p className="text-sm text-gray-500">None</p>
-                    ) : (
-                      <ul className="space-y-1">
-                        {detail.participants.map((p) => (
-                          <li key={p.id} className="text-sm text-gray-600">
-                            {p.name}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="eyebrow mb-1">
-                      Messages
-                    </h3>
-                    <p className="text-sm text-gray-600">
-                      {detail.messages.length} message
-                      {detail.messages.length !== 1 && "s"}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-center text-sm text-gray-500">
-                  Conversation details will appear here
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      <NewConversationModal
-        initialMessage={initialMessage}
-        open={showNewModal}
-        onClose={() => setShowNewModal(false)}
-        students={students}
-        staff={staff}
-        onCreated={(id) => loadConversation(id)}
+      <MessageCenter
+        rows={conversations}
+        conversation={conversation}
+        timezone={timezone}
+        staff
+        footnote={
+          capped
+            ? `Showing the ${conversations.length} most recent conversations. Use quick find to reach an older one.`
+            : undefined
+        }
+        empty={{
+          title: "No conversations",
+          description: "Start a conversation with a student, a parent or someone on your team.",
+          actionLabel: "New Conversation",
+          onAction: () => setShowNew(true),
+        }}
       />
+
+      {/* Mounted per use, so a reopened form never keeps the last one's people. */}
+      {showNew && (
+        <NewConversationModal
+          initialMessage={initialMessage}
+          onClose={() => setShowNew(false)}
+          students={students}
+          staff={staff}
+          onCreated={(id) => void open(id)}
+        />
+      )}
     </PageShell>
   );
 }

@@ -52,6 +52,7 @@ export const ICONS = {
   upload: Glyphs.UploadIcon,
   download: Glyphs.DownloadIcon,
   send: Glyphs.SendIcon,
+  attach: Glyphs.PaperclipIcon,
   email: Glyphs.EnvelopeIcon,
   preview: Glyphs.EyeIcon,
   next: Glyphs.ArrowRightIcon,

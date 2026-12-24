@@ -1,6 +1,7 @@
 import {
   getTaskHelpDraft,
   getConversations,
+  getFirmTimezone,
   getStudentsForSelect,
   getStaffForSelect,
   CONVERSATIONS_WINDOW,
@@ -13,16 +14,19 @@ interface Props {
 
 export default async function MessagesPage({ searchParams }: Props) {
   const { c, task } = await searchParams;
-  const [conversations, students, staff] = await Promise.all([
+  const [conversations, students, staff, timezone, draft] = await Promise.all([
     getConversations(),
     getStudentsForSelect(),
     getStaffForSelect(),
+    getFirmTimezone(),
+    getTaskHelpDraft(task),
   ]);
 
   return (
     <MessagesClient
       conversations={conversations}
-      initialMessage={await getTaskHelpDraft(task)}
+      timezone={timezone ?? "America/New_York"}
+      initialMessage={draft}
       students={students}
       staff={staff}
       capped={conversations.length >= CONVERSATIONS_WINDOW}

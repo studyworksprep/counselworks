@@ -1,316 +1,176 @@
 "use client";
-import { TaskReference, MessageBody } from "@/components/messages/task-reference";
 
-import { useState, useTransition, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { useState, useTransition } from "react";
+import { PageShell } from "@/components/layout/page-shell";
+import { MessageCenter } from "@/components/messages/message-center";
+import { TaskReference } from "@/components/messages/task-reference";
+import { useConversation } from "@/components/messages/use-conversation";
 import { Modal } from "@/components/modals/modal";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { createPortalConversation } from "@/lib/actions/messages";
+import { cn } from "@/lib/utils";
 import {
-  loadConversationMessages,
-  sendMessage,
-  createPortalConversation,
-} from "@/lib/actions/messages";
-import { formatDateTime } from "@/lib/utils";
-import {
-  AttachmentChips,
-  AttachFileButton,
-} from "@/components/messages/attachments";
+  WHOLE_FAMILY,
+  messageRecipients,
+  parseSubjects,
+  type FamilyMessageOptions,
+} from "@/lib/messages/family-subjects";
+import { joinNames, type ConversationRow } from "@/lib/messages/threads";
 
-interface Conversation {
-  id: string;
-  conversation_type: string;
-  updated_at: string;
-  participants: { userId: string; name: string }[];
-  lastMessage: {
-    body: string;
-    senderName: string;
-    sentAt: string;
-  } | null;
-  messageCount: number;
-  unreadCount: number;
-}
-
-interface Message {
-  id: string;
-  body: string;
-  sent_at: string;
-  sender_id: string;
-  sender_name: string;
-  is_mine: boolean;
-  attachments?: { id: string; title: string }[];
-}
+const START_LABEL = "Message your counselor";
 
 /**
- * Shared student/family portal messaging surface: participant-scoped thread
- * list with unread badges, a reply thread, portal-initiated conversations,
- * and light polling so counselor replies appear without a manual reload.
+ * For a parent of several children: any number of them, or the whole family.
+ * Names the counselors the message will reach, since siblings may have
+ * different ones.
  */
-export function PortalMessages({
-  conversations,
-  emptyText,
-  initialMessage = "",
+function SubjectPicker({
+  family,
+  chosen,
+  onChange,
 }: {
-  conversations: Conversation[];
-  emptyText: string;
-  initialMessage?: string;
+  family: FamilyMessageOptions;
+  chosen: string[];
+  onChange: (chosen: string[]) => void;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [loadingMessages, setLoadingMessages] = useState(false);
-  const [messageText, setMessageText] = useState("");
-  const [isSending, startSending] = useTransition();
-  const [showNewModal, setShowNewModal] = useState(!!initialMessage);
-  const [newMessage, setNewMessage] = useState(initialMessage);
-  const [newError, setNewError] = useState<string | null>(null);
-  const [isCreating, startCreating] = useTransition();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
+  const subjects = parseSubjects(chosen, family.children);
+  const recipients =
+    "studentIds" in subjects ? messageRecipients(family, subjects.studentIds).map((c) => c.name) : [];
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  // Poll for new activity: refresh the list and the open thread.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      router.refresh();
-      if (selectedId) {
-        loadConversationMessages(selectedId).then((result) => {
-          if (result?.messages) setMessages(result.messages as Message[]);
-        });
-      }
-    }, 20000);
-    return () => clearInterval(interval);
-  }, [selectedId, router]);
-
-  async function openConversation(id: string) {
-    setSelectedId(id);
-    setLoadingMessages(true);
-    const result = await loadConversationMessages(id);
-    if (result?.messages) {
-      setMessages(result.messages as Message[]);
-    }
-    setLoadingMessages(false);
-    router.refresh(); // clears the unread badge
-  }
-
-  function handleSend() {
-    if (!selectedId || !messageText.trim()) return;
-    const text = messageText;
-    setMessageText("");
-    startSending(async () => {
-      await sendMessage(selectedId, text);
-      const result = await loadConversationMessages(selectedId);
-      if (result?.messages) {
-        setMessages(result.messages as Message[]);
-      }
-    });
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  }
-
-  function handleCreate() {
-    setNewError(null);
-    startCreating(async () => {
-      const formData = new FormData();
-      formData.set("message", newMessage);
-      const result = await createPortalConversation(formData);
-      if ("error" in result && result.error) {
-        setNewError(result.error);
-        return;
-      }
-      setShowNewModal(false);
-      setNewMessage("");
-      router.refresh();
-      if ("id" in result && result.id) {
-        openConversation(result.id);
-      }
-    });
-  }
-
-  const newButton = (
-    <Button icon="messages" size="sm" onClick={() => setShowNewModal(true)}>
-      Message your counselor
-    </Button>
-  );
-
-  const newModal = (
-    <Modal
-      open={showNewModal}
-      onClose={() => !isCreating && setShowNewModal(false)}
-      title="Message your counselor"
-      description="Start a new conversation. Your counselor is notified by email."
-      footer={
-        <>
-          <Button
-            variant="ghost"
-            onClick={() => setShowNewModal(false)}
-            disabled={isCreating}
-          >
-            Cancel
-          </Button>
-          <Button icon="send"
-            onClick={handleCreate}
-            loading={isCreating}
-            disabled={!newMessage.trim()}
-          >
-            Send
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <TaskReference body={initialMessage} />
-        <textarea
-          aria-label="Message"
-          value={newMessage}
-          onChange={(e) => setNewMessage(e.target.value)}
-          rows={4}
-          placeholder="Type your message..." className="field"
-        />
-        {newError && <p className="text-sm text-danger-500">{newError}</p>}
-      </div>
-    </Modal>
-  );
-
-  if (conversations.length === 0) {
-    return (
-      <Card>
-        <CardContent>
-          <div className="space-y-3 py-4">
-            <p className="text-sm text-gray-500">{emptyText}</p>
-            {newButton}
-          </div>
-        </CardContent>
-        {newModal}
-      </Card>
-    );
+  function toggle(value: string, checked: boolean) {
+    if (!checked) onChange(chosen.filter((c) => c !== value));
+    else if (value === WHOLE_FAMILY) onChange([WHOLE_FAMILY]);
+    else onChange([...chosen.filter((c) => c !== WHOLE_FAMILY), value]);
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex justify-end">{newButton}</div>
-      <div className="flex flex-col gap-4 md:h-[calc(100vh-15rem)] md:flex-row">
-        {/* Conversation list */}
-        <Card className="max-h-60 shrink-0 overflow-y-auto md:max-h-none md:w-80">
-          <CardContent className="p-0">
-            <ul>
-              {conversations.map((conv) => (
-                <li key={conv.id}>
-                  <button
-                    onClick={() => openConversation(conv.id)}
-                    className="thread-item block"
-                    data-active={selectedId === conv.id}
-                    aria-current={selectedId === conv.id ? "true" : undefined}
-                  >
-                    <div className="flex items-center justify-between">
-                      <p
-                        className={`text-sm truncate ${
-                          conv.unreadCount > 0
-                            ? "font-bold text-gray-900"
-                            : "font-medium text-gray-900"
-                        }`}
-                      >
-                        {conv.participants.map((p) => p.name).join(", ") ||
-                          "Conversation"}
-                      </p>
-                      {conv.unreadCount > 0 && (
-                        <Badge variant="primary" className="shrink-0 ml-2">
-                          {conv.unreadCount}
-                        </Badge>
-                      )}
-                    </div>
-                    {conv.lastMessage && (
-                      <p className="text-xs text-gray-500 truncate mt-1">
-                        {conv.lastMessage.senderName}: {conv.lastMessage.body}
-                      </p>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-
-        {/* Message thread */}
-        <Card className="flex min-h-[26rem] flex-1 flex-col overflow-hidden md:min-h-0">
-          {!selectedId ? (
-            <p className="pane-empty">Select a conversation to view messages</p>
-          ) : loadingMessages ? (
-            <p className="pane-empty">Loading messages...</p>
-          ) : (
-            <>
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                {messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${msg.is_mine ? "items-end" : ""}`}
-                  >
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-sm font-medium text-gray-900">
-                        {msg.sender_name}
-                      </span>
-                      <span className="text-xs text-gray-500">
-                        {formatDateTime(msg.sent_at)}
-                      </span>
-                    </div>
-                    <div className="bubble mt-0.5" data-mine={msg.is_mine}>
-                      <MessageBody body={msg.body} />
-                      <AttachmentChips
-                        attachments={msg.attachments}
-                        mine={msg.is_mine}
-                      />
-                    </div>
-                  </div>
-                ))}
-                <div ref={messagesEndRef} />
-              </div>
-
-              {/* Compose */}
-              <div className="compose-bar">
-                <textarea
-                  value={messageText}
-                  onChange={(e) => setMessageText(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Type a message... (Enter to send)"
-                  rows={1}
-                  className="flex-1 resize-none control"
-                />
-                <AttachFileButton
-                  conversationId={selectedId}
-                  caption={messageText}
-                  onSent={() => {
-                    setMessageText("");
-                    if (selectedId) {
-                      loadConversationMessages(selectedId).then((result) => {
-                        if (result?.messages) {
-                          setMessages(result.messages as Message[]);
-                        }
-                      });
-                    }
-                  }}
-                />
-                <Button icon="send"
-                  onClick={handleSend}
-                  disabled={!messageText.trim() || isSending}
-                  loading={isSending}
-                  size="sm"
-                >
-                  Send
-                </Button>
-              </div>
-            </>
-          )}
-        </Card>
+    <fieldset>
+      <legend className="field-label">Who is this about?</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {[...family.children, { id: WHOLE_FAMILY, name: "General or whole family" }].map(({ id, name }) => (
+          <label key={id} className={cn("option-card", id === WHOLE_FAMILY && "sm:col-span-2")}>
+            <input
+              type="checkbox"
+              checked={chosen.includes(id)}
+              onChange={(e) => toggle(id, e.target.checked)}
+            />
+            {name}
+          </label>
+        ))}
       </div>
-      {newModal}
-    </div>
+      <p className="field-hint" aria-live="polite">
+        {recipients.length > 0 ? `Goes to ${joinNames(recipients)}.` : "Choose one child, several, or the whole family."}
+      </p>
+    </fieldset>
+  );
+}
+
+/**
+ * Messages for a student or a parent: only the conversations they are in,
+ * and a way to start one with their counselor.
+ */
+export function PortalMessages({
+  conversations,
+  timezone,
+  initialMessage = "",
+  family,
+  initialSubject = null,
+}: {
+  conversations: ConversationRow[];
+  timezone: string;
+  /** Prefilled from "Ask about this task". */
+  initialMessage?: string;
+  /** Parents only. */
+  family?: FamilyMessageOptions;
+  /** The child a referenced task belongs to. */
+  initialSubject?: string | null;
+}) {
+  const asksSubject = !!family && family.children.length > 1;
+  const conversation = useConversation();
+  const [showNew, setShowNew] = useState(!!initialMessage);
+  const [message, setMessage] = useState(initialMessage);
+  const [about, setAbout] = useState<string[]>(
+    family?.children.some((c) => c.id === initialSubject) ? [initialSubject!] : []
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [isCreating, startCreating] = useTransition();
+
+  function handleCreate() {
+    setError(null);
+    startCreating(async () => {
+      const formData = new FormData();
+      formData.set("message", message);
+      for (const value of about) formData.append("about", value);
+      const result = await createPortalConversation(formData);
+      if ("error" in result && result.error) {
+        setError(result.error);
+        return;
+      }
+      setShowNew(false);
+      setMessage("");
+      setAbout([]);
+      if ("id" in result && result.id) void conversation.open(result.id);
+    });
+  }
+
+  return (
+    <PageShell
+      title="Messages"
+      description="Conversations with your counseling team."
+      actions={
+        <Button icon="messages" onClick={() => setShowNew(true)}>
+          {START_LABEL}
+        </Button>
+      }
+    >
+      <MessageCenter
+        rows={conversations}
+        conversation={conversation}
+        timezone={timezone}
+        empty={{
+          title: "No conversations yet",
+          description: "Ask a question or share an update. Your counselor's replies will show up here.",
+          actionLabel: START_LABEL,
+          onAction: () => setShowNew(true),
+        }}
+      />
+
+      <Modal
+        open={showNew}
+        onClose={() => !isCreating && setShowNew(false)}
+        title={START_LABEL}
+        trapFocus
+        description={
+          asksSubject
+            ? "Start a new conversation. Everyone it goes to is notified by email."
+            : "Start a new conversation. Your counselor is notified by email."
+        }
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShowNew(false)} disabled={isCreating}>
+              Cancel
+            </Button>
+            <Button icon="send" onClick={handleCreate} loading={isCreating} disabled={!message.trim() || (asksSubject && about.length === 0)}>
+              Send
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          {error && <Alert>{error}</Alert>}
+          {asksSubject && <SubjectPicker family={family} chosen={about} onChange={setAbout} />}
+          <TaskReference body={message} />
+          <textarea
+            aria-label="Message"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={5}
+            placeholder="Write a message..."
+            className="field"
+          />
+        </div>
+      </Modal>
+    </PageShell>
   );
 }

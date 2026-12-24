@@ -1,21 +1,29 @@
-import { redirect } from "next/navigation";
-import { getTaskHelpDraft } from "@/lib/db/queries";
-import { PageShell } from "@/components/layout/page-shell";
-import { getParentConversations } from "@/lib/db/queries";
-import { FamilyMessagesClient } from "./messages-client";
+import { PortalMessages } from "@/components/portal/portal-messages";
+import {
+  getFamilyMessageOptions,
+  getFirmTimezone,
+  getParentConversations,
+  getTaskHelpDraft,
+  getTaskHelpStudent,
+} from "@/lib/db/queries";
 
 export default async function FamilyMessagesPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
-  const draft = await getTaskHelpDraft((await searchParams).task);
-  const conversations = await getParentConversations();
-
-  if (!conversations) redirect("/sign-in");
+  const { task } = await searchParams;
+  const [draft, subject, conversations, family, timezone] = await Promise.all([
+    getTaskHelpDraft(task),
+    getTaskHelpStudent(task),
+    getParentConversations(),
+    getFamilyMessageOptions(),
+    getFirmTimezone(),
+  ]);
 
   return (
-    <PageShell
-      title="Messages"
-      description="Conversations with your counseling team"
-    >
-      <FamilyMessagesClient conversations={conversations} initialMessage={draft} />
-    </PageShell>
+    <PortalMessages
+      conversations={conversations}
+      timezone={timezone ?? "America/New_York"}
+      initialMessage={draft}
+      family={family}
+      initialSubject={subject}
+    />
   );
 }

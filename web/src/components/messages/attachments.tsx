@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { buttonClasses } from "@/components/ui/button-styles";
+import { Icon } from "@/components/ui/icon";
 import { getDocumentDownloadUrl } from "@/lib/actions/documents";
 import { sendMessageWithAttachment } from "@/lib/actions/messages";
 
@@ -17,17 +19,21 @@ export function AttachmentChips({
   attachments?: { id: string; title: string }[];
   mine: boolean;
 }) {
+  const [error, setError] = useState<string | null>(null);
   if (!attachments || attachments.length === 0) return null;
 
   async function open(id: string) {
-    const result = await getDocumentDownloadUrl(id);
-    if (result.url) window.open(result.url, "_blank");
+    setError(null);
+    const result = await getDocumentDownloadUrl(id).catch(() => null);
+    if (result?.url) window.open(result.url, "_blank");
+    else setError(result?.error ?? "This file didn't open. Try again.");
   }
 
   return (
-    <div className="mt-1.5 space-y-1">
+    <div className="mt-1.5 space-y-1 first:mt-0">
       {attachments.map((a) => (
         <button
+          type="button"
           key={a.id}
           onClick={() => open(a.id)}
           className={`flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium ${
@@ -36,22 +42,15 @@ export function AttachmentChips({
               : "bg-white text-primary-700 shadow-sm hover:bg-primary-50"
           }`}
         >
-          <svg
-            className="h-3.5 w-3.5 flex-shrink-0"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.8}
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"
-            />
-          </svg>
+          <Icon name="attach" className="h-3.5 w-3.5" />
           <span className="truncate">{a.title}</span>
         </button>
       ))}
+      {error && (
+        <p role="alert" className={`text-xs ${mine ? "text-white" : "text-danger-700"}`}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -66,7 +65,7 @@ export function AttachFileButton({
   /** Current composer text — sent as the attachment's caption. */
   caption: string;
   onSent: () => void;
-  onError?: (message: string) => void;
+  onError: (message: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -79,10 +78,12 @@ export function AttachFileButton({
     const formData = new FormData();
     formData.set("file", file);
     formData.set("body", caption);
-    const result = await sendMessageWithAttachment(conversationId, formData);
+    const result = await sendMessageWithAttachment(conversationId, formData).catch(() => ({
+      error: "The file wasn't sent. Check your connection and try again.",
+    }));
     setBusy(false);
     if ("error" in result && result.error) {
-      onError?.(result.error);
+      onError(result.error);
       return;
     }
     onSent();
@@ -100,26 +101,14 @@ export function AttachFileButton({
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={busy || !conversationId}
-        aria-label="Attach a file"
+        aria-label={busy ? "Sending file" : "Attach a file"}
         title="Attach a file"
-        className="rounded-lg border border-gray-300 px-2.5 text-gray-500 hover:bg-gray-50 hover:text-gray-700 disabled:opacity-50"
+        className={buttonClasses({ variant: "outline", className: "h-9 px-2.5" })}
       >
         {busy ? (
-          <span className="text-xs">…</span>
+          <Icon name="refresh" className="h-4 w-4 animate-spin" />
         ) : (
-          <svg
-            className="h-4 w-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.8}
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13"
-            />
-          </svg>
+          <Icon name="attach" className="h-4 w-4" />
         )}
       </button>
     </>

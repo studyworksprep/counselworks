@@ -1312,7 +1312,27 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // participants is dispatched via Inngest + Resend — asserted by the
     // unit/integration layers, not observable from the browser.)
     await counselor.goto("/messages");
-    await expect(counselor.getByText(replyBody).first()).toBeVisible();
+    await counselor.getByText(replyBody).first().click();
+    const thread = counselor.getByRole("log");
+    await expect(thread.getByText(messageBody)).toBeVisible();
+    await expect(thread.getByText(replyBody)).toBeVisible();
+
+    // The parent starts one too. With one child there is nobody to choose,
+    // and it is filed under that student for the counselor.
+    const question = `Can we meet in January? (${runId})`;
+    await parent1.getByRole("button", { name: "Message your counselor" }).first().click();
+    const dialog = parent1.getByRole("dialog");
+    await expect(dialog.getByText("Who is this about?")).toHaveCount(0);
+    await dialog.locator("textarea").fill(question);
+    await dialog.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(parent1.getByRole("log").getByText(question)).toBeVisible();
+    await counselor.goto("/messages");
+    await counselor.getByText(question).first().click();
+    await expect(counselor.getByRole("log").getByText(question)).toBeVisible();
+    await expect(counselor.getByRole("link", { name: "Open student" })).toHaveAttribute(
+      "href",
+      `/students/${studentId}`
+    );
   });
 
   test("10. counselor builds a categorized college list with rounds; fit analysis renders", async () => {
