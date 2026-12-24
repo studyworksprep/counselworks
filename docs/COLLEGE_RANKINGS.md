@@ -1,6 +1,35 @@
 # College rankings and annual review
 
-Phase 8B starts with versioned, public snapshots on the server, following the [IPEDS refresh](./IPEDS_REFRESH.md) model. It requires no migration, live publisher requests on page views or new privileges. The student profile and comparison and the existing authorized student, family and staff workspaces use the same campus evidence. Search cards, recommendations, fit weights and the older U.S. News columns are unchanged. The old seed lacks a confirmed edition and tie flags, so it cannot supply this feature.
+Phase 8B introduced versioned public snapshots on the server, following the [IPEDS refresh](./IPEDS_REFRESH.md) model. Profiles, comparisons and authorized student, family and staff workspaces read the same campus evidence without live publisher requests.
+
+## Reading the Phase 11 panel
+
+**Rankings and methods** lists the current published results for the campus. **How to read this rank** explains the measure and links to the source table. **Earlier editions** preserves each year’s comparison group. **Look up rankings on publisher sites** surfaces direct links above **Compare ranking methods**, where each publisher’s guide expands separately. The compact workspace shows the same links inside **College rankings and methods**. Side-by-side comparisons show campus results and their methods.
+
+For example, Emory University (UNITID 139658) has one current numeric result in the snapshot. NSF reports $1,283,202,000 in research spending for FY 2025, placing Emory 30th of 934. Its FY 2024 result, 29th of 925, appears in history. Research spending alone cannot establish undergraduate teaching quality. Emory also has five publisher links covering Washington Monthly, U.S. News, Money and two Niche guides, including computer science. Those editions are configured for links and methods only.
+
+Rankings and reputation contribute no [personal fit points](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11), even when the student ranks reputation first. The separate legacy U.S. News fields lack a confirmed edition and tie information. They supply neither a result in this panel nor a score bonus in the earlier staff fallback.
+
+## Phase 12A and 12B · University announcements
+
+Counselworks looks for U.S. News, Niche, Forbes, The Princeton Review, Money and TIME on university sites. These are selective announcements. A missing result says nothing about placement. Keep the existing public snapshots, external publisher guides and university announcements distinct. This process never downloads a commercial ranking list or gives a ranking fit points.
+
+### Review and publication
+
+In **College Planning → Sources**, select **All rankings** or a particular publisher. Check each candidate against its **Official source**, including the campus, publication, edition, category, comparison group, undergraduate program, result and any explicit tie. Review the edition excerpt separately from the result excerpt. A campus can report multiple categories in one article. An unnumbered mention is distinct from a rank. Money uses stars. An edition range such as 2026–27 is indexed by its end year. The release date alone cannot establish the edition.
+
+**Approve link** shares the official university URL, publisher, edition, check date and an eligible topic label with the firm. The numeric value, unreviewed labels and excerpts stay in the staff review queue. A decision does not confer rights to display ranking numbers. See the reuse requirements below before changing the public projection. **Hide** removes that claim. If other approved claims use the same link, the link remains with their topics. A new revision requires fresh approval. A hold persists until explicitly reversed.
+
+Students see **University announcements** on profiles and in comparisons. Shared college workspaces provide the same links to authorized staff, students and families. Expand the publisher guide by click, tap or keyboard for an explanation and methodology link. The newest approved edition appears first. Earlier approved announcements stay available while the university pages remain verifiable. The panel disappears when there are no eligible links. Searches, scoring and recommendation cards never request this feed.
+
+### Release checklist
+
+1. Apply migration `00084_college_ranking_sources.sql` after 00083. Verify `supabase/tests/college-ranking-sources.sql` on the disposable test database. Confirm that general source checks and discovery still work.
+2. Deploy and confirm registration of **refresh-college-rankings** at 06:37 UTC. The worker uses the existing server-side model key. Set `COLLEGE_RANKING_DAILY_LIMIT` to an integer from 1 through 10 for paid searches. Unset, invalid or zero values pause new searches without stopping citation checks. The general discovery budget is unchanged.
+3. Start with one campus per day to inspect the first Emory run. The [starting URLs](../web/src/lib/colleges/discovery/ranking-pages.ts) take priority on the first sweep, followed by student-list frequency and campus ID. The 250 campuses require at least 25 days at 10 per day. The two colleges sharing csbsju.edu require distinct campus names in each supporting quotation. The separate general discovery pilot continues to exclude these two.
+4. Check **Ranking discovery** in Sources for new attempts, page and candidate counts, and recent failures. Each reserved campus consumes its slot even on empty results, timeout or retry. The crawler follows pinned campus hosts and respects robots policies. One search reads up to four pages and submits at most one structured extraction with up to 6,500 characters per page and 12 candidate claims. The model receives only campus name, page indices, titles and public text. No external fetch or model call occurs at page view time.
+5. Each day, refresh healthy citations due after a week and retry changed or unavailable sources after a day. Claims on one page share a fetch. Checks older than 30 days stop publishing. A change to either supporting excerpt or its surrounding context withdraws the link pending verification and review. The next search can propose a replacement. An unchanged university URL may support an additional edition. The worker returns to least recently attempted campuses after at least 30 days, including during annual publication season.
+6. Review the starting URLs, year ranges, publisher guides and newly announced editions each year. During rollback, pause searches, revert the application and leave migration 00084 in place so earlier publication functions continue to exclude the ranking records.
 
 ## What can be published
 
@@ -9,6 +38,12 @@ Phase 8B starts with versioned, public snapshots on the server, following the [I
 - **Public** requires a reuse source, attribution, a verified field size and approved data. Include only exact IPEDS UNITIDs. Preserve the original ranks, ties, ranges, estimates and field sizes even when the campus roster is smaller. Results are shown only when a current entry exists. Individual earlier editions can be expanded with their own methods.
 - **Link only** supports an editorial explanation and links to a publisher's list and method. It cannot include rank rows. The Niche computer science guide appears only for schools reporting CIP 11.0701. Guide availability makes no claim that a publisher ranked the college.
 - Never commit proprietary data files, credentials or contracts. Before adding licensed results, establish permitted audiences, storage, historical retention, display terms, corrections and deletion at expiry. A limited license needs separate restricted storage and access checks. The current public snapshot path only supports data approved for indefinite redistribution. No source contributes to an aggregate rank.
+
+### U.S. News intake
+
+The [third-party scraper](https://github.com/kaijchang/USNews-College-Scraper) illustrates search response fields, including a display rank and ties. The sample lacks a verified edition and exact campus IDs. Keep it out of the import path. A business reputation score cannot substitute for an undergraduate business rank.
+
+Request an edition-specific export or supported feed from the publisher and confirm display rights for students, families and staff. Record the category, program when applicable, display rank or band, ties, cohort size, source and methodology. Resolve campuses to verified UNITIDs before publication. Quarantine ambiguous campuses and missing editions for review. Check corrections during the year and keep expired results out of the current view.
 
 ## Current coverage
 

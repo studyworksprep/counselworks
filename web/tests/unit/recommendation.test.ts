@@ -92,10 +92,11 @@ describe("scoreCollegeForProfile", () => {
     ).toBe(0);
   });
 
-  it("gives an empty profile only generic quality signals", () => {
+  it("ignores undated rankings in legacy profile recommendations", () => {
     const { score, factors } = scoreCollegeForProfile(null, stanford);
-    // Graduation rate (5) + top-25 rank (10): nothing personal.
-    expect(score).toBe(15);
-    expect(factors).toEqual(["High graduation rate", "Top 25 ranked"]);
+    expect(score).toBe(5);
+    expect(factors).toEqual(["High graduation rate"]);
+    expect(scoreCollegeForProfile(null, { ...stanford, usnews_national_rank: null, usnews_liberal_arts_rank: 1 }))
+      .toEqual({ score, factors });
   });
 });

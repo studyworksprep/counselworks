@@ -64,14 +64,14 @@ function testSignal(profile: RecommendationProfile | null, college: ListScorable
 }
 
 /** V3-only signals outside the per-answer comparisons. An answered interview
- * question replaces the corresponding manual preference. Reputation is
- * handled exclusively by LIST_PRIORITIES in the interview scoring loop. */
+ * question replaces the corresponding manual preference. Rankings and
+ * publication volume have no influence on personal fit. */
 export function listSignals(
   profile: RecommendationProfile | null,
   college: ListScorableCollege,
   list: ListProfile,
-  academicPriority: number,
   facts: readonly OfficialFact[],
+  comparableNetPrice: number | null,
 ) {
   let score = 0;
   const factors: string[] = [];
@@ -82,29 +82,27 @@ export function listSignals(
   const fieldEvidence = programs.reported[0] ?? programs.official[0] ?? prior?.program ?? prior?.field ?? null;
   if (prior) {
     // A single historical lead must never outweigh one confirmed choice.
-    score += Math.round(4 * academicPriority / programs.unresolved.length);
+    score += Math.round(4 / programs.unresolved.length);
     factors.push(prior.program
       ? `Related bachelor’s program · ${prior.program} (IPEDS ${PROGRAM_YEAR}).`
       : `Past bachelor’s degrees include ${prior.field}.`);
   }
+  // One saved profile preference is supporting evidence. Even three
+  // combined stay below a single important interview answer (14).
   const state = college.state_region?.trim().toUpperCase();
-  if (!list.answers.LIST_REGIONS && state && profile?.geographic_preferences?.some((s) => s.trim().toUpperCase() === state)) {
-    score += 15;
+  if (!list.answers.LIST_REGIONS && !list.answers.LIST_REGIONS_AVOID && state && profile?.geographic_preferences?.some((s) => s.trim().toUpperCase() === state)) {
+    score += 4;
     factors.push(`${state} is a preferred state on the profile.`);
   }
   const type = profile?.target_school_type?.trim().toLowerCase();
   if (!list.answers.LIST_TYPE && (type === "public" || type === "private") && college.institution_type?.toLowerCase().startsWith(type)) {
-    score += 10;
+    score += 4;
     factors.push(`This ${type} college matches the school type selected in the profile.`);
   }
-  const net = college.net_price_avg;
+  const net = comparableNetPrice;
   if (!list.answers.LIST_COST && profile?.financial_aid_needed && net != null && net < 30000) {
-    score += net < 20000 ? 10 : 5;
+    score += net < 20000 ? 4 : 2;
     factors.push(`Financial aid is a priority in the profile. Average annual net price is $${net.toLocaleString("en-US")}.`);
-  }
-  if (college.graduation_rate != null && college.graduation_rate > 0.8 && college.graduation_rate <= 1) {
-    score += 5;
-    factors.push(`The college reports a ${Math.round(college.graduation_rate * 100)}% graduation rate.`);
   }
   const test = testSignal(profile, college);
   if (test) {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { buildRankingObservation } from "../../src/lib/colleges/rankings/observations";
 import { buildObservation } from "../../src/lib/colleges/discovery/evidence";
 import { discoveryCampuses } from "../../src/lib/colleges/discovery/targets";
 import { sourceVersion } from "../../src/lib/colleges/official/catalog";
@@ -301,18 +302,19 @@ test.describe.serial("Student interview and narrative bank",()=>{
   if (!emory) throw new Error("Missing seeded Emory campus");
   const respondent = { firm_id: firm, student_id: student, respondent_user_id: studentUser };
   const privateText = `Review in our next meeting ${suffix}`;
-  const answers = [
-   ["LIST_MAJOR_STATUS", "set", "preference"],
-   ["LIST_FIELDS", "cs", "requirement"],
-   ["LIST_DIRECT_ADMIT", "direct", "requirement"],
-   ["LIST_SETTING", "big_city", "requirement"],
-   ["LIST_CLASSES", "mix", "requirement"],
-   ["LIST_COST", "merit", "preference"],
-   ["LIST_DEALBREAKERS", "", "preference", privateText],
-  ].map(([question_key, option, importance, text = ""]) => ({
+  const answers = ([
+   ["LIST_MAJOR_STATUS", ["set"], "preference"],
+   ["LIST_FIELDS", ["cs"], "requirement"],
+   ["LIST_DIRECT_ADMIT", ["direct"], "requirement"],
+   ["LIST_SETTING", ["big_city"], "requirement"],
+   ["LIST_CLASSES", ["mix"], "requirement"],
+   ["LIST_COST", ["merit"], "preference"],
+   ["LIST_PRIORITIES", ["academics", "reputation"], "preference"],
+   ["LIST_DEALBREAKERS", [], "preference", privateText],
+  ] satisfies [string, string[], string, string?][]).map(([question_key, optionIds, importance, text = ""]) => ({
    ...respondent, id: randomUUID(), respondent_kind: "student", question_key, template_version: 3,
    state: "answered", audience: "counselor",
-   structured_response: { version: 2, text, optionIds: option ? [option] : [], importance },
+   structured_response: { version: 2, text, optionIds, importance },
   }));
   try {
    await done(await db.from("student_interview_answers").insert(answers));
@@ -336,7 +338,14 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await card.getByRole("link", { name: emory.name, exact: true }).click();
    const fields = page.getByRole("region", { name: "Fields of study" });
    await expect(fields).toContainText("IPEDS 2024–25");
-   await expect(page.getByRole("region", { name: "How it fits" })).not.toContainText(/admits freshmen directly/i);
+   const fit = page.getByRole("region", { name: "How it fits" });
+   await expect(fit).not.toContainText(/admits freshmen directly/i);
+   const prioritySummary = fit.getByText("How your priorities shaped this match", { exact: true });
+   const effects = prioritySummary.locator("..").getByRole("listitem");
+   await expect(fit.getByText("+10 points", { exact: true })).toBeHidden();
+   await prioritySummary.press("Enter");
+   await expect(effects.filter({ hasText: "Academics and my major" }).getByText("+10 points", { exact: true })).toBeVisible();
+   await expect(effects.filter({ hasText: "Reputation" }).getByText("No adjustment", { exact: true })).toBeVisible();
    const cds = page.getByRole("region", { name: "Class sizes and financial aid" });
    await expect(cds).toContainText("Fall 2025");
    await expect(cds).toContainText("$66,428");
@@ -346,6 +355,11 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(cds.getByRole("link", { name: /Financial aid source/ })).toHaveAttribute("href", /^https:\/\/provost\.emory\.edu\//);
    const rankings = page.getByRole("region", { name: "Rankings and methods" });
    await expect(rankings).toContainText("#30 of 934");
+   await expect(rankings.getByText("Research spending alone doesn’t measure undergraduate teaching quality.")).toBeVisible();
+   const publishers = rankings.getByRole("list", { name: "Publisher ranking lists" }).getByRole("link");
+   await expect(publishers).toHaveCount(5);
+   for (const link of await publishers.all()) await expect(link).toBeVisible();
+   await expect(publishers.filter({ hasText: "Niche · Computer science" })).toHaveAttribute("href", /best-colleges-for-computer-science/);
    await expect(rankings.getByText(/which labs hire/)).toBeHidden();
    await rankings.getByText("How to read this rank", { exact: true }).press("Enter");
    await expect(rankings.getByText(/which labs hire/)).toBeVisible();
@@ -438,6 +452,64 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(research).toHaveCount(0);
    await parent.reload();
    await expect(parent.locator("summary").filter({hasText:"From the university"})).toHaveCount(0);
+
+   await test.step("a ranking review publishes only the university link and its topics, then withdraws it", async () => {
+    const uf = discoveryCampuses.get(source.unitId)!;
+    const url = "https://news.ufl.edu/2026/09/rankings-fixture-" + randomUUID() + "/";
+    const attribution = "U.S. News 2027 Best Colleges";
+    const evidence = "Florida was ranked No. 8 among public universities.";
+    const text = attribution + ". " + evidence;
+    const observation = buildRankingObservation(uf, {
+     page: 0, provider: "usnews", edition: 2027, category: "Public Universities",
+     group: "Public institutions", program: null, tied: null, value: "#8", attribution, evidence,
+    }, { url, title: "University of Florida rankings", text, html: `<main><p>${text}</p></main>` });
+    if (!observation) throw new Error("Invalid UF ranking fixture");
+    await done(await db.from("college_source_checks").insert(observation));
+
+    async function expectPrivateRanking() {
+     await Promise.all([portal.reload(), parent.reload()]);
+     for (const viewer of [portal, parent]) {
+      await expect(viewer.locator(`a[href="${url}"]`)).toHaveCount(0);
+      const content = await viewer.content();
+      expect(content).not.toContain(url);
+      expect(content).not.toContain(evidence);
+     }
+    }
+    await expectPrivateRanking();
+    await page.reload();
+    await page.getByRole("combobox", {name:"Campus"}).selectOption(String(uf.unitId));
+    const publisher = page.getByRole("combobox", {name:"Ranking publisher"});
+    await publisher.selectOption("usnews");
+    await page.getByRole("button", {name:/^All sources/}).click();
+    await expect(item).toHaveCount(0);
+    const ranking = page.locator(`article[data-source="${observation.source_id}"]`);
+    await expect(ranking).toContainText("#8");
+    await expect(ranking).toContainText(evidence);
+    await expect(ranking.getByRole("link", {name:/Official source/})).toHaveAttribute("href", url);
+    await ranking.getByRole("button", {name:"Approve link", exact:true}).click();
+    await expect(ranking).toContainText("Published");
+    await Promise.all([portal.reload(), parent.reload()]);
+    await parent.locator("summary").filter({hasText:"College rankings and methods"}).click();
+    for (const viewer of [portal, parent]) {
+     const announcements = viewer.getByRole("list", {name:"University ranking announcements"});
+     const link = announcements.getByRole("link", {name:/U.S. News · 2027/});
+     await expect(link).toBeVisible();
+     await expect(link).toHaveAttribute("href", url);
+     await expect(announcements).toContainText("Public Universities");
+     await expect(announcements).not.toContainText("#8");
+     await announcements.getByText("How U.S. News evaluates colleges", {exact:true}).press("Enter");
+     await expect(announcements.getByRole("link", {name:/U.S. News methodology/})).toBeVisible();
+     const content = await viewer.content();
+     expect(content).not.toContain(evidence);
+     expect(content).not.toContain(observation.issue);
+    }
+    await expect(fit).toContainText(/offers Computer science/);
+    await ranking.getByRole("button", {name:"Hide", exact:true}).click();
+    await expect(ranking).toContainText("Hidden");
+    await expectPrivateRanking();
+    await page.reload();
+    await publisher.selectOption("");
+   });
 
    await test.step("AI discovery needs counselor approval and a changed source withdraws it", async () => {
     // A campus outside the four curated schools exercises the workspace lookup too.
@@ -677,8 +749,16 @@ test.describe.serial("Student interview and narrative bank",()=>{
   const priorities=await openQuestion(page,"LIST_PRIORITIES");
   await expect(priorities.getByLabel("Allow my parents or guardians to see this response",{exact:true})).toBeChecked();
   await priorities.getByLabel("Allow my parents or guardians to see this response",{exact:true}).uncheck();
-  await priorities.getByLabel("Priority 1",{exact:true}).selectOption("social");
-  await priorities.getByLabel("Priority 2",{exact:true}).selectOption("cost");
+  const first=priorities.getByLabel("Priority 1",{exact:true});
+  const second=priorities.getByLabel("Priority 2",{exact:true});
+  await first.selectOption("social");
+  await second.selectOption("cost");
+  await priorities.getByRole("button",{name:"Move Cost up to priority 1",exact:true}).click();
+  await expect(first).toHaveValue("cost");
+  await expect(second).toHaveValue("social");
+  await priorities.getByRole("button",{name:"Move Social life and campus feel up to priority 1",exact:true}).click();
+  await expect(first).toHaveValue("social");
+  await expect(second).toHaveValue("cost");
   await expect(page.getByRole("button",{name:/Stage 2 /})).toBeDisabled();
   await priorities.getByRole("button",{name:"Save response",exact:true}).click();
   await waitSaved("LIST_PRIORITIES",studentUser,"1. Social life and campus feel\n2. Cost");
@@ -765,6 +845,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
   await page.reload();await expect(summary.getByRole("link",{name:"Open follow-up",exact:true})).toHaveCount(1);
   await page.goto(`/college-planning/recommend?student_id=${student}`);const match=page.locator("div.rounded-xl").filter({has:page.getByRole("link",{name:`Interview Match ${suffix}`,exact:true})}).last();
   await expect(page.getByRole("link",{name:`Interview Match ${suffix}`,exact:true})).toBeVisible();
+  await match.getByText("How the student’s priorities shaped this match", { exact: true }).click();
+  await expect(match.getByText("Social life and campus feel", { exact: true })).toBeVisible();
   await match.getByText(/^Interview fit:/).click();await expect(match).toContainText("3,200 undergraduates (2,000 to 5,000).");
   await match.locator("li").filter({hasText:"3,200 undergraduates"}).getByRole("link",{name:"Source",exact:true}).click();await expect(page.locator('details[data-question="LIST_SIZE"]')).toHaveAttribute("open","");
   const sourceCard=page.locator('details[data-question="LIST_SIZE"]');await sourceCard.locator("summary").click();await expect(sourceCard).not.toHaveAttribute("open","");

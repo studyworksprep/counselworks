@@ -19,8 +19,8 @@ describe("similar colleges", () => {
     const choices = similarColleges(school, [dual, price, rate, price, school]);
     expect(choices.map(({ label, difference }) => [label, difference])).toEqual([
       ["Lower average net price", "$21,000 vs. $22,000"],
-      ["Different setting", "Town vs. City"],
       ["Higher admit rate", "25% vs. 20%"],
+      ["Different setting", "Town vs. City"],
     ]);
     expect(choices.every(({ shared }) => shared.length >= 2)).toBe(true);
     expect(new Set(choices.map((o) => o.college.id)).size).toBe(3);
@@ -45,26 +45,27 @@ describe("similar colleges", () => {
     expect(similarColleges(school, [price], undefined, "Florida")).toHaveLength(1);
   });
 
-  it("respects exclusions and keeps unresolved checks behind otherwise eligible peers", () => {
+  it("respects exclusions and keeps a strong peer first even with an open question", () => {
     const unknown = { ...price, score: 80, unverifiedRequirements: ["Check travel time."] };
     const data = similarColleges(school, [
       { ...price, id: "named", namedByStudent: true }, { ...rate, id: "no-sync", scorecard_synced_at: null },
       { ...setting, id: "conflict", excludedReasons: ["Ruled out"] }, unknown, rate,
     ]);
-    expect(data.map(({ college }) => college.id)).toEqual(["rate", "price"]);
-    expect(data[1].college.unverifiedRequirements).toEqual(["Check travel time."]);
+    expect(data.map(({ college }) => college.id)).toEqual(["price", "rate"]);
+    expect(data[0].college.unverifiedRequirements).toEqual(["Check travel time."]);
     const peers = [rate, { ...rate, id: "r2" }, { ...rate, id: "r3" }];
-    expect(similarColleges(school, [unknown, ...peers]).every((o) => o.college.id !== "price")).toBe(true);
+    expect(similarColleges(school, [unknown, ...peers])[0].college.id).toBe("price");
   });
 
-  it("keeps both verified peers even when the other contrasts have unresolved requirements", () => {
+  it("preserves distinct contrasts and stable ordering when missing evidence changes", () => {
     const pending = { unverifiedRequirements: ["Confirm the in-state requirement."] };
     const picks = similarColleges(school, [
       { ...setting, ...pending }, { ...rate, ...pending }, price, { ...price, id: "price2" },
     ]);
     expect(picks).toHaveLength(3);
-    expect(picks.slice(0, 2).map((p) => p.college.id)).toEqual(["price", "price2"]);
-    expect(picks[2].college.unverifiedRequirements).toHaveLength(1);
+    const complete = similarColleges(school, [price, rate, setting, { ...price, id: "price2" }]);
+    expect(picks.map((p) => p.college.id)).toEqual(complete.map((p) => p.college.id));
+    expect(picks.map((p) => p.college.unverifiedRequirements.length)).toEqual([0, 1, 1]);
   });
 
   it("favors academic similarities over a shared location alone and respects the student's preferences", () => {

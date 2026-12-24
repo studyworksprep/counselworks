@@ -19,3 +19,7 @@ export type DiscoverySummary = {
   lastRun: string | null;
   recent: { college: string; startedAt: string; status: RunStatus; pages: number; candidates: number }[];
 };
+
+export type DiscoveryCounters = {
+  pages_checked: number; candidates: number; input_tokens: number; output_tokens: number;
+};

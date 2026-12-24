@@ -220,21 +220,8 @@ export function scoreCollegeForProfile(
     factors.push("High graduation rate");
   }
 
-  // Ranking bonus
-  const rank = college.usnews_national_rank ?? college.usnews_liberal_arts_rank;
-  if (rank) {
-    if (rank <= 25) {
-      score += 10;
-      factors.push("Top 25 ranked");
-    } else if (rank <= 50) {
-      score += 7;
-      factors.push("Top 50 ranked");
-    } else if (rank <= 100) {
-      score += 4;
-      factors.push("Top 100 ranked");
-    }
-  }
-
+  // Legacy U.S. News columns lack a verified edition and tie information.
+  // The profile fallback follows the same ranking policy as Stage 1.
   return { score, factors };
 }
 

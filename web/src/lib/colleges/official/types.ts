@@ -1,3 +1,5 @@
+import type { RankingDetail } from "../rankings/claims";
+
 export const categoryLabels = {
   major: "Majors",
   entry: "Entering a major",
@@ -22,7 +24,9 @@ export type OfficialSource = {
 export type OfficialFact = Omit<OfficialSource, "evidence"> & { checkedAt: string };
 export type CheckStatus = "verified" | "review" | "changed" | "unavailable";
 export const reviewDecisions = ["approved", "hidden"] as const;
-export type SourceReviewRow = OfficialSource & {
+export type ReviewableSource = OfficialSource | (Omit<OfficialSource, "category"> & { category: "ranking" });
+export type SourceReviewRow = ReviewableSource & {
+  ranking?: RankingDetail;
   discovered?: boolean;
   matchingField?: string;
   college: string;

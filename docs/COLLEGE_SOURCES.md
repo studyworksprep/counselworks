@@ -2,6 +2,8 @@
 
 Phase 10 starts with 24 public university pages across Emory, Miami, Florida and Florida State. Each page supports a specific claim about an undergraduate major, entry policy, campus activity or scholarship. These 24 pages are curated. Phase 10B adds a separate queue of proposed findings from official pages. A general web search or a link that someone puts in an interview cannot add a claim.
 
+The [university rankings workflow](COLLEGE_RANKINGS.md#phase-12a-and-12b--university-announcements) shares this review queue. It has a separate search budget and can record several results per page. Each approval publishes a link and limited metadata. Numeric claims stay in the staff review queue.
+
 ## For counselors
 
 Go to **College Planning → Sources**. Filter by campus and compare each summary with the linked page and matched passage. **Approve** shares the finding within your firm. **Hide** withdraws it for your firm, including any matching benefit. The review page shows the last check and review dates. An approval from an older revision cannot apply to changed evidence. A hold stays in place through a change until someone approves the new evidence.
@@ -10,11 +12,20 @@ Go to **College Planning → Sources**. Filter by campus and compare each summar
 | --- | --- |
 | Confirmed bachelor’s program already reported in IPEDS | Show the extra source. Preserve the original score and IPEDS attribution. |
 | Confirmed bachelor’s program with no exact IPEDS match | Require approval before using the official title in search, similar colleges and scoring. Give that choice its ordinary share of the field score. |
-| Campus activity | Show the matching passage’s summary in research. An activity alone cannot establish social fit. |
-| Admission policy, prerequisites or scholarship | Require approval before display. Entry rules stay in research. An award listing cannot predict eligibility or the aid a student will receive. |
+| Campus activity or event | A specific published example tied to a selected choice can support a preference. Campus culture and access still need research. |
+| Scholarship | Require approval before display. A specific academic merit award can support a preference. Verify eligibility, deadlines and amounts separately. |
+| Admission policy or prerequisites | Require approval before display. Entry rules stay in application research and never generate points or a direct-admission check. |
 | Changed wording, ambiguous passage, unavailable page or expired check | Withhold the finding. Counselors can inspect the issue or hide the claim. Publication requires a successful check. |
 
-Students see **From the university** on college profiles. Comparisons, counselor recommendations and the shared application workspace offer the same material in a disclosure. Each fact links to its source and shows the check date and academic year where stated. A blank year means the page did not state an edition. No additional badges or entry requirements appear on Explore cards. A program can resolve the major and defer entry details, including when a student selected several fields. Other unconfirmed fields stay open.
+Students see **From the university** on college profiles. Comparisons, counselor recommendations and the shared application workspace offer the same material in a disclosure. Each fact links to its source and shows the check date and academic year where stated. A blank year means the page did not state an edition. Each confirmed major resolves its own share of the student’s field choices. Other unconfirmed fields stay open.
+
+## How Phase 11 uses campus opportunities
+
+Review the proposed match alongside the full source. A named campus event can support the big-event weekend choice. Specific activities include robotics or coding, performing arts, debate or Model UN, student media, outdoor clubs, recreational sports and gaming. A generic page about clubs or scholarships provides no matching evidence. A weekend preference for a city or the outdoors earns no points from campus location alone.
+
+A published opportunity at the same campus can earn half the question’s base weight once, even when several examples apply. If the Common Data Set already supports a merit preference, the full match counts once. A required opportunity remains a check with zero points. [Priority adjustments](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11) apply after these comparisons. Withholding a source removes its contribution.
+
+[opportunities.ts](../web/src/lib/colleges/opportunities.ts) maps curated citations by source ID and campus. For a discovery candidate, only an exact passage supporting one recognized opportunity in its category can propose a tag. The tag is stored with the claim for firm review. Earlier untagged approvals stay untagged. If a recheck no longer supports a stored tag, the finding is withheld pending fresh evidence and approval.
 
 ## Refresh and release
 
@@ -25,7 +36,7 @@ Students see **From the university** on college profiles. Comparisons, counselor
 
 The job runs serially across the curated sources. It requests a fixed campus HTTPS URL with a 12-second timeout, no redirects, no credentials and a 2 MiB decoded HTML limit. It ignores non-content elements, normalizes whitespace, requires one exact occurrence of a short supporting passage and checks the surrounding 90 characters on each side against a reviewed digest. Dated sources must still display their edition. These checks can detect changes near a claim. They cannot detect every contradictory statement elsewhere on the site. Use **Hide** if a broader review finds a conflict.
 
-The version includes the citation, text, reviewed context and whether IPEDS already supports the major. If any changes, earlier checks stop appearing. Publication uses the current firm's approved version and the configured campus. The two request-scoped publication lookups run alongside the catalog read. The application continues with IPEDS if this optional feed fails. No university request is made on a student page.
+The version includes the citation, text, reviewed context and whether IPEDS already supports the major. If any changes, earlier checks stop appearing. A verified curated campus fact or IPEDS-backed major can publish after a successful check unless the firm has hidden it. Other curated claims and all discovery claims require firm approval of the current revision. The two request-scoped publication lookups run alongside the catalog read. The application continues with IPEDS if this optional feed fails. No university request is made on a student page.
 
 ## Add or renew a page
 
@@ -46,7 +57,7 @@ Each run takes previously unsearched schools first. The priority query orders th
 
 1. Apply `00083_college_source_discovery.sql` before releasing 10B. Run the source checks and discovery SQL tests against the two-firm fixtures. Deploy and confirm the existing **refresh-college-sources** schedule. No additional cron is needed.
 2. Discovery starts paused. To enable it, configure `ANTHROPIC_API_KEY` and set `COLLEGE_DISCOVERY_DAILY_LIMIT` to an integer from 1 through 10 on the worker deployment. Start with one campus, inspect the findings and token counts, then consider five per day. Any other value or a missing key pauses new research. A slot permits at most one model request. Cost varies by page length. The limit applies to call volume. Actual charges depend on token usage.
-3. In **College Planning → Sources**, expand **Source discovery** to inspect recent runs and totals. Attempts count distinct campuses. Page and candidate counts accumulate across runs. Filter **AI candidates only** and compare each citation with the full page before approving. Check the proposed matching field for each major. Look for other campuses, graduate programs, restrictions, exceptions and stale awards. Dismiss a questionable finding with **Hide**. A successful observation always requires an explicit firm approval, even with IPEDS support.
+3. In **College Planning → Sources**, expand **Source discovery** to inspect recent runs and totals. Attempts count distinct campuses. Page and candidate counts accumulate across runs. Filter **AI candidates only** and compare each citation with the full page before approving. Check the proposed field for each major and the specific opportunity for each tagged activity, event or scholarship. Look for other campuses, graduate programs, restrictions, exceptions and stale awards. Dismiss a questionable finding with **Hide**. A successful observation always requires an explicit firm approval, even with IPEDS support.
 4. To pause, set the daily limit to zero and redeploy. Direct rechecks continue. To roll back, revert the app and retain the migration and reviews. The earlier publication function omits discovered rows.
 
 ### How a finding reaches a student

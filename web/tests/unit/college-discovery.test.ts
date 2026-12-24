@@ -11,6 +11,7 @@ const fixture = vi.hoisted(() => ({
   alternatives: false,
   guidance: false,
   noteOnly: false,
+  sizePriority: false,
 }));
 vi.mock("@/lib/db/client", () => ({ getDb: fixture.db }));
 vi.mock("@/lib/auth/resolve", () => ({
@@ -59,6 +60,7 @@ beforeEach(() => {
   fixture.alternatives = false;
   fixture.guidance = false;
   fixture.noteOnly = false;
+  fixture.sizePriority = false;
   const client = createClient("https://mock.invalid", "test", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -78,9 +80,18 @@ beforeEach(() => {
             return Response.json(rows, { headers: { "Content-Range": "0-1/" + rows.length } });
           }
           const available = fixture.guidance ? guidanceSchools : fixture.alternatives ? peers : catalog;
-          const records = available.slice(from, from + Math.min(500, Number(query.get("limit"))));
+          const records = available.slice(from, from + Math.min(500, Number(query.get("limit")))).map((row) => {
+            if (!fixture.sizePriority || (row.id !== "1398" && row.id !== "1397")) return row;
+            // 1398 fits the size preference but has no state. 1397 is in state and too big.
+            return { ...row, state_region: row.id === "1398" ? null : "FL",
+              undergraduate_size: row.id === "1398" ? 3200 : 32000, acceptance_rate: 0.78 };
+          });
           const count = new Headers(init?.headers).get("prefer")?.includes("count=exact") ? "1400" : "*";
           return Response.json(records, { headers: { "Content-Range": from + "-" + (from + records.length - 1) + "/" + count } });
+        }
+        if (table === "published_college_sources" || table === "published_discovered_sources" || table === "published_college_ranking_links") {
+          expect(JSON.parse(String(init?.body))).toMatchObject({ p_firm: "firm", p_actor: "user" });
+          return Response.json([], { headers: { "Content-Range": "*/0" } });
         }
         if (table === "firms") {
           expect(query.get("id")).toBe("eq.firm");
@@ -150,12 +161,15 @@ beforeEach(() => {
             template_version: 3, revision: 1,
             structured_response: { version: 2, text: "Private example", optionIds: [], importance: "preference" },
           }]);
-          if (fixture.guidance) {
-            const answer = (key: string, optionIds: string[]) => ({
+          if (fixture.guidance || fixture.sizePriority) {
+            const answer = (key: string, optionIds: string[], importance = "requirement") => ({
               id: key, question_key: key, respondent_kind: "student", state: "answered",
               template_version: 3, revision: 1,
-              structured_response: { version: 2, text: "", optionIds, importance: "requirement" },
+              structured_response: { version: 2, text: "", optionIds, importance },
             });
+            if (fixture.sizePriority) return Response.json([
+              answer("LIST_TYPE", ["in_state"]), answer("LIST_SIZE", ["small"], "important"),
+            ]);
             return Response.json([
               answer("LIST_TYPE", ["in_state"]), answer("LIST_MAJOR_STATUS", ["set"]), answer("LIST_FIELDS", ["cs"]),
               answer("LIST_COLLEGES_LIKED", ["1394"]), answer("LIST_COLLEGES_RULED_OUT", ["1393"]),
@@ -178,17 +192,26 @@ describe("full college catalog", () => {
   it("searches and ranks across the complete catalog", async () => {
     const page = await getStudentExplore();
     expect(offsets).toEqual([0, 500, 1000]);
-    expect(page?.suggested.map((c) => c.name)).toEqual(["University of Florida"]);
-    expect(page?.toVerify.map((c) => c.id)).toEqual(["1398"]);
+    expect(page?.suggested.map((c) => c.name)).toEqual(["University of Florida", "College 1398"]);
+    expect(page?.suggested[1].unverifiedRequirements).toHaveLength(1);
     expect((await getStudentExplore("UF"))?.results[0].id).toBe("1399");
     expect((await getStudentExplore("College 0123"))?.results[0].excludedReasons).toHaveLength(1);
     expect((await getCollegesForSelect()).length).toBe(1400);
   });
 
+  it.each([undefined, "broader"] as const)("keeps a better fit ahead of a weaker fit despite open checks (focus %s)", async (focus) => {
+    fixture.sizePriority = true;
+    const page = await getStudentExplore(undefined, 1, {}, focus);
+    const pair = (page?.suggested ?? []).filter(({ id }) => id === "1397" || id === "1398");
+    expect(pair.map((c) => c.id)).toEqual(["1398", "1397"]);
+    expect(pair[0].score).toBeGreaterThan(pair[1].score);
+    expect(pair.map((c) => c.unverifiedRequirements.length)).toEqual([1, 0]);
+  });
+
   it("surfaces a written note only as a reminder after stage 1, never as a source of matches", async () => {
     fixture.noteOnly = true;
     const page = await getStudentExplore();
-    expect(page).toMatchObject({ hasWrittenDealbreakers: true, hasListAnswers: false, suggested: [], toVerify: [] });
+    expect(page).toMatchObject({ hasWrittenDealbreakers: true, hasListAnswers: false, suggested: [] });
     const results = await getStudentExplore("UF");
     const research = await getStudentResearch([sourceId]);
     expect(results).toMatchObject({ hasWrittenDealbreakers: true, results: [{ factors: [], unverifiedRequirements: [] }] });
@@ -268,15 +291,14 @@ describe("full college catalog", () => {
     fixture.guidance = true;
     const data = await getStudentExplore(undefined, 1, {}, "broader");
     expect(offsets).toEqual([0, 500, 1000]);
-    expect(data?.suggested).toEqual([]);
     // 1387 has a strong graduation rate but no positive interview evidence.
     // 1391–1399 are missing data, named, ruled out, requested, listed or saved.
-    expect(data?.toVerify.map((school) => school.id)).toEqual(["1388", "1389"]);
-    expect(data?.toVerify[0].fieldEvidence).toBeTruthy();
-    expect(data?.toVerify.every((school) => school.unverifiedRequirements.some((s) => /offers/.test(s)))).toBe(true);
+    expect(data?.suggested.map((school) => school.id)).toEqual(["1388", "1389"]);
+    expect(data?.suggested[0].fieldEvidence).toBeTruthy();
+    expect(data?.suggested.every((school) => school.unverifiedRequirements.some((s) => /offers/.test(s)))).toBe(true);
     expect(JSON.stringify(data)).not.toContain("Private research");
     const middle = await getStudentExplore(undefined, 1, {}, "middle");
-    expect(middle?.toVerify.map((school) => school.id)).toEqual(["1390"]);
+    expect(middle?.suggested.map((school) => school.id)).toEqual(["1390"]);
     expect((await getStudentCollegeList())?.listed.map((row) => row.status)).toEqual(["applying", "removed"]);
   });
 
@@ -284,7 +306,7 @@ describe("full college catalog", () => {
     fixture.finished = false;
     fixture.guidance = true;
     expect(await getStudentExplore(undefined, 1, {}, "broader")).toMatchObject({
-      unlocked: false, hasListAnswers: false, suggested: [], toVerify: [], results: [],
+      unlocked: false, hasListAnswers: false, suggested: [], results: [],
     });
     expect(offsets).toEqual([]);
     expect(requests).not.toContain("student_college_suggestions");

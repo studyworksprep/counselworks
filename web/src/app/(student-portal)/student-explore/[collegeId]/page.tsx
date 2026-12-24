@@ -134,7 +134,7 @@ export default async function StudentResearchPage({ params, searchParams }: Prop
               <p className="meta mt-2">A dash means data is unavailable.</p>
             </SectionCard>
             <CdsFacts unitId={college.scorecard_id} />
-            <CollegeRankings unitId={college.scorecard_id} />
+            <CollegeRankings unitId={college.scorecard_id} links={college.rankingLinks} />
             <SectionCard title="Private research" icon="documents" headingId="private-research">
               <p className="meta mb-3">Only you can see these notes. Saving a note also saves the college.</p>
               <PrivateCollegeNoteEditor collegeId={college.id} collegeName={college.name} saved={saved} removable={!entry} />

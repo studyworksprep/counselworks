@@ -1,5 +1,6 @@
 import { officialSources } from "../colleges/official/manifest";
 import { checkOfficialSource } from "../colleges/official/check";
+import { dueRankingPages, refreshRankingPage } from "../colleges/rankings/worker";
 import { dueDiscoveries, planDiscovery, refreshDiscovery, runDiscovery } from "../colleges/discovery/worker";
 import { dueSources } from "../colleges/official/catalog";
 import { checkSupplement, enabledSupplementSources } from "../colleges/fetch-supplement";
@@ -1464,6 +1465,28 @@ export const refreshCollegeSources = inngest.createFunction(
   },
 );
 
+// Global university announcements use a separate budget and job so an
+// unavailable ranking feed cannot delay the existing program checks.
+export const refreshCollegeRankings = inngest.createFunction(
+  { id: "refresh-college-rankings", concurrency: 1 },
+  { cron: "37 6 * * *" },
+  async ({ step }) => {
+    if (process.env.E2E_DISPOSABLE_SOURCES === "1") return { processed: 0 };
+    // Scheduled work has no user session. Only public pages and anonymous
+    // campus priority are needed. No access to a firm's review decisions.
+    const db = createServerClient();
+    const pages = await step.run("ranking-rechecks", () => dueRankingPages(db));
+    for (const ids of pages) {
+      await step.run("recheck-" + ids[0], () => refreshRankingPage(db, ids));
+    }
+    const slots = await step.run("plan-rankings", () => planDiscovery(db, Date.now(), "rankings"));
+    for (const slot of slots) {
+      await step.run("rankings-" + slot.scorecard_id, () => runDiscovery(db, slot, "rankings"));
+    }
+    return { processed: pages.length, scheduled: slots.length };
+  },
+);
+
 // Global public source checks use the job client to deduplicate across firms.
 export const refreshSupplementSources = inngest.createFunction(
   { id: "refresh-supplement-sources", concurrency: 1 },
@@ -1649,6 +1672,7 @@ export const allFunctions = [
   sendEssayActivityNotificationJob,
   refreshSupplementSources,
   refreshCollegeSources,
+  refreshCollegeRankings,
   taskNotificationDeliveryJob,
   sendMessageNotificationJob,
   processDocumentJob,

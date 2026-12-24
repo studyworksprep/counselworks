@@ -1,3 +1,5 @@
+import { UniversityRankings } from "@/components/colleges/university-rankings";
+import type { UniversityRankingLink } from "@/lib/colleges/rankings/publishers";
 import { SectionCard } from "@/components/cards/section-card";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { rankingsFor } from "@/lib/colleges/rankings";
@@ -58,6 +60,9 @@ export function RankingDetails({ current, history, comparison }: RankingSeries &
   return (
     <div className="text-sm">
       <Result item={current} comparison={comparison} />
+      {current.method.series === "herd" && (
+        <p className="mt-1 text-gray-700">Research spending alone doesn’t measure undergraduate teaching quality.</p>
+      )}
       <details>
         <summary className={summary}>How to read this rank</summary>
         <Method method={current.method} ranking={current} />
@@ -79,32 +84,47 @@ export function RankingDetails({ current, history, comparison }: RankingSeries &
 
 // All three roles see the same public campus facts in an authorized workspace.
 // Publisher guides describe an edition and imply no result for this campus.
-export function CollegeRankings({ unitId, compact = false }: { unitId: number | null; compact?: boolean }) {
+export function CollegeRankings({ unitId, compact = false, links = [] }: {
+  unitId: number | null; compact?: boolean; links?: readonly UniversityRankingLink[];
+}) {
+  const announcements = links.filter((link) => link.unitId === unitId);
   const { rankings, guides } = rankingsFor(unitId);
-  if (!rankings.length && !guides.length) return null;
+  if (!rankings.length && !guides.length && !announcements.length) return null;
   const body = (
     <div className="divide-y divide-gray-200 text-sm [overflow-wrap:anywhere]">
+      <UniversityRankings links={announcements} compact={compact} />
       {rankings.map(({ current, history }) => (
         <div className="py-2 first:pt-0" key={editionKey(current.method)}>
           <RankingDetails current={current} history={history} />
         </div>
       ))}
       {guides.length > 0 && (
-        <details className="pt-1">
-          <summary className={summary}>Compare ranking methods</summary>
-          <p className="pb-2 text-gray-700">Explore what each publisher measures. Open its list to look up a college.</p>
-          <div className="divide-y divide-gray-100">
+        <div className="pt-3 first:pt-0">
+          <p className="font-semibold text-ink-900">Look up rankings on publisher sites</p>
+          <ul aria-label="Publisher ranking lists" className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {guides.map((method) => (
-              <details key={editionKey(method)}>
-                <summary className={summary}>
-                  {method.provider} · {method.edition}
-                  <span className="block pl-4 font-normal text-gray-700">{method.title}</span>
-                </summary>
-                <Method method={method} />
-              </details>
+              <li key={editionKey(method)} className="max-w-full">
+                <ArrowLink external href={method.source} className="max-w-full rounded-md bg-transparent px-0 ring-0 hover:bg-transparent hover:underline">
+                  {method.provider}{method.program && " · " + method.title}
+                </ArrowLink>
+              </li>
             ))}
-          </div>
-        </details>
+          </ul>
+          <details className="pt-1">
+            <summary className={summary}>Compare ranking methods</summary>
+            <div className="divide-y divide-gray-100">
+              {guides.map((method) => (
+                <details key={editionKey(method)}>
+                  <summary className={summary}>
+                    {method.provider} · {method.edition}
+                    <span className="block pl-4 font-normal text-gray-700">{method.title}</span>
+                  </summary>
+                  <Method method={method} />
+                </details>
+              ))}
+            </div>
+          </details>
+        </div>
       )}
     </div>
   );

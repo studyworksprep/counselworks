@@ -1,10 +1,11 @@
 import { questionFor } from "../interview/template";
 import type { ListAnswer, ListProfile } from "../interview/list-profile";
 import type { RecommendationProfile, ScorableCollege } from "./recommendation";
-import { campusSetting, settingLabel, settingVerdict } from "./ipeds-locale";
+import { settingVerdict } from "./ipeds-locale";
 import type { OfficialFact } from "./official/types";
 import { PROGRAM_YEAR } from "./ipeds-programs";
 import { aidEvidence, cdsFor, classEvidence } from "./cds";
+import { matchingOpportunity } from "./opportunities";
 import { listSignals } from "./list-signals";
 
 /**
@@ -36,7 +37,9 @@ export interface ListScorableCollege extends ScorableCollege {
   acceptance_rate?: number | null;
   earnings_median_10yr?: number | null;
 }
+export type PriorityEffect = { id: string; label: string; points: number };
 export type ListFitResult = {
+  priorities: PriorityEffect[];
   score: number;
   factors: string[];
   fieldEvidence: string | null;
@@ -69,10 +72,10 @@ export const CLIMATE_OF_STATE: Record<string, string> = {
   NJ: "mild", WV: "mild", AR: "mild", OK: "mild", MO: "mild", KS: "mild",
 };
 const AREA_OF_CRITERION: Record<string, string> = {
-  program: "academics", direct_admit: "academics", classes: "academics", intensity: "academics",
+  program: "academics", classes: "academics", activities: "social",
   social: "social", greek: "social", housing: "social", student_body: "social",
   setting: "location", regions: "location", regions_avoid: "location", weather: "location", distance: "location",
-  size: "size", cost: "cost", type: "cost", sports: "sports", support: "support", programs: "academics",
+  size: "size", cost: "cost", sports: "sports", support: "support", programs: "academics",
 };
 // A mailing address may contain either the full state name or its postal code.
 // Never guess the state by taking the first two characters (e.g. Maine -> MA).
@@ -117,6 +120,16 @@ function sizeBand(size: number) {
 }
 const usd = (v: number) => `$${v.toLocaleString("en-US")}`;
 type Verdict = { status: ListFitStatus; reason: string } | null;
+
+// A public university's average covers in-state residents. Keep the published
+// figure on the profile but only apply it when residency is comparable.
+function comparablePrice(c: ListScorableCollege, homeState: string | null) {
+  const value = c.net_price_avg;
+  if (value == null || !Number.isFinite(value) || value < 0) return null;
+  const state = stateCode(c.state_region);
+  if (c.institution_type === "Public" && (!state || state !== stateCode(homeState))) return null;
+  return value;
+}
 
 function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | null): Verdict {
   const picks = a.options;
@@ -172,7 +185,7 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       return { status: "verify", reason: `Check the academic workload at ${name}.` };
     case "LIST_COST": {
       const pick = picks[0];
-      const net = c.net_price_avg ?? null;
+      const net = comparablePrice(c, homeState);
       if (pick === "no_limit") return { status: "flexible", reason: "Cost won't limit choices; no ranking effect." };
       if (pick === "ask_parents") return { status: "unknown", reason: "Waiting on the family's view of cost." };
       const aid = cdsFor(c.scorecard_id)?.aid;
@@ -181,13 +194,16 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       if (pick === "merit") return { status: "verify", reason: `Check merit scholarships at ${name}.` };
       if (a.importance === "requirement" && pick === "need_aid")
         return { status: "verify", reason: "Check the college’s net price calculator for your family’s likely cost." };
-      if (net == null) return { status: "unknown", reason: "Average net price is not in the catalog." };
+      if (net == null) {
+        if (c.institution_type === "Public" && c.net_price_avg != null) {
+          return { status: "verify", reason: "The published average is for in-state students. Check your own net price." };
+        }
+        return { status: "unknown", reason: "Average net price is not in the catalog." };
+      }
       if (pick === "compare") return { status: "flexible", reason: `Average net price ${usd(net)}, shown for comparison.` };
       return net < 20000
-        ? { status: "match", reason: `Average net price ${usd(net)}. This is an average, not a personal aid offer.` }
-        : net < 30000
-          ? { status: "flexible", reason: `Average net price ${usd(net)}: moderate. Check the net price calculator.` }
-          : { status: "mismatch", reason: `Average net price ${usd(net)}. Check the net price calculator; aid varies by family.` };
+        ? { status: "match", reason: `Average net price ${usd(net)}. Your own offer may differ.` }
+        : { status: "verify", reason: `Average net price ${usd(net)}. Check the net price calculator for your family.` };
     }
     case "LIST_FIELDS": {
       const fields = labels(a.questionKey, picks.filter((p) => p !== "other"));
@@ -195,29 +211,16 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       const choices = [fields, other].filter(Boolean).join(", ") || "your chosen field";
       return { status: "verify", reason: `Check that ${name} offers ${choices}.` };
     }
-    case "LIST_DIRECT_ADMIT":
-      if (picks.includes("later")) return { status: "flexible", reason: "Fine applying to the major later; no ranking effect." };
-      if (picks.includes("explain")) return { status: "unknown", reason: "Explain direct admission at the next meeting." };
-      return { status: "verify", reason: `Check whether ${name} admits freshmen directly into the major.` };
     case "LIST_CLASSES": {
       if (picks[0] === "lecture") return { status: "flexible", reason: "Comfortable with large lectures." };
       const classes = cdsFor(c.scorecard_id)?.classes;
       const evidence = classes && classEvidence(classes, picks[0], a.importance === "requirement");
       return evidence ?? { status: "verify", reason: `Check class sizes at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
     }
-    case "LIST_SATURDAY": {
-      const locale = campusSetting(c);
-      if (a.importance === "requirement") return { status: "verify", reason: `Check weekend life at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
-      const city = picks.includes("city"), outdoors = picks.includes("outdoors");
-      const cityFit = locale === "city", outdoorsFit = locale === "rural" || locale === "town";
-      if ((city && cityFit) || (outdoors && outdoorsFit))
-        return { status: "match", reason: city && cityFit ? `${settingLabel(c)} campus.` : `${settingLabel(c)}, closer to the outdoors.` };
-      const open = picks.filter((p) => !["city", "outdoors", "friends", "activity"].includes(p));
-      if (open.length)
-        return { status: "verify", reason: `Check the social scene at ${name}: ${labels(a.questionKey, open).toLowerCase()}.` };
-      if ((city || outdoors) && locale) return { status: "mismatch", reason: `${settingLabel(c)} campus.` };
-      return { status: "flexible", reason: "These fit most campuses; no ranking effect." };
-    }
+    case "LIST_SATURDAY":
+      return { status: "verify", reason: `Check weekend life at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
+    case "LIST_ACTIVITIES":
+      return { status: "verify", reason: `Check activities at ${name} (${labels(a.questionKey, picks).toLowerCase()}).` };
     case "LIST_GREEK":
       return { status: "verify", reason: `Check the share of students in fraternities and sororities at ${name}.` };
     case "LIST_SPORTS":
@@ -237,6 +240,52 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
   }
 }
 
+// Boost the strongest agreement and disagreement in each priority once.
+// A subject with many related questions cannot collect repeated priority
+// bonuses. The underlying points and exclusions for each answer still apply.
+function applyPriorities(list: ListProfile, college: ListScorableCollege, comparisons: ListFitComparison[]): PriorityEffect[] {
+  const answer = list.answers.LIST_PRIORITIES;
+  if (!answer || answer.unsure) return [];
+  return list.priorities.slice(0, 3).map((id) => {
+    const factor = priorityFactor(list.priorities, id);
+    const label = labels("LIST_PRIORITIES", [id]);
+    if (id === "career") {
+      const earnings = college.earnings_median_10yr;
+      const graduation = college.graduation_rate;
+      const reasons: string[] = [];
+      let value = 0;
+      if (earnings && Number.isFinite(earnings) && earnings >= 60000) {
+        value += earnings >= 75000 ? 6 : 3;
+        reasons.push(`Median earnings ten years after entry were ${usd(earnings)}.`);
+      }
+      if (graduation && graduation > 0.8 && graduation <= 1) {
+        value += 2;
+        reasons.push(`The graduation rate was ${Math.round(graduation * 100)}%.`);
+      }
+      const points = Math.round(value * factor);
+      if (points) comparisons.push({
+        questionKey: answer.questionKey, answerId: answer.answerId, revision: answer.revision,
+        version: answer.version, criterion: id, importance: "preference", status: "match", points,
+        reason: "College-wide outcomes · " + reasons.join(" "),
+      });
+      return { id, label, points };
+    }
+    const rows = comparisons.filter((row) => AREA_OF_CRITERION[row.criterion] === id);
+    let points = 0;
+    for (const sign of [1, -1]) {
+      const strongest = rows.filter((row) => row.points * sign > 0)
+        .sort((a, b) => Math.abs(b.points) - Math.abs(a.points) || a.questionKey.localeCompare(b.questionKey))[0];
+      if (!strongest) continue;
+      const change = sign * Math.round(Math.abs(strongest.points) * (factor - 1));
+      strongest.points += change;
+      points += change;
+    }
+    // Reputation is research-only. Undated legacy rankings, research spending
+    // and guide links cannot establish undergraduate program quality.
+    return { id, label, points };
+  });
+}
+
 /** Scores one college against a student's v3 list profile. Pure; unit-tested. */
 export function scoreCollegeWithListProfile(
   profile: RecommendationProfile | null,
@@ -245,22 +294,18 @@ export function scoreCollegeWithListProfile(
   homeState: string | null,
   facts: readonly OfficialFact[] = [],
 ): ListFitResult {
-  const base = listSignals(profile, college, list, priorityFactor(list.priorities, "academics"), facts);
-  let score = base.score, requirementMismatches = 0;
+  const base = listSignals(profile, college, list, facts, comparablePrice(college, homeState));
+  let requirementMismatches = 0;
   const comparisons: ListFitComparison[] = [], excludedReasons: string[] = [];
   for (const a of Object.values(list.answers)) {
     if (a.unsure) continue;
     // Written deal-breakers have no structured criterion and are reviewed once for the list.
     if (!a.criterion && a.questionKey !== "LIST_ACTIVITIES") continue;
-    // A reported major is enough for discovery. Keep the interview answer
-    // for later research without giving points or implying guaranteed entry.
-    if (a.questionKey === "LIST_DIRECT_ADMIT" && a.options.includes("direct") && base.programs.count) {
-      const fields = questionFor(a.questionKey, "student")?.branch?.options ?? [];
-      if (list.answers.LIST_FIELDS.options.some((id) => fields.includes(id) && !base.programs.unresolved.includes(id))) continue;
-    }
+    // Entry policies belong to application research. A missing major gets
+    // one availability check, never a second checklist item about admission.
+    if (a.questionKey === "LIST_DIRECT_ADMIT") continue;
     const criterion = a.criterion ?? "activities";
-    const factor = priorityFactor(list.priorities, AREA_OF_CRITERION[criterion] ?? "");
-    const weight = Math.round(BASE_WEIGHT[a.importance] * factor);
+    const weight = BASE_WEIGHT[a.importance];
     const source = {
       questionKey: a.questionKey, answerId: a.answerId, revision: a.revision, version: a.version,
       criterion, importance: a.importance,
@@ -273,7 +318,6 @@ export function scoreCollegeWithListProfile(
       if (reported.length) descriptions.push(`${reported.join(" · ")} (IPEDS ${PROGRAM_YEAR})`);
       if (official.length) descriptions.push(`${official.join(" · ")} (university website)`);
       const points = Math.round(weight * count / a.options.length);
-      score += points;
       comparisons.push({
         ...source, status: "match", points,
         reason: `Bachelor’s ${count === 1 ? "program" : "programs"} · ${descriptions.join(" · ")}.`,
@@ -284,44 +328,35 @@ export function scoreCollegeWithListProfile(
       }
       continue;
     }
-    const verdict =
-      a.questionKey === "LIST_ACTIVITIES"
-        ? a.options.length && !a.options.includes("flexible")
-          ? { status: "verify" as const, reason: `Check activities at ${college.name ?? "this college"}: ${labels(a.questionKey, a.options).toLowerCase()}.` }
-          : null
-        : evaluate(a, college, homeState);
+    const verdict = evaluate(a, college, homeState);
     if (!verdict) continue;
-    // Avoided regions only ever subtract; nothing is earned for being elsewhere.
+    const opportunity = matchingOpportunity(a, college.scorecard_id, facts);
+    if (opportunity) {
+      // One specific example can support a preference, never establish a
+      // requirement. If CDS already supports merit, award credit only once.
+      const named = `${opportunity.title} · ${opportunity.summary}`;
+      if (a.importance === "requirement") {
+        comparisons.push({ ...source, status: "verify", points: 0, reason: `${named} ${verdict.reason}` });
+      } else if (verdict.status === "match") {
+        comparisons.push({ ...source, status: "match", points: weight, reason: `${verdict.reason} ${named}` });
+      } else {
+        comparisons.push({ ...source, status: "match", points: Math.round(weight / 2), reason: named });
+      }
+      continue;
+    }
+    // Avoided regions only ever subtract. Nothing is earned for being elsewhere.
     const points = verdict.status === "match" ? weight : verdict.status === "mismatch" ? -weight : 0;
-    score += points;
     if (verdict.status === "mismatch" && a.importance === "requirement") {
       requirementMismatches++;
       excludedReasons.push(verdict.reason);
     }
     comparisons.push({ ...source, ...verdict, points });
   }
-  // Priorities that read catalog outcome data directly.
-  const rankAnswer = list.answers.LIST_PRIORITIES;
-  const rank = college.usnews_national_rank ?? college.usnews_liberal_arts_rank ?? null;
-  const reputation = priorityFactor(list.priorities, "reputation");
-  if (rankAnswer && reputation > 1 && rank != null && rank > 0 && rank <= 100) {
-    const category = college.usnews_national_rank != null ? "National Universities" : "National Liberal Arts Colleges";
-    const bonus = Math.round((rank <= 25 ? 10 : rank <= 50 ? 7 : 4) * (reputation - 1) * 2);
-    score += bonus;
-    comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "reputation", importance: "preference", status: "match", points: bonus, reason: `Reputation is a top priority. U.S. News ranks this school #${rank} for ${category}.` });
-  }
-  const career = priorityFactor(list.priorities, "career");
-  const earnings = college.earnings_median_10yr ?? null;
-  if (rankAnswer && career > 1 && earnings) {
-    const bonus = earnings >= 75000 ? Math.round(8 * career) : earnings >= 60000 ? Math.round(4 * career) : 0;
-    if (bonus) {
-      score += bonus;
-      comparisons.push({ questionKey: "LIST_PRIORITIES", answerId: rankAnswer.answerId, revision: rankAnswer.revision, version: rankAnswer.version, criterion: "career", importance: "preference", status: "match", points: bonus, reason: `Career outcomes are a top priority. Median earnings are ${usd(earnings)} ten years after entry.` });
-    }
-  }
+  const priorities = applyPriorities(list, college, comparisons);
+  const score = comparisons.reduce((sum, row) => sum + row.points, base.score);
   if (list.ruledOutCollegeIds.includes(college.id)) excludedReasons.unshift("The student ruled this college out.");
   return {
-    score,
+    score, priorities,
     factors: base.factors,
     fieldEvidence: base.fieldEvidence,
     fitComparisons: comparisons,
@@ -341,7 +376,6 @@ export function selectRecommendations<T extends Pick<ListFitResult, "excludedRea
   candidates: readonly T[], limit: number,
 ) {
   const eligible = candidates.filter((c) => !c.excludedReasons.length).sort((a, b) =>
-    a.unverifiedRequirements.length - b.unverifiedRequirements.length ||
     Number(b.namedByStudent) - Number(a.namedByStudent) ||
     b.score - a.score
   );

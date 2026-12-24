@@ -47,11 +47,11 @@ export function RequirementChecks({ reasons }: { reasons: string[] }) {
 
 type Fit = Pick<ExploreCollege, "fitComparisons">;
 
-// Comparisons arrive in descending point order. Leave climate, weekend
+// Comparisons arrive in descending point order. Leave climate
 // and individual aid estimates on the full profile, where their limitations can be explained.
 export function cardComparisons(college: Fit) {
   const direct = college.fitComparisons.filter((item) =>
-    !["LIST_WEATHER", "LIST_SATURDAY", "LIST_COST"].includes(item.questionKey)
+    !["LIST_WEATHER", "LIST_COST"].includes(item.questionKey)
   );
   const matches = direct.filter((item) => item.status === "match");
   const differences = direct

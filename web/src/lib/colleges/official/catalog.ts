@@ -1,8 +1,9 @@
+import { opportunityLabel } from "../opportunities";
 import { createHash } from "node:crypto";
 import { matchPrograms } from "../ipeds-programs";
 import contexts from "./context.json";
 import { campuses, officialSources } from "./manifest";
-import type { CheckStatus, OfficialFact, OfficialSource, SourceReviewRow } from "./types";
+import type { CheckStatus, OfficialFact, OfficialSource, ReviewableSource, SourceReviewRow } from "./types";
 
 const fingerprints: Record<string, string> = contexts;
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -68,7 +69,7 @@ export function sourceReviewRows(checks: Observation[], decisions: Review[], now
 }
 
 export function sourceReviewRow(
-  source: OfficialSource, college: string, check: Observation | undefined, prior: Review | undefined, now: number,
+  source: ReviewableSource, college: string, check: Observation | undefined, prior: Review | undefined, now: number,
 ): SourceReviewRow {
   const outdated = !currentEdition(source, now);
   const status = !check ? "pending" : outdated || !fresh(check.checked_at, now) ? "expired" : check.status;
@@ -76,7 +77,7 @@ export function sourceReviewRow(
     ? prior.decision : null;
   const published = decision !== "hidden" && (status === "verified" || (decision === "approved" && status === "review"));
   return {
-    ...source, college, status,
+    ...source, college, status, matchingField: source.category === "ranking" ? undefined : opportunityLabel(source),
     checkedAt: check?.checked_at ?? null, revision: check?.revision ?? null,
     issue: outdated ? "This catalog edition is outside the current academic year." : status === "expired" ? "The last check is over 30 days old." : check?.issue ?? "",
     decision, reviewId: prior?.review_id ?? null, reviewedAt: decision && prior ? prior.reviewed_at : null,
