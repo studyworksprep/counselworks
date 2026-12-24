@@ -1,5 +1,6 @@
 "use server";
 
+import { conversationStudents, joinNames } from "../messages/threads";
 import { getDb } from "../db/client";
 import { resolveUserAndFirm, getAssignedStudentIds } from "../auth/resolve";
 import { requireStaff } from "../auth/authorize";
@@ -132,21 +133,17 @@ export async function quickFind(
   if (matchedStudentIds.length > 0) {
     const { data: convos } = await db
       .from("conversations")
-      .select("id, student_id, students(first_name, last_name)")
+      .select("id, match:conversation_students!inner(student_id), conversation_students(students(first_name, last_name))")
       .eq("firm_id", ctx.firmId)
-      .in("student_id", matchedStudentIds)
+      .in("match.student_id", matchedStudentIds)
       .order("updated_at", { ascending: false })
       .limit(3);
     for (const c of convos ?? []) {
-      const student = (Array.isArray(c.students) ? c.students[0] : c.students) as
-        | { first_name: string; last_name: string }
-        | null;
+      const about = conversationStudents(c.conversation_students);
       results.push({
         id: c.id,
         kind: "conversation",
-        label: student
-          ? `${student.first_name} ${student.last_name}`
-          : "Conversation",
+        label: joinNames(about.map((s) => `${s.first_name} ${s.last_name}`)) || "Conversation",
         sublabel: "Conversation",
         href: `/messages?c=${c.id}`,
       });

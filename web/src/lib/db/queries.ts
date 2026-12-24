@@ -1,4 +1,5 @@
-import type { ConversationRow } from "../messages/threads";
+import { aboutLabel, conversationStudents, joinNames, type ConversationRow } from "../messages/threads";
+import { loadMessageOptions, type FamilyMessageOptions } from "../messages/family-subjects";
 import type { SeasonApplication } from "../applications/season";
 import { canPolishMeetingSummary } from "../auth/meeting-summary";
 import { requireEssayAiAccess } from "../auth/essay-ai";
@@ -476,7 +477,7 @@ function toPortalConversations(
 
     return {
       id: c.id,
-      studentName: null,
+      subject: null,
       people: participants
         .filter((p) => p.user_id !== viewerId)
         .map((p) => `${p.users.first_name} ${p.users.last_name}`),
@@ -731,13 +732,14 @@ export async function getParentConversations() {
   const resolved = await resolveParentForPortal();
   if (!resolved) return [];
 
-  const { ctx, db } = resolved;
+  const { ctx, students, db } = resolved;
 
   // Participant-scoped: portal users only see conversations they are in.
   const { data, error } = await db
     .from("conversations")
     .select(
-      `id, conversation_type, visibility_scope, created_at, updated_at,
+      `id, family_id, conversation_type, visibility_scope, created_at, updated_at,
+       conversation_students(students(first_name, last_name)),
        my_participation:conversation_participants!inner(user_id),
        conversation_participants(
          user_id,
@@ -757,7 +759,24 @@ export async function getParentConversations() {
     return [];
   }
 
-  return toPortalConversations(data ?? [], ctx.dbUserId);
+  const rows = toPortalConversations(data ?? [], ctx.dbUserId);
+  if (students.length < 2) return rows;
+  // Conversations from before migration 00084 carry no family_id. A parent's
+  // were filed under one child without asking, so they get no label rather
+  // than a wrong one.
+  return rows.map((row, i) => ({
+    ...row,
+    about: data[i].family_id
+      ? aboutLabel(conversationStudents(data[i].conversation_students).map((s) => s.first_name))
+      : null,
+  }));
+}
+
+/** The parent's children and their counselors, for starting a conversation. */
+export async function getFamilyMessageOptions(): Promise<FamilyMessageOptions> {
+  const resolved = await resolveParentForPortal();
+  if (!resolved) return { children: [], fallback: null };
+  return loadMessageOptions(resolved.db, resolved.ctx.firmId, resolved.students);
 }
 
 // ---------------------------------------------------------------------------
@@ -2860,53 +2879,72 @@ export async function getStaffForSelect() {
 /** Recent-activity cap for the staff inbox (fix plan 11.1). */
 export const CONVERSATIONS_WINDOW = 200;
 
+/** What a staff conversation is about: its students, else the household. */
+function conversationSubject(c: Record<string, unknown>): string | null {
+  const names = conversationStudents(c.conversation_students).map((s) => `${s.first_name} ${s.last_name}`);
+  if (names.length > 0) return joinNames(names);
+  const family = c.families as { household_name: string } | { household_name: string }[] | null;
+  return (Array.isArray(family) ? family[0] : family)?.household_name ?? null;
+}
+
 export async function getConversations(): Promise<ConversationRow[]> {
   const ctx = await resolveUserAndFirm();
   if (!ctx) return [];
 
   const scopedIds = await getAssignedStudentIds(ctx);
-  if (scopedIds !== null && scopedIds.length === 0) return [];
-
   const db = getDb();
 
-  let query = db
-    .from("conversations")
-    .select(
-      `id, conversation_type, visibility_scope, created_at, updated_at,
-       students(id, first_name, last_name),
-       conversation_participants(
-         user_id,
-         users:user_id(first_name, last_name)
-       ),
-       messages(id, body, sent_at, sender_user_id,
-         message_reads(user_id),
-         sender:sender_user_id(first_name, last_name)
-       )`
-    )
-    .eq("firm_id", ctx.firmId)
-    .order("updated_at", { ascending: false })
-    // Bound the whole-firm fetch (fix plan 11.1). The inbox is a recent-
-    // activity list, not a paged table; the client shows a notice when the
-    // cap is reached. Full inbox search/pagination folds into the Phase-12
-    // messaging work (which also denormalizes last-message/unread so this
-    // stops pulling every message of every thread).
-    .limit(CONVERSATIONS_WINDOW);
+  // Bound the whole-firm fetch (fix plan 11.1). The inbox is a recent-
+  // activity list, not a paged table; the client shows a notice when the
+  // cap is reached. Full inbox search/pagination folds into the Phase-12
+  // messaging work (which also denormalizes last-message/unread so this
+  // stops pulling every message of every thread).
+  const inbox = (scope: string) =>
+    db
+      .from("conversations")
+      .select(
+        `id, visibility_scope, updated_at,
+         conversation_students(students(first_name, last_name)),
+         families(household_name),
+         conversation_participants(
+           user_id,
+           users:user_id(first_name, last_name)
+         ),
+         messages(id, body, sent_at, sender_user_id,
+           message_reads(user_id),
+           sender:sender_user_id(first_name, last_name)
+         )${scope}`
+      )
+      .eq("firm_id", ctx.firmId)
+      .order("updated_at", { ascending: false })
+      .limit(CONVERSATIONS_WINDOW);
 
-  if (scopedIds !== null) {
-    query = query.in("student_id", scopedIds);
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    console.error("Failed to fetch conversations:", error);
+  // Scoped staff see conversations about their assigned students, and any
+  // they take part in: one about a whole family names no student at all.
+  const results = await Promise.all(
+    scopedIds === null
+      ? [inbox("")]
+      : [
+          inbox(", mine:conversation_participants!inner(user_id)").eq("mine.user_id", ctx.dbUserId),
+          ...(scopedIds.length > 0
+            ? [inbox(", assigned:conversation_students!inner(student_id)").in("assigned.student_id", scopedIds)]
+            : []),
+        ]
+  );
+  const failed = results.find((r) => r.error);
+  if (failed) {
+    console.error("Failed to fetch conversations:", failed.error);
     return [];
   }
+  type InboxRow = { id: string; visibility_scope: string; updated_at: string } & Record<string, unknown>;
+  const byId = new Map(
+    results.flatMap((r) => (r.data ?? []) as unknown as InboxRow[]).map((c) => [c.id, c])
+  );
+  const data = [...byId.values()]
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, CONVERSATIONS_WINDOW);
 
-  return (data ?? []).map((c) => {
-    const student = (c as Record<string, unknown>).students as
-      | { id: string; first_name: string; last_name: string }
-      | undefined;
+  return data.map((c) => {
     const participants = (
       (c as Record<string, unknown>).conversation_participants as Array<{
         user_id: string;
@@ -2936,10 +2974,8 @@ export async function getConversations(): Promise<ConversationRow[]> {
 
     return {
       id: c.id,
-      audience: c.visibility_scope as string,
-      studentName: student
-        ? `${student.first_name} ${student.last_name}`
-        : null,
+      audience: c.visibility_scope,
+      subject: conversationSubject(c),
       people: participants
         .filter((p) => p.user_id !== ctx.dbUserId)
         .map((p) => `${p.users.first_name} ${p.users.last_name}`),
@@ -2966,7 +3002,8 @@ export async function getConversationMessages(conversationId: string) {
     .from("conversations")
     .select(
       `id, conversation_type, visibility_scope,
-       students(id, first_name, last_name),
+       family_id, families(household_name),
+       conversation_students(student_id, students(first_name, last_name)),
        conversation_participants(
          user_id,
          users:user_id(id, first_name, last_name)
@@ -2996,9 +3033,9 @@ export async function getConversationMessages(conversationId: string) {
     .is("deleted_at", null)
     .order("sent_at", { ascending: true });
 
-  const student = (conv as Record<string, unknown>).students as
-    | { id: string; first_name: string; last_name: string }
-    | undefined;
+  // Portal readers title a conversation by its people, never by the subject.
+  const staff = isStaffRole(ctx.role);
+  const about = (conv as Record<string, unknown>).conversation_students as { student_id: string }[];
   const participants = (
     (conv as Record<string, unknown>).conversation_participants as Array<{
       user_id: string;
@@ -3010,10 +3047,14 @@ export async function getConversationMessages(conversationId: string) {
     id: conv.id,
     conversation_type: conv.conversation_type,
     visibility_scope: conv.visibility_scope,
-    student_id: student?.id ?? null,
-    student_name: student
-      ? `${student.first_name} ${student.last_name}`
-      : null,
+    subject: staff ? conversationSubject(conv) : null,
+    subject_href: !staff
+      ? null
+      : about.length === 1
+        ? `/students/${about[0].student_id}`
+        : conv.family_id
+          ? `/families/${conv.family_id}`
+          : null,
     participants: participants.map((p) => ({
       id: p.users.id,
       name: `${p.users.first_name} ${p.users.last_name}`,
@@ -7051,6 +7092,12 @@ export async function getTaskHelpDraft(taskId?: string) {
   if (!taskId) return "";
   const detail = await getTaskDetail(taskId);
   return detail ? `I have a question about "${detail.task.title}".\nTask: ${taskPath(detail.task.id)}\n\n` : "";
+}
+
+/** The student a referenced task belongs to, to start "who is this about?" on them. */
+export async function getTaskHelpStudent(taskId?: string): Promise<string | null> {
+  if (!taskId) return null;
+  return (await getTaskDetail(taskId))?.task.student_id ?? null;
 }
 
 /** Assigned reviewers see only currently accessible submitted tasks. */

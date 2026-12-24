@@ -3,6 +3,7 @@ import {
   conversationAccessAllowed,
   documentReadAllowed,
   requireClientIntake,
+  requireDocumentAccess,
   taskMutationAllowed,
   type StudentRelationship,
 } from "@/lib/auth/authorize";
@@ -48,6 +49,40 @@ describe("documentReadAllowed", () => {
     for (const scope of SCOPES) {
       expect(documentReadAllowed(scope, "none"), scope).toBe(false);
     }
+  });
+});
+
+describe("requireDocumentAccess: household documents", () => {
+  // A document about several children or the whole family has no student.
+  function open(visibility_scope: string, role: "parent_guardian" | "student", memberOf: string | null) {
+    const db = {
+      from: (table: string) => {
+        const filters: Record<string, unknown> = {};
+        const q = {
+          select: () => q,
+          limit: () => q,
+          is: () => q,
+          eq: (column: string, value: unknown) => { filters[column] = value; return q; },
+          maybeSingle: async () => ({
+            data: table === "documents"
+              ? { id: "doc", storage_key: "key", student_id: null, family_id: "family", visibility_scope }
+              : table === "family_members" && filters.family_id === memberOf ? { id: "member" } : null,
+          }),
+        };
+        return q;
+      },
+    };
+    return requireDocumentAccess(db as never, { firmId: "firm", dbUserId: "user", role } as never, "doc");
+  }
+
+  it("opens for a parent in that family, and nobody else in a portal", async () => {
+    await expect(open("family", "parent_guardian", "family")).resolves.toMatchObject({ id: "doc" });
+    await expect(open("family", "parent_guardian", "another-family")).rejects.toThrow();
+    await expect(open("family", "student", "family")).rejects.toThrow();
+  });
+  it("still hides staff and student-only documents from that parent", async () => {
+    await expect(open("staff", "parent_guardian", "family")).rejects.toThrow();
+    await expect(open("student", "parent_guardian", "family")).rejects.toThrow();
   });
 });
 

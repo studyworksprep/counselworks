@@ -96,7 +96,7 @@ function ConversationItem({
               </span>
             )}
           </span>
-          {people && <span className="meta block truncate">{people}</span>}
+          {(people ?? row.about) && <span className="meta block truncate">{people ?? row.about}</span>}
           <span className="mt-0.5 flex items-center justify-between gap-2">
             <span className={cn("truncate text-sm", unread > 0 ? "font-medium text-gray-900" : "text-gray-600")}>
               {row.latest
@@ -236,11 +236,11 @@ function Thread({
 
   // A conversation opened by link can sit outside the listed ones.
   const names = row ?? {
-    studentName: detail?.student_name ?? null,
+    subject: detail?.subject ?? null,
     people: (detail?.participants ?? []).filter((p) => p.id !== detail?.current_user_id).map((p) => p.name),
   };
   const title = row || detail ? conversationTitle(names) : "Conversation";
-  const people = conversationPeople(names);
+  const people = conversationPeople(names) ?? row?.about;
 
   return (
     <>
@@ -263,9 +263,14 @@ function Thread({
         {staff && detail && (
           <div className="flex flex-wrap items-center gap-2">
             <AudienceChip audience={detail.visibility_scope} />
-            {detail.student_id && (
-              <LinkButton href={`/students/${detail.student_id}`} size="sm" variant="outline" icon="students">
-                Open student
+            {detail.subject_href && (
+              <LinkButton
+                href={detail.subject_href}
+                size="sm"
+                variant="outline"
+                icon={detail.subject_href.startsWith("/families/") ? "families" : "students"}
+              >
+                {detail.subject_href.startsWith("/families/") ? "Open family" : "Open student"}
               </LinkButton>
             )}
           </div>

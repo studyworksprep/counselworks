@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 23, 2026 (theme refresh, phases 1–2; interview polish; messages).
+Living document. Last verified December 24, 2026 (theme refresh, phases 1–2; interview polish; messages).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -108,6 +108,8 @@ and `Textarea` set from their `error` prop.
 - Messages pages: `MessageCenter` (`components/messages/message-center.tsx`) with
   `useConversation`, shared by staff, students and families; `lib/messages/threads.ts` groups a
   conversation by day and sender. Clock times use the viewer's own time zone (`useViewerTimezone`).
+  A parent of several children picks who a new conversation is about in `PortalMessages`;
+  `lib/messages/family-subjects.ts` decides which counselors it reaches.
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
   My Tasks and Family Tasks; `buildPortalTaskBoard` (`lib/tasks/portal-board.ts`) groups the
   rows by due date on the firm's calendar.

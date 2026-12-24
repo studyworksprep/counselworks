@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aboutLabel,
   conversationPeople,
   conversationTitle,
   groupThread,
@@ -18,7 +19,7 @@ function message(id: string, sentAt: string, over: Partial<ThreadMessage> = {}):
   return { id, body: id, sent_at: sentAt, sender_id: "dana", sender_name: "Dana Reyes", is_mine: false, ...over };
 }
 function row(over: Partial<ConversationRow> = {}): ConversationRow {
-  return { id: "c", studentName: null, people: ["Dana Reyes"], latest: null, unreadCount: 0, ...over };
+  return { id: "c", subject: null, people: ["Dana Reyes"], latest: null, unreadCount: 0, ...over };
 }
 
 describe("groupThread", () => {
@@ -55,6 +56,13 @@ describe("groupThread", () => {
 });
 
 describe("conversation rows", () => {
+  it("tells a parent which children a conversation is about", () => {
+    expect(aboutLabel(["Sam"])).toBe("About Sam");
+    expect(aboutLabel(["Ada", "Leo", "Sam"])).toBe("About Ada, Leo and Sam");
+    expect(aboutLabel([])).toBe("About the whole family");
+    expect(matchesConversation(row({ about: "About Sam" }), "sam")).toBe(true);
+  });
+
   it("shows a clock time today and the day before that", () => {
     expect(listTime("2026-12-23T14:00:00Z", ZONE, NOW)).toBe("9:00 AM");
     expect(listTime("2026-12-23T03:00:00Z", ZONE, NOW)).toBe("Yesterday");
@@ -63,9 +71,9 @@ describe("conversation rows", () => {
   });
 
   it("titles by student for staff and by the other people in the portals", () => {
-    const staff = row({ studentName: "Sam Fox", people: ["Sam Fox", "Pat Fox"] });
+    const staff = row({ subject: "Sam Fox", people: ["Sam Fox", "Pat Fox"] });
     expect([conversationTitle(staff), conversationPeople(staff)]).toEqual(["Sam Fox", "With Sam Fox, Pat Fox"]);
-    expect(conversationPeople(row({ studentName: "Sam Fox", people: ["Sam Fox"] }))).toBeNull();
+    expect(conversationPeople(row({ subject: "Sam Fox", people: ["Sam Fox"] }))).toBeNull();
     expect([conversationTitle(row()), conversationPeople(row())]).toEqual(["Dana Reyes", null]);
     expect(conversationTitle(row({ people: [] }))).toBe("Conversation");
   });

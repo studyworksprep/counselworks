@@ -1,11 +1,19 @@
 import { PortalMessages } from "@/components/portal/portal-messages";
-import { getFirmTimezone, getParentConversations, getTaskHelpDraft } from "@/lib/db/queries";
+import {
+  getFamilyMessageOptions,
+  getFirmTimezone,
+  getParentConversations,
+  getTaskHelpDraft,
+  getTaskHelpStudent,
+} from "@/lib/db/queries";
 
 export default async function FamilyMessagesPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
   const { task } = await searchParams;
-  const [draft, conversations, timezone] = await Promise.all([
+  const [draft, subject, conversations, family, timezone] = await Promise.all([
     getTaskHelpDraft(task),
+    getTaskHelpStudent(task),
     getParentConversations(),
+    getFamilyMessageOptions(),
     getFirmTimezone(),
   ]);
 
@@ -14,6 +22,8 @@ export default async function FamilyMessagesPage({ searchParams }: { searchParam
       conversations={conversations}
       timezone={timezone ?? "America/New_York"}
       initialMessage={draft}
+      family={family}
+      initialSubject={subject}
     />
   );
 }

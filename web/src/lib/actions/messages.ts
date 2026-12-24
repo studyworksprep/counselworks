@@ -7,6 +7,7 @@ import {
   isStaffRole,
   isPlaceholderUser,
 } from "../auth/resolve";
+import { loadMessageOptions, messageRecipients, parseSubjects } from "../messages/family-subjects";
 import { getConversationMessages } from "../db/queries";
 import { uploadFile, getStoragePath, BUCKET_DOCUMENTS } from "../storage";
 import { inngest } from "../queue/inngest";
@@ -181,6 +182,18 @@ export async function createConversation(formData: FormData) {
 
   const visibilityScope = deriveConversationVisibility(participantRoles);
 
+  let familyId: string | null = null;
+  if (studentId) {
+    const { data: student } = await db
+      .from("students")
+      .select("family_id")
+      .eq("id", studentId)
+      .eq("firm_id", ctx.firmId)
+      .maybeSingle();
+    if (!student) return { error: "Student not found" };
+    familyId = student.family_id;
+  }
+
   const { data: conv, error: convError } = await db
     .from("conversations")
     .insert({
@@ -188,6 +201,7 @@ export async function createConversation(formData: FormData) {
       conversation_type: conversationType,
       visibility_scope: visibilityScope,
       student_id: studentId,
+      family_id: familyId,
       created_by_user_id: ctx.dbUserId,
     })
     .select("id")
@@ -237,8 +251,9 @@ export async function createConversation(formData: FormData) {
 
 /**
  * Portal-initiated conversation: a student or parent messaging their
- * counselor. Participants are the sender plus the student's primary
- * counselor (falling back to any counselor, then the firm owner).
+ * counselor. A student's goes to their own counselor. A parent with several
+ * children says who it is about, and it goes to those children's counselors
+ * (lib/messages/family-subjects.ts).
  */
 export async function createPortalConversation(formData: FormData) {
   const ctx = await resolveUserAndFirm();
@@ -253,18 +268,22 @@ export async function createPortalConversation(formData: FormData) {
 
   const db = getDb();
 
-  // Resolve the student this conversation is about.
-  let studentId: string | null = null;
+  // Who this conversation is about; no students means the whole family.
+  let familyId: string;
+  let students: { id: string; first_name: string }[];
+  let studentIds: string[];
   if (ctx.role === "student") {
-    const { data } = await db
+    const { data: own } = await db
       .from("students")
-      .select("id")
+      .select("id, first_name, family_id")
       .eq("firm_id", ctx.firmId)
       .eq("user_id", ctx.dbUserId)
       .limit(1)
       .maybeSingle();
-    studentId = data?.id ?? null;
-    if (!studentId) return { error: "No student record linked to your account" };
+    if (!own) return { error: "No student record linked to your account" };
+    familyId = own.family_id;
+    students = [own];
+    studentIds = [own.id];
   } else {
     const { data: membership } = await db
       .from("family_members")
@@ -276,49 +295,28 @@ export async function createPortalConversation(formData: FormData) {
     if (!membership) return { error: "No family linked to your account" };
     const { data: children } = await db
       .from("students")
-      .select("id")
+      .select("id, first_name")
       .eq("firm_id", ctx.firmId)
-      .eq("family_id", membership.family_id);
-    // Link the student when unambiguous; multi-child families get a
-    // family-level conversation and the counselor of the first child.
-    if ((children ?? []).length >= 1) {
-      studentId = children![0].id;
-    }
+      .eq("family_id", membership.family_id)
+      .eq("status", "active")
+      .order("graduation_year", { ascending: true });
+    familyId = membership.family_id;
+    students = children ?? [];
+    const subjects = parseSubjects(formData.getAll("about").map(String), students);
+    if ("error" in subjects) return { error: subjects.error };
+    studentIds = subjects.studentIds;
   }
 
-  // Find the counselor to include: primary counselor of the student, else
-  // any counselor assignment, else a counselor/owner of the firm.
-  let counselorId: string | null = null;
-  if (studentId) {
-    const { data: assignments } = await db
-      .from("student_staff_assignments")
-      .select("user_id, is_primary")
-      .eq("firm_id", ctx.firmId)
-      .eq("student_id", studentId)
-      .eq("assignment_type", "counselor");
-    const primary = (assignments ?? []).find((a) => a.is_primary);
-    counselorId = primary?.user_id ?? assignments?.[0]?.user_id ?? null;
-  }
-  if (!counselorId) {
-    const { data: fallback } = await db
-      .from("firm_memberships")
-      .select("user_id, role")
-      .eq("firm_id", ctx.firmId)
-      .eq("status", "active")
-      .in("role", ["counselor", "firm_owner"])
-      .order("role", { ascending: true }) // "counselor" sorts before "firm_owner"
-      .limit(1)
-      .maybeSingle();
-    counselorId = fallback?.user_id ?? null;
-  }
-  if (!counselorId) return { error: "No counselor available to message" };
+  const counselors = messageRecipients(
+    await loadMessageOptions(db, ctx.firmId, students),
+    studentIds
+  );
+  if (counselors.length === 0) return { error: "No counselor available to message" };
 
   // Explicit audience decision: parent-initiated threads are family-scoped,
   // student-initiated threads are student-scoped.
   const visibilityScope =
     ctx.role === "parent_guardian" ? "family" : "student";
-  const conversationStudentId =
-    ctx.role === "parent_guardian" ? studentId : studentId;
 
   const { data: conv, error: convError } = await db
     .from("conversations")
@@ -326,7 +324,10 @@ export async function createPortalConversation(formData: FormData) {
       firm_id: ctx.firmId,
       conversation_type: "general",
       visibility_scope: visibilityScope,
-      student_id: conversationStudentId,
+      // Filed under a student only when it is about exactly one; the
+      // database then lists that student in conversation_students (00084).
+      student_id: studentIds.length === 1 ? studentIds[0] : null,
+      family_id: familyId,
       created_by_user_id: ctx.dbUserId,
     })
     .select("id")
@@ -336,18 +337,27 @@ export async function createPortalConversation(formData: FormData) {
     return { error: "Failed to start conversation" };
   }
 
-  await db.from("conversation_participants").insert([
+  const { error: participantError } = await db.from("conversation_participants").insert([
     {
       conversation_id: conv.id,
       user_id: ctx.dbUserId,
       participant_role: "creator",
     },
-    {
+    ...counselors.map((c) => ({
       conversation_id: conv.id,
-      user_id: counselorId,
+      user_id: c.id,
       participant_role: "member",
-    },
+    })),
   ]);
+  const { error: subjectError } = studentIds.length > 1
+    ? await db.from("conversation_students").insert(
+        studentIds.map((id) => ({ firm_id: ctx.firmId, conversation_id: conv.id, student_id: id }))
+      )
+    : { error: null };
+  if (participantError || subjectError) {
+    console.error("Failed to set up portal conversation:", participantError ?? subjectError);
+    return { error: "Failed to start conversation" };
+  }
 
   const { data: firstMessage } = await db
     .from("messages")
@@ -512,7 +522,7 @@ export async function sendMessageWithAttachment(
 
   const { data: conv } = await db
     .from("conversations")
-    .select("id, visibility_scope, student_id")
+    .select("id, visibility_scope, student_id, family_id")
     .eq("id", conversationId)
     .eq("firm_id", ctx.firmId)
     .single();
@@ -540,6 +550,8 @@ export async function sendMessageWithAttachment(
     .insert({
       firm_id: ctx.firmId,
       student_id: conv.student_id,
+      // About several children or the whole family: a household document.
+      family_id: conv.student_id ? null : conv.family_id,
       category: "other",
       title: file.name,
       storage_key: storageKey,

@@ -238,6 +238,35 @@ BEGIN
 END
 $$;
 
+-- 00084: a conversation filed under a student is listed as about them, and
+-- no one can link a conversation to another firm's student.
+INSERT INTO conversations (id, firm_id, student_id, family_id, conversation_type,
+                           visibility_scope, created_by_user_id)
+VALUES ('a0000000-0000-4000-8000-000000000053',
+        'a0000000-0000-4000-8000-000000000001',
+        'a0000000-0000-4000-8000-000000000041',
+        'a0000000-0000-4000-8000-000000000021',
+        'general', 'family',
+        'a0000000-0000-4000-8000-000000000012');
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM conversation_students
+        WHERE conversation_id = 'a0000000-0000-4000-8000-000000000053'
+          AND student_id = 'a0000000-0000-4000-8000-000000000041') <> 1 THEN
+        RAISE EXCEPTION 'a conversation is not linked to the student it is filed under';
+    END IF;
+    BEGIN
+        INSERT INTO conversation_students (firm_id, conversation_id, student_id)
+        VALUES ('a0000000-0000-4000-8000-000000000001',
+                'a0000000-0000-4000-8000-000000000051',
+                'b0000000-0000-4000-8000-000000000041');
+        RAISE EXCEPTION 'alpha counselor linked a conversation to a beta student';
+    EXCEPTION
+        WHEN insufficient_privilege THEN NULL;
+    END;
+END
+$$;
+
 -- Phase 10.5: staff create document requests and message attachments.
 INSERT INTO document_requests (id, firm_id, student_id, family_id, title,
                                requested_by_user_id)
@@ -367,6 +396,10 @@ BEGIN
     IF EXISTS (SELECT 1 FROM conversations
                WHERE id = 'a0000000-0000-4000-8000-000000000051') THEN
         RAISE EXCEPTION 'beta owner can read an alpha conversation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM conversation_students
+               WHERE conversation_id = 'a0000000-0000-4000-8000-000000000053') THEN
+        RAISE EXCEPTION 'beta owner can read who an alpha conversation is about';
     END IF;
     IF EXISTS (SELECT 1 FROM messages
                WHERE conversation_id = 'a0000000-0000-4000-8000-000000000051') THEN

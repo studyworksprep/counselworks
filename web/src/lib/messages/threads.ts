@@ -10,8 +10,10 @@ import { firmTodayIso } from "@/lib/tasks/recurrence";
 /** One conversation in the list. `people` never includes the viewer. */
 export interface ConversationRow {
   id: string;
-  /** The student a staff conversation is about; null in the portals. */
-  studentName: string | null;
+  /** Staff rows: the students or household it is about. Null in the portals. */
+  subject: string | null;
+  /** Parent rows: which of their children it is about, when that needs saying. */
+  about?: string | null;
   people: string[];
   latest: {
     body: string;
@@ -51,8 +53,27 @@ export function isAttachmentCaption(message: ThreadMessage): boolean {
   return (message.attachments ?? []).some((a) => message.body === `📎 ${a.title}`);
 }
 
-export function conversationTitle(row: Pick<ConversationRow, "studentName" | "people">): string {
-  return row.studentName ?? (row.people.join(", ") || "Conversation");
+type StudentName = { first_name: string; last_name: string };
+
+/** The students in a `conversation_students(students(...))` embed, by first name. */
+export function conversationStudents(links: unknown): StudentName[] {
+  return ((links ?? []) as { students: StudentName | StudentName[] | null }[])
+    .flatMap((link) => link.students ?? [])
+    .sort((a, b) => a.first_name.localeCompare(b.first_name));
+}
+
+/** "Sam", "Sam and Ada", "Sam, Ada and Leo". */
+export function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** A parent's label for a conversation; no children means the whole family. */
+export function aboutLabel(firstNames: string[]): string {
+  return firstNames.length > 0 ? `About ${joinNames(firstNames)}` : "About the whole family";
+}
+
+export function conversationTitle(row: Pick<ConversationRow, "subject" | "people">): string {
+  return row.subject ?? (row.people.join(", ") || "Conversation");
 }
 
 /**
@@ -60,16 +81,16 @@ export function conversationTitle(row: Pick<ConversationRow, "studentName" | "pe
  * student who takes part is listed among several people, since a conversation
  * about them may not include them; alone, the title already says it.
  */
-export function conversationPeople(row: Pick<ConversationRow, "studentName" | "people">): string | null {
-  if (!row.studentName || row.people.length === 0) return null;
-  if (row.people.length === 1 && row.people[0] === row.studentName) return null;
+export function conversationPeople(row: Pick<ConversationRow, "subject" | "people">): string | null {
+  if (!row.subject || row.people.length === 0) return null;
+  if (row.people.length === 1 && row.people[0] === row.subject) return null;
   return `With ${row.people.join(", ")}`;
 }
 
 export function matchesConversation(row: ConversationRow, search: string): boolean {
   const term = search.trim().toLowerCase();
   if (!term) return true;
-  return [row.studentName ?? "", ...row.people, messagePreview(row.latest?.body ?? "")].some((text) =>
+  return [row.subject ?? "", row.about ?? "", ...row.people, messagePreview(row.latest?.body ?? "")].some((text) =>
     text.toLowerCase().includes(term)
   );
 }
