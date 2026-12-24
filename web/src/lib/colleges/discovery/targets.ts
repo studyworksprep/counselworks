@@ -18,3 +18,8 @@ export function isDiscoveryId(id: string) {
   const match = /^discover-([1-9]\d{5})-[0-9a-f]{24}$/.exec(id);
   return !!match && eligibleCampuses.has(Number(match[1]));
 }
+
+export function isRankingId(id: string) {
+  const match = /^ranking-([1-9]\d{5})-[0-9a-f]{24}$/.exec(id);
+  return !!match && discoveryCampuses.has(Number(match[1]));
+}

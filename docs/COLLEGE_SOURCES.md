@@ -2,6 +2,8 @@
 
 Phase 10 starts with 24 public university pages across Emory, Miami, Florida and Florida State. Each page supports a specific claim about an undergraduate major, entry policy, campus activity or scholarship. These 24 pages are curated. Phase 10B adds a separate queue of proposed findings from official pages. A general web search or a link that someone puts in an interview cannot add a claim.
 
+The [university rankings workflow](COLLEGE_RANKINGS.md#phase-12a-and-12b--university-announcements) shares this review queue. It has a separate search budget and can record several results per page. Each approval publishes a link and limited metadata. Numeric claims stay in the staff review queue.
+
 ## For counselors
 
 Go to **College Planning → Sources**. Filter by campus and compare each summary with the linked page and matched passage. **Approve** shares the finding within your firm. **Hide** withdraws it for your firm, including any matching benefit. The review page shows the last check and review dates. An approval from an older revision cannot apply to changed evidence. A hold stays in place through a change until someone approves the new evidence.

@@ -19,7 +19,25 @@ const publicHosts = new Set([
   "studentaffairs", "involvement", "activities", "clubs", "registrar",
 ]);
 
-export function publicUrl(campus: DiscoveryCampus, href: string, base?: string): URL | null {
+// Newsrooms and departments are used only by ranking discovery. Keep this
+// list independent of the hosts permitted for program and activity discovery.
+const rankingHosts = new Set([
+  "www", "news", "newsroom", "newscenter", "today", "magazine", "communications",
+  "about", "facts", "rankings", "ir", "oir", "oira", "institutionalresearch", "provost",
+  "admission", "admissions", "academics", "college", "undergraduate",
+  "business", "engineering", "nursing", "cs", "artsci", "education", "science",
+  "news.business", "news.engineering",
+]);
+
+export function publicUrl(campus: DiscoveryCampus, href: string, base?: string) {
+  return resolveCampusUrl(publicHosts, campus, href, base);
+}
+
+export function rankingUrl(campus: DiscoveryCampus, href: string, base?: string) {
+  return resolveCampusUrl(rankingHosts, campus, href, base);
+}
+
+function resolveCampusUrl(hosts: ReadonlySet<string>, campus: DiscoveryCampus, href: string, base?: string): URL | null {
   if (!href || href.length > 1024 || href.startsWith("#") || /[\\?\x00-\x1f]/.test(href)) return null;
   try {
     const url = new URL(href, base);
@@ -27,7 +45,7 @@ export function publicUrl(campus: DiscoveryCampus, href: string, base?: string):
     const { hostname } = url;
     if (hostname !== campus.domain && hostname !== new URL(campus.url).hostname) {
       const suffix = "." + campus.domain;
-      if (!hostname.endsWith(suffix) || !publicHosts.has(hostname.slice(0, -suffix.length))) return null;
+      if (!hostname.endsWith(suffix) || !hosts.has(hostname.slice(0, -suffix.length))) return null;
     }
     // Avoid encoded separators, account/transaction endpoints and binary downloads.
     if (/%(?:2f|5c|3f|23|25)/i.test(url.pathname)) return null;
@@ -131,7 +149,11 @@ async function read(response: Response, isRobots: boolean) {
 
 const restricted = /\b(?:none|noindex|nofollow|noai|nosnippet)\b/i;
 
-function crawler(campus: DiscoveryCampus, request: typeof fetch) {
+export function rankingCrawler(campus: DiscoveryCampus, request: typeof fetch) {
+  return crawler(campus, request, rankingUrl);
+}
+
+function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publicUrl) {
   const policies = new Map<string, ReturnType<typeof robots>>();
   const blocked = new Set<string>();
   const visited = new Set<string>();
@@ -177,7 +199,7 @@ function crawler(campus: DiscoveryCampus, request: typeof fetch) {
   }
 
   async function visit(href: string) {
-    let url = publicUrl(campus, href);
+    let url = resolve(campus, href);
     try {
       for (let hop = 0; url && hop <= 2; hop++) {
         if (visited.has(url.href) || blocked.has(url.origin)) return null;
@@ -187,7 +209,7 @@ function crawler(campus: DiscoveryCampus, request: typeof fetch) {
         if (!response) return null;
         if ([301, 302, 303, 307, 308].includes(response.status)) {
           await response.body?.cancel();
-          url = publicUrl(campus, response.headers.get("location") ?? "", url.href);
+          url = resolve(campus, response.headers.get("location") ?? "", url.href);
           continue;
         }
         const html = await read(response, false);

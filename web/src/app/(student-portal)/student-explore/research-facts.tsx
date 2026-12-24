@@ -1,3 +1,4 @@
+import { UniversityRankings } from "@/components/colleges/university-rankings";
 import { PriorityDetails } from "@/components/colleges/priority-details";
 import { OfficialFacts } from "@/components/colleges/official-facts";
 import Link from "next/link";
@@ -184,6 +185,13 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
   }, key]);
   const cds = schools.map(({ college }) => cdsFor(college.scorecard_id));
   const extra: Row[] = [];
+  const announcements = new Map(schools.map(({ college }) => [college.id, college.rankingLinks]));
+  if (schools.some(({ college }) => college.rankingLinks?.length)) {
+    extra.push(["Ranking announcements", (c) => {
+      const links = announcements.get(c.id);
+      return links?.length ? <UniversityRankings links={links} compact /> : "—";
+    }]);
+  }
   if (schools.some(({ college }) => college.officialFacts?.length)) {
     extra.push(["University research", (c) => c.officialFacts?.length ? <OfficialFacts facts={c.officialFacts} compact /> : "—"]);
   }
