@@ -10,6 +10,7 @@ vi.mock("@/lib/actions/college-sources", () => ({ reviewCollegeSource: vi.fn() }
 
 const startedAt = "2026-12-21T13:00:00Z";
 const paused: DiscoverySummary = {
+  canManage: false, campuses: [], pending: [], scheduleUtc: "05:17",
   targetCount: 250, eligibleCount: 248, dailyLimit: 0, attempted: 0,
   pages: 0, candidates: 0, lastRun: null, recent: [],
 };
@@ -34,8 +35,8 @@ describe("staff source discovery", () => {
     const discovery: DiscoverySummary = {
       ...paused, dailyLimit: 2, attempted: 2, pages: 3, candidates: 1, lastRun: startedAt,
       recent: [
-        { college: "Example", startedAt, status: "complete", pages: 3, candidates: 1 },
-        { college: "Other", startedAt, status: "no_pages", pages: 0, candidates: 0 },
+        { trigger: "scheduled", diagnostics: [], retryOn: null, college: "Example", startedAt, status: "complete", pages: 3, candidates: 1 },
+        { trigger: "scheduled", diagnostics: [], retryOn: null, college: "Other", startedAt, status: "no_pages", pages: 0, candidates: 0 },
       ],
     };
     const html = renderToStaticMarkup(createElement(DiscoveryProgress, { discovery }));

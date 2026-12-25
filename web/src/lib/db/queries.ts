@@ -16,7 +16,9 @@ import { campuses } from "../colleges/official/manifest";
 import {
   addPublishedDiscoveries, checkColumns, discoveryReviewRows, type DiscoveryPublication,
 } from "../colleges/discovery/evidence";
-import { discoverySummary, rankingLimit } from "../colleges/discovery/schedule";
+import { discoverySummary, effectiveLimit, type DiscoveryConfig, type DiscoveryRun, type PendingRequest } from "../colleges/discovery/schedule";
+import { publicUrl, rankingUrl } from "../colleges/discovery/pages";
+import type { PageDiagnostic } from "../colleges/discovery/diagnostics";
 import { rankingLinks, rankingReviewRows, type RankingPublication } from "../colleges/rankings/observations";
 import { discoveryCampuses, eligibleCampuses } from "../colleges/discovery/targets";
 import { canReviewCollegeSources } from "../auth/authorize";
@@ -2004,33 +2006,53 @@ async function universityRankingLinks(db: SupabaseClient, ctx: ActorContext, ids
   return rankingLinks(rows);
 }
 
+async function readDiscoveryLedger(db: ReturnType<typeof getDb>, table: "college_discovery_runs" | "college_ranking_runs") {
+  const validate = table === "college_ranking_runs" ? rankingUrl : publicUrl;
+  const [summary, recent] = await Promise.all([
+    readCollegeCatalog<DiscoveryRun & { id: string }>((from, to, options) => db.from(table)
+      .select("id,scorecard_id,started_at,status,pages_checked,candidates,origin,retry_count", options)
+      .order("started_at", { ascending: false }).order("id").range(from, to)),
+    db.from(table).select("id,diagnostics").order("started_at", { ascending: false }).order("id").limit(40)
+      .returns<{ id: string; diagnostics: PageDiagnostic[] }[]>(),
+  ]);
+  const logs = new Map((recent.data ?? []).map((r) => [r.id, r.diagnostics]));
+  return summary.map((run) => {
+    const campus = discoveryCampuses.get(run.scorecard_id);
+    const diagnostics = logs.get(run.id)?.filter((p) => campus && validate(campus, p.url)?.href === p.url);
+    return { ...run, diagnostics };
+  });
+}
+
 /** Staff receive the current passage and only their own firm's decisions.
  * Omit reviewer identities and never expose raw checks to portal clients. */
 export async function getCollegeSourceReview() {
   const ctx = await resolveUserAndFirm();
   if (!ctx || !canReviewCollegeSources(ctx.role)) return null;
   const db = getDb();
-  const [checks, decisions, runs, rankingRuns, rankingChecks] = await Promise.all([
+  const [checks, decisions, runs, rankingRuns, rankingChecks, config, pending] = await Promise.all([
     readCollegeCatalog((from, to, options) => db.from("college_source_checks")
       .select(checkColumns, options).neq("category", "ranking").order("source_id").range(from, to)),
     readCollegeCatalog((from, to, options) => db.from("college_source_reviews")
       .select("source_id,revision,decision,review_id,reviewed_at", options)
       .eq("firm_id", ctx.firmId).order("source_id").range(from, to)),
-    readCollegeCatalog((from, to, options) => db.from("college_discovery_runs")
-      .select("scorecard_id,started_at,status,pages_checked,candidates", options)
-      .order("started_at", { ascending: false }).order("id").range(from, to)),
-    // The existing review queue remains available during the migration.
-    readCollegeCatalog((from, to, options) => db.from("college_ranking_runs")
-      .select("scorecard_id,started_at,status,pages_checked,candidates", options)
-      .order("started_at", { ascending: false }).order("id").range(from, to)).catch(() => null),
+    readDiscoveryLedger(db, "college_discovery_runs"),
+    readDiscoveryLedger(db, "college_ranking_runs").catch(() => null),
     readCollegeCatalog((from, to, options) => db.from("college_source_checks")
       .select(`${checkColumns},ranking` as const, options)
       .eq("category", "ranking").order("source_id").range(from, to)).catch(() => null),
+    db.rpc("college_discovery_config", { p_firm: ctx.firmId, p_actor: ctx.dbUserId }).returns<DiscoveryConfig[]>(),
+    db.from("college_discovery_requests").select("feed,scorecard_id,requested_at").in("status", ["pending", "processing"])
+      .order("requested_at").limit(12).returns<PendingRequest[]>(),
   ]);
+  const settings = Array.isArray(config.data) ? config.data : [];
+  const general = settings.find((r) => r.feed === "general");
+  const rankings = settings.find((r) => r.feed === "rankings");
   return {
     rows: [...sourceReviewRows(checks, decisions), ...discoveryReviewRows(checks, decisions), ...rankingReviewRows(rankingChecks ?? [], decisions)],
-    discovery: discoverySummary(runs),
-    rankingDiscovery: rankingChecks && rankingRuns ? discoverySummary(rankingRuns, rankingLimit(), discoveryCampuses) : null,
+    discovery: discoverySummary(runs, effectiveLimit("general", general), eligibleCampuses, general, pending.data ?? []),
+    rankingDiscovery: rankingChecks && rankingRuns ? discoverySummary(rankingRuns, effectiveLimit("rankings", rankings),
+      discoveryCampuses, rankings, pending.data ?? []) : null,
+    controlsError: Boolean(config.error || pending.error || !general || !rankings),
   };
 }
 

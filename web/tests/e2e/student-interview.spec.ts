@@ -391,6 +391,29 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("student_interview_answers").delete().match(respondent).in("id", answers.map((a) => a.id)));
   }
  });
+ test("discovery operators can save schedules and request a campus without publishing anything", async ({ page }) => {
+  test.skip(process.env.E2E_DISPOSABLE_SOURCES !== "1", "Requires the disposable local source catalog");
+  test.setTimeout(100_000);
+  await signInAs(page, env!.ownerEmail, "/college-planning/sources");
+  const section = page.locator("details").filter({ has: page.getByRole("form", { name: "Run ranking discovery", includeHidden: true }) }).first();
+  await page.locator("summary").filter({ hasText: /Ranking discovery/ }).first().click();
+  await section.locator("summary").filter({ hasText: "Discovery settings" }).click();
+  const settings = section.getByRole("form", { name: "Ranking discovery settings" });
+  await settings.getByLabel("Daily limit").fill("2");
+  await settings.getByLabel("Start time (UTC)").fill("07:23");
+  await settings.getByRole("button", { name: "Save settings" }).click();
+  await expect(section.getByText("Discovery settings saved.")).toBeVisible();
+  await page.reload();
+  await page.locator("summary").filter({ hasText: /Ranking discovery/ }).first().click();
+  await expect(section).toContainText("07:23 UTC");
+  await section.getByLabel("College for ranking search").selectOption("139658");
+  await section.getByRole("button", { name: "Run now" }).click();
+  await expect(section.getByRole("list", { name: "Queued searches" })).toContainText("Emory University");
+  expect((await db.from("college_discovery_requests").select("status").eq("feed","rankings")
+   .eq("scorecard_id",139658).single()).data?.status).toBe("pending");
+  // The CI scheduler is disabled. A request never prepares an approval.
+  expect((await db.from("college_source_checks").select("source_id").eq("category","ranking").eq("scorecard_id",139658)).data).toEqual([]);
+ });
  test("a counselor can verify a university major for the firm and withdraw it from student and family research", async ({ page, browser }) => {
   // This fixture writes a global observation. Use only the ephemeral CI database.
   test.skip(process.env.E2E_DISPOSABLE_SOURCES !== "1", "Requires a disposable local source catalog");
@@ -424,6 +447,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(fit).toContainText(/offers Computer science/);
    await expect(research).toHaveCount(0);
    await signInAs(page,env!.counselorEmail,"/college-planning/sources");
+   await expect(page.getByRole("button",{name:"Run now",includeHidden:true})).toHaveCount(0);
+   await expect(portal.getByRole("button",{name:"Run now",includeHidden:true})).toHaveCount(0);
    await page.getByRole("combobox",{name:"Campus"}).selectOption(String(source.unitId));
    const item = page.locator('article[data-source="uf-cs"]');
    await expect(item).toContainText(source.evidence);
@@ -441,6 +466,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    expect(await research.evaluate((section)=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
    expect((await new AxeBuilder({page:portal}).include('section[aria-labelledby="official-facts"]').analyze()).violations).toEqual([]);
    await signInAs(parent,emails.parent1,"/family-applications/college/"+school);
+   await expect(parent.getByRole("button",{name:"Run now",includeHidden:true})).toHaveCount(0);
    await parent.locator("summary").filter({hasText:"From the university"}).click();
    await parent.locator("summary").filter({hasText:"Majors"}).click();
    await expect(parent.getByText(source.summary)).toBeVisible();

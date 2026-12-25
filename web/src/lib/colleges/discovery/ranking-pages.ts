@@ -1,3 +1,4 @@
+import { pageDiagnostic, type PageDiagnostic } from "./diagnostics";
 import type { RankingProvider } from "../rankings/publishers";
 import { rankingCrawler, rankingUrl } from "./pages";
 import type { DiscoveryCampus, DiscoveryPage } from "./types";
@@ -46,8 +47,8 @@ const graduateOnly = (text: string) => /\b(?:graduate|postgraduate|masters?|doct
 
 type Link = { url: string; depth: number; score: number; provider?: RankingProvider };
 
-export async function discoverRankingPages(campus: DiscoveryCampus, request: typeof fetch = fetch): Promise<DiscoveryPage[]> {
-  const { visit, exhausted, visited } = rankingCrawler(campus, request);
+export async function discoverRankingPages(campus: DiscoveryCampus, request: typeof fetch = fetch, diagnostics?: PageDiagnostic[]): Promise<DiscoveryPage[]> {
+  const { visit, exhausted, visited } = rankingCrawler(campus, request, diagnostics);
   const queue = new Map<string, Link>();
   const results: DiscoveryPage[] = [];
   const covered = new Set<RankingProvider>();
@@ -63,7 +64,7 @@ export async function discoverRankingPages(campus: DiscoveryCampus, request: typ
     if (year && year < season) return;
     const provider = providers.find((key) => cues[key].test(text));
     const direct = ranking.test(text) || (provider && provider !== "money" && provider !== "time");
-    const score = seed ? 100 : direct ? (provider ? 80 : 65) : facts.test(text) ? 45 : depth === 1 && hub.test(text) ? 25 : 0;
+    const score = seed ? 125 : direct ? (provider ? 80 : 65) : facts.test(text) ? 45 : depth === 1 && hub.test(text) ? 25 : 0;
     if (!score) return;
     const priority = score + (year ? 10 : 0);
     if (priority > (queue.get(url.href)?.score ?? 0)) {
@@ -71,7 +72,8 @@ export async function discoverRankingPages(campus: DiscoveryCampus, request: typ
     }
   }
 
-  // Always start afresh at the homepage. Annual releases can move to new paths.
+  // Give current university releases the first chance within the time budget.
+  // Also crawl the homepage each time because annual announcements move.
   queue.set(campus.url, { url: campus.url, depth: 0, score: 120 });
   for (const href of rankingSeeds.get(campus.unitId) ?? []) {
     const url = rankingUrl(campus, href);
@@ -86,8 +88,12 @@ export async function discoverRankingPages(campus: DiscoveryCampus, request: typ
     const { page } = result;
     const article = page.title + " " + page.text;
     const mentions = providers.filter((key) => cues[key].test(article));
-    if (target.depth && target.score >= 45 && !graduateOnly(page.title) && mentions.length && ranking.test(article) &&
-        !results.some((other) => other.text === page.text)) {
+    if (!target.depth || target.score < 45) pageDiagnostic(diagnostics, page.url, "Navigation");
+    else if (graduateOnly(page.title)) pageDiagnostic(diagnostics, page.url, "Graduate study only");
+    else if (!mentions.length || !ranking.test(article)) pageDiagnostic(diagnostics, page.url, "No ranking cues");
+    else if (results.some((other) => other.text === page.text)) pageDiagnostic(diagnostics, page.url, "Duplicate page");
+    else {
+      pageDiagnostic(diagnostics, page.url, "Selected");
       results.push(page);
       for (const key of mentions) covered.add(key);
     }

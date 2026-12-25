@@ -1,3 +1,4 @@
+import { pageDiagnostic, type PageDiagnostic } from "../discovery/diagnostics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { discoverRankingPages, fetchRankingPage, rankingUrl } from "../discovery/ranking-pages";
 import { discoveryCampuses } from "../discovery/targets";
@@ -9,15 +10,15 @@ import { recheckRanking, type RankingCheck } from "./observations";
 const table = "college_source_checks";
 const day = 86_400_000;
 
-export async function processRankingCampus(db: SupabaseClient, campus: DiscoveryCampus, counters: DiscoveryCounters): Promise<RunStatus> {
-  const pages = (await discoverRankingPages(campus)).filter((p) => rankingUrl(campus, p.url)?.href === p.url);
+export async function processRankingCampus(db: SupabaseClient, campus: DiscoveryCampus, counters: DiscoveryCounters, diagnostics?: PageDiagnostic[]): Promise<RunStatus> {
+  const pages = (await discoverRankingPages(campus, fetch, diagnostics)).filter((p) => rankingUrl(campus, p.url)?.href === p.url);
   counters.pages_checked = pages.length;
   if (!pages.length) return "no_pages";
 
   // Even a previously cited page can gain a new category or edition. Scan
   // it again on the next campus sweep without revising healthy citations
   // just because the model chose a different excerpt this time.
-  const { rows, usage } = await extractRankings(campus, pages);
+  const { rows, usage } = await extractRankings(campus, pages, diagnostics);
   counters.input_tokens = usage.input_tokens;
   counters.output_tokens = usage.output_tokens;
   if (!rows.length) return "no_facts";
@@ -29,6 +30,11 @@ export async function processRankingCampus(db: SupabaseClient, campus: Discovery
     recheckRanking(r, pages.find((p) => p.url === r.source_url) ?? null).status === "review")
     .map((r) => r.source_id));
   const updates = rows.filter((row) => !keep.has(row.source_id));
+  for (const page of pages) {
+    if (rows.some((r) => r.source_url === page.url) && !updates.some((r) => r.source_url === page.url)) {
+      pageDiagnostic(diagnostics, page.url, "Already on file");
+    }
+  }
   if (updates.length) {
     const saved = await db.from(table).upsert(updates, { onConflict: "source_id" }).select("source_id");
     if (saved.error) throw new Error("Unable to save ranking observations");

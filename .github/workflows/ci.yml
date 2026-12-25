@@ -75,6 +75,8 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/college-source-discovery.sql
       - name: Ranking approvals, link-only publication and job permissions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/college-ranking-sources.sql
+      - name: College discovery scheduling, manual quotas and operator isolation
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/college-discovery-controls.sql
       - name: Interview, story bank and sharing suite
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/student-interview.sql
       - name: Conversational interview privacy, structure and discussion requests

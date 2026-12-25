@@ -1,3 +1,4 @@
+import { rejectPage, type PageDiagnostic } from "../discovery/diagnostics";
 import { rankingUrl } from "../discovery/ranking-pages";
 import { discoveryCampuses } from "../discovery/targets";
 import type { DiscoveryCampus, DiscoveryPage } from "../discovery/types";
@@ -34,16 +35,19 @@ function describe(ranking: RankingDetail) {
   };
 }
 
-export function buildRankingObservation(campus: DiscoveryCampus, claim: RankingClaim, page: DiscoveryPage, now = Date.now()) {
+export function buildRankingObservation(campus: DiscoveryCampus, claim: RankingClaim, page: DiscoveryPage, now = Date.now(), diagnostic?: PageDiagnostic) {
   const pinned = discoveryCampuses.get(campus.unitId);
   if (!pinned || rankingUrl(pinned, page.url)?.href !== page.url) return null;
   const parsed = claimSchema.safeParse(claim);
   if (!parsed.success) return null;
   const { page: pageIndex, attribution, evidence, ...ranking } = parsed.data;
   const year = new Date(now).getUTCFullYear();
-  if (pageIndex < 0 || pageIndex >= 4 || ranking.edition < year - 1 || ranking.edition > year + 1) return null;
+  if (pageIndex < 0 || pageIndex >= 4 || ranking.edition < year - 1 || ranking.edition > year + 1) {
+    rejectPage(diagnostic, "Page or edition outside the supported range.");
+    return null;
+  }
   const anchor = normalize(attribution), quote = normalize(evidence);
-  const digest = verifyClaim(pinned, page, ranking, anchor, quote);
+  const digest = verifyClaim(pinned, page, ranking, anchor, quote, diagnostic);
   if (!digest) return null;
   const id = observationId(campus.unitId, page.url, ranking);
   const excerpts = anchor + "\n" + quote;
