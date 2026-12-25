@@ -1,3 +1,4 @@
+import { rejectPage, type PageDiagnostic } from "../discovery/diagnostics";
 import { z } from "zod";
 import { sha256 } from "../official/catalog";
 import { rankingProviders, type RankingProvider } from "./publishers";
@@ -91,30 +92,34 @@ function quotePosition(full: string, quote: string) {
 // An edition citation may be the article heading. The result must appear
 // verbatim in body text. Fingerprint both pieces and their local context.
 export function verifyClaim(campus: DiscoveryCampus, page: DiscoveryPage, detail: RankingDetail,
-  attribution: string, evidence: string) {
+  attribution: string, evidence: string, diagnostic?: PageDiagnostic) {
+  function reject(reason: string) {
+    rejectPage(diagnostic, reason);
+    return null;
+  }
   const labels = [detail.category, detail.group, ...(detail.program === null ? [] : [detail.program])];
-  if (labels.some((s) => !s || s.length > 120 || s !== normalize(s) || !/[a-z]/i.test(s))) return null;
-  if ([...labels, evidence, attribution].some((s) => unsafe.test(s) || injection.test(s) || excluded.test(s))) return null;
-  if ([evidence, attribution].some((s) => s.length > 240 || s.split(" ").length > 24 || s !== normalize(s))) return null;
-  if (evidence.split(" ").length < 3 || !rightCampus(campus, evidence)) return null;
-  if (!editionMatches(attribution, detail.edition) || detail.edition < 2000 || detail.edition > 2099) return null;
-  if (/\b20\d\d\b/.test(evidence) && !editionMatches(evidence, detail.edition)) return null;
+  if (labels.some((s) => !s || s.length > 120 || s !== normalize(s) || !/[a-z]/i.test(s))) return reject("Invalid category, group or program.");
+  if ([...labels, evidence, attribution].some((s) => unsafe.test(s) || injection.test(s) || excluded.test(s))) return reject("Unsupported scope or unsafe text.");
+  if ([evidence, attribution].some((s) => s.length > 240 || s.split(" ").length > 24 || s !== normalize(s))) return reject("Invalid quote length or formatting.");
+  if (evidence.split(" ").length < 3 || !rightCampus(campus, evidence)) return reject("Evidence too short or campus unclear.");
+  if (!editionMatches(attribution, detail.edition) || detail.edition < 2000 || detail.edition > 2099) return reject("Missing or ambiguous ranking edition.");
+  if (/\b20\d\d\b/.test(evidence) && !editionMatches(evidence, detail.edition)) return reject("Evidence year mismatch.");
   const owners = providerIn(attribution);
-  if (owners.length !== 1 || owners[0] !== detail.provider || providerIn(evidence).some((id) => id !== detail.provider)) return null;
-  if (!supportsValue(detail, evidence)) return null;
+  if (owners.length !== 1 || owners[0] !== detail.provider || providerIn(evidence).some((id) => id !== detail.provider)) return reject("Publisher mismatch.");
+  if (!supportsValue(detail, evidence)) return reject("Rank, rating or tie not supported by a single result.");
   const title = normalize(page.title), body = normalize(page.text);
-  if (injection.test(title + " " + body)) return null;
+  if (injection.test(title + " " + body)) return reject("Unsafe source.");
   const index = quotePosition(body, evidence);
-  if (index < 0) return null;
+  if (index < 0) return reject("Evidence missing or repeated.");
   const anchor = quotePosition(body, attribution);
   const heading = title.includes(attribution);
-  if (!heading && (anchor < 0 || Math.abs(anchor - index) > 3000)) return null;
+  if (!heading && (anchor < 0 || Math.abs(anchor - index) > 3000)) return reject("Attribution missing, repeated or too far from result.");
   const before = anchor < 0 ? 0 : anchor + attribution.length;
   const between = before <= index ? body.slice(before, index) : body.slice(index + evidence.length, anchor);
-  if (providerIn(between).some((id) => id !== detail.provider) && !providerIn(evidence).includes(detail.provider)) return null;
+  if (providerIn(between).some((id) => id !== detail.provider) && !providerIn(evidence).includes(detail.provider)) return reject("Intervening publisher.");
   const vicinity = (start: number, words: string) => body.slice(Math.max(0, start - 90), start + words.length + 90);
   const context = vicinity(index, evidence);
-  if (/\b(?:withdrawn|rescinded|ineligible|retracted|no longer ranked|previously ranked)\b/i.test(context)) return null;
+  if (/\b(?:withdrawn|rescinded|ineligible|retracted|no longer ranked|previously ranked)\b/i.test(context)) return reject("Withdrawn or previous ranking.");
   return sha256(JSON.stringify([title, heading ? attribution : vicinity(anchor, attribution), context]));
 }
 

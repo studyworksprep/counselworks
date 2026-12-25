@@ -1,6 +1,7 @@
 import { officialSources } from "../colleges/official/manifest";
 import { checkOfficialSource } from "../colleges/official/check";
 import { dueRankingPages, refreshRankingPage } from "../colleges/rankings/worker";
+import { discoveryTick, runRequestedDiscovery } from "../colleges/discovery/dispatch";
 import { dueDiscoveries, planDiscovery, refreshDiscovery, runDiscovery } from "../colleges/discovery/worker";
 import { dueSources } from "../colleges/official/catalog";
 import { checkSupplement, enabledSupplementSources } from "../colleges/fetch-supplement";
@@ -1457,11 +1458,7 @@ export const refreshCollegeSources = inngest.createFunction(
     for (const id of rechecks) {
       await step.run("recheck-" + id, () => refreshDiscovery(db, id));
     }
-    const slots = await step.run("plan-discovery", () => planDiscovery(db));
-    for (const slot of slots) {
-      await step.run("discover-" + slot.scorecard_id, () => runDiscovery(db, slot));
-    }
-    return { processed: due.length, rechecks: rechecks.length, scheduled: slots.length };
+    return { processed: due.length, rechecks: rechecks.length };
   },
 );
 
@@ -1479,11 +1476,29 @@ export const refreshCollegeRankings = inngest.createFunction(
     for (const ids of pages) {
       await step.run("recheck-" + ids[0], () => refreshRankingPage(db, ids));
     }
-    const slots = await step.run("plan-rankings", () => planDiscovery(db, Date.now(), "rankings"));
-    for (const slot of slots) {
-      await step.run("rankings-" + slot.scorecard_id, () => runDiscovery(db, slot, "rankings"));
+    return { processed: pages.length };
+  },
+);
+
+// The service client only reads the global schedule, public campus IDs and
+// search ledger. Model output and page text never enter Inngest step results.
+export const dispatchCollegeDiscovery = inngest.createFunction(
+  { id: "dispatch-college-discovery", concurrency: 1 },
+  { cron: "* * * * *" },
+  async ({ event, step }) => {
+    if (process.env.E2E_DISPOSABLE_SOURCES === "1" || process.env.VERCEL_ENV === "preview") return { skipped: true };
+    const db = createServerClient();
+    const { due, requests } = await step.run("discovery-clock", () => discoveryTick(db, event.ts ?? Date.now()));
+    for (const request of requests) {
+      await step.run("manual-" + request.id, () => runRequestedDiscovery(db, request));
     }
-    return { processed: pages.length, scheduled: slots.length };
+    for (const config of due) {
+      const slots = await step.run("plan-" + config.feed, () => planDiscovery(db, Date.now(), config.feed, config));
+      for (const slot of slots) {
+        await step.run(config.feed + "-" + slot.scorecard_id, () => runDiscovery(db, slot, config.feed, config));
+      }
+    }
+    return { manual: requests.length, scheduledFeeds: due.length };
   },
 );
 
@@ -1673,6 +1688,7 @@ export const allFunctions = [
   refreshSupplementSources,
   refreshCollegeSources,
   refreshCollegeRankings,
+  dispatchCollegeDiscovery,
   taskNotificationDeliveryJob,
   sendMessageNotificationJob,
   processDocumentJob,

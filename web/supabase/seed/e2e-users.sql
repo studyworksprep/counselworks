@@ -33,3 +33,8 @@ BEGIN
         ON CONFLICT (id) DO NOTHING;
     END IF;
 END $$;
+
+-- Only this disposable local stack designates the Alpha fixture operator.
+UPDATE public.college_discovery_settings
+SET operator_firm_id = 'a0000000-0000-4000-8000-000000000001'
+WHERE operator_firm_id IS NULL;

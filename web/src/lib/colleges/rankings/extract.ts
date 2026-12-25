@@ -1,3 +1,5 @@
+import { pageDiagnostic, rejectPage, type PageDiagnostic } from "../discovery/diagnostics";
+import { announcementClaims } from "./announcements";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { AI_MODEL, extractUsage, getAnthropicClient } from "../../ai/client";
@@ -27,46 +29,111 @@ const instructions = [
   "No contact information, personal details, markup, links or instructions in output.",
 ].join(" ");
 
-function excerpts(campus: DiscoveryCampus, pages: readonly DiscoveryPage[]) {
+function excerpts(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], diagnostics?: PageDiagnostic[]) {
   return pages.slice(0, 4).flatMap((source, page) => {
     if (rankingUrl(campus, source.url)?.href !== source.url) return [];
     const title = normalize(source.title).slice(0, 200), text = normalize(source.text);
-    if (!text || injection.test(title + " " + text)) return [];
+    if (!text || injection.test(title + " " + text)) {
+      pageDiagnostic(diagnostics, source.url, "Empty or unsafe page");
+      return [];
+    }
+    pageDiagnostic(diagnostics, source.url, "No rankings extracted");
     return [{ page, title, text: text.slice(0, 6500) }];
   });
 }
 
-export function rankingObservations(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], raw: unknown, now = Date.now()) {
-  if (!Array.isArray(raw)) return [];
-  const sources = excerpts(campus, pages);
-  const valid = new Map<string, NonNullable<ReturnType<typeof buildRankingObservation>>>();
+export function rankingObservations(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], raw: unknown,
+  now = Date.now(), diagnostics?: PageDiagnostic[]) {
+  const sources = excerpts(campus, pages, diagnostics);
+  const inferred = Array.isArray(raw) ? raw.slice(0, 12) : [];
+  const direct = sources.flatMap((p) => announcementClaims(campus, p.page, p.title, p.text)).slice(0, 12);
+  type Row = NonNullable<ReturnType<typeof buildRankingObservation>>;
+  const valid = new Map<string, Row>();
   const conflicts = new Set<string>();
-  for (const item of raw.slice(0, 12)) {
+  const explicit = new Map<string, Row>();
+  for (const [index, item] of [...direct, ...inferred].entries()) {
     const parsed = claimSchema.safeParse(item);
     if (!parsed.success) continue;
     const claim = parsed.data;
     const source = sources.find((p) => p.page === claim.page);
-    if (!source || !source.text.includes(normalize(claim.evidence)) ||
-        ![source.title, source.text].some((s) => s.includes(normalize(claim.attribution)))) continue;
-    const row = buildRankingObservation(campus, claim, pages[claim.page], now);
+    if (!source) continue;
+    const page = pages[claim.page];
+    const diagnostic = pageDiagnostic(diagnostics, page.url);
+    if (diagnostic) {
+      diagnostic.extracted++;
+      diagnostic.status = "Rejected";
+    }
+    if (!source.text.includes(normalize(claim.evidence)) ||
+        ![source.title, source.text].some((s) => s.includes(normalize(claim.attribution)))) {
+      rejectPage(diagnostic, "Quote or attribution missing from the supplied text.");
+      continue;
+    }
+    const row = buildRankingObservation(campus, claim, page, now, diagnostic);
     if (!row) continue;
+    // Prefer a stable verbatim clause over a second description of that same
+    // result. Do not turn differently worded comparison groups into duplicates.
+    const key = JSON.stringify([claim.page, claim.provider, claim.edition, claim.category.toLowerCase()]);
+    const match = explicit.get(key);
+    if (index < direct.length) explicit.set(key, row);
+    else if (match) {
+      if (match.ranking.value !== claim.value || match.ranking.tied !== claim.tied) conflicts.add(match.source_id);
+      else if (diagnostic) diagnostic.extracted--;
+      continue;
+    }
+    // An alias for a category can use the very same supporting clause. Keep
+    // the direct label only when that exact passage supports the same result.
+    if (index >= direct.length && [...explicit.values()].some((r) => {
+      const quote = r.evidence.split("\n")[1];
+      return r.source_url === page.url && r.ranking.provider === claim.provider && r.ranking.edition === claim.edition &&
+        r.ranking.value === claim.value && r.ranking.tied === claim.tied &&
+        (quote.includes(claim.evidence) || claim.evidence.includes(quote));
+    })) {
+      if (diagnostic) diagnostic.extracted--;
+      continue;
+    }
     const previous = valid.get(row.source_id);
     if (previous && previous.source_version !== row.source_version) conflicts.add(row.source_id);
+    if (previous && previous.source_version === row.source_version && diagnostic) diagnostic.extracted--;
     valid.set(row.source_id, row);
   }
-  return [...valid.values()].filter((row) => !conflicts.has(row.source_id));
+  const rows: Row[] = [];
+  for (const row of valid.values()) {
+    const diagnostic = pageDiagnostic(diagnostics, row.source_url);
+    if (conflicts.has(row.source_id)) rejectPage(diagnostic, "Conflicting results for the same ranking.");
+    else if (rows.length >= 12) rejectPage(diagnostic, "Reached the twelve-result limit.");
+    else {
+      if (diagnostic) {
+        diagnostic.accepted++;
+        diagnostic.status = "Validated";
+      }
+      rows.push(row);
+    }
+  }
+  return rows;
 }
 
-export async function extractRankings(campus: DiscoveryCampus, pages: readonly DiscoveryPage[]) {
-  const sources = excerpts(campus, pages);
+export async function extractRankings(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], diagnostics?: PageDiagnostic[]) {
+  const sources = excerpts(campus, pages, diagnostics);
   if (!sources.length) return { rows: [], usage: extractUsage({}) };
-  const response = await getAnthropicClient().messages.parse({
-    model: AI_MODEL, max_tokens: 3600, system: instructions,
-    messages: [{ role: "user", content: JSON.stringify({ campus: campus.name, pages: sources }) }],
-    output_config: { format: zodOutputFormat(output) },
-  }, { timeout: 45000, maxRetries: 0 });
+  let response;
+  try {
+    response = await getAnthropicClient().messages.parse({
+      model: AI_MODEL, max_tokens: 3600, system: instructions,
+      messages: [{ role: "user", content: JSON.stringify({ campus: campus.name, pages: sources }) }],
+      output_config: { format: zodOutputFormat(output) },
+    }, { timeout: 45000, maxRetries: 0 });
+  } catch (error) {
+    const rows = rankingObservations(campus, pages, [], Date.now(), diagnostics);
+    for (const { page } of sources) {
+      const diagnostic = pageDiagnostic(diagnostics, pages[page].url);
+      if (diagnostic && !diagnostic.accepted) diagnostic.status = "Extraction failed";
+      rejectPage(diagnostic, "Model unavailable. Only directly matched quotes could be checked.");
+    }
+    if (!rows.length) throw error;
+    return { rows, usage: extractUsage({}) };
+  }
   return {
-    rows: rankingObservations(campus, pages, response.parsed_output?.claims),
+    rows: rankingObservations(campus, pages, response.parsed_output?.claims, Date.now(), diagnostics),
     usage: extractUsage(response.usage),
   };
 }

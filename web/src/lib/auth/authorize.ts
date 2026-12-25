@@ -39,6 +39,11 @@ export function canReviewCollegeSources(role: string) {
   return ["firm_owner", "firm_admin", "counselor"].includes(role);
 }
 
+// The database additionally checks the operator firm designated for this shared feed.
+export function canManageCollegeDiscovery(role: string) {
+  return role === "firm_owner" || role === "firm_admin";
+}
+
 export function requireCollegeSourceReview(ctx: ActorContext) {
   if (!canReviewCollegeSources(ctx.role)) throw new AuthorizationError("College source review access required");
 }

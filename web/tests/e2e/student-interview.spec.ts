@@ -424,6 +424,8 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await expect(fit).toContainText(/offers Computer science/);
    await expect(research).toHaveCount(0);
    await signInAs(page,env!.counselorEmail,"/college-planning/sources");
+   await expect(page.getByRole("button",{name:"Run now",includeHidden:true})).toHaveCount(0);
+   await expect(portal.getByRole("button",{name:"Run now",includeHidden:true})).toHaveCount(0);
    await page.getByRole("combobox",{name:"Campus"}).selectOption(String(source.unitId));
    const item = page.locator('article[data-source="uf-cs"]');
    await expect(item).toContainText(source.evidence);
@@ -441,6 +443,7 @@ test.describe.serial("Student interview and narrative bank",()=>{
    expect(await research.evaluate((section)=>section.scrollWidth<=section.clientWidth+1)).toBe(true);
    expect((await new AxeBuilder({page:portal}).include('section[aria-labelledby="official-facts"]').analyze()).violations).toEqual([]);
    await signInAs(parent,emails.parent1,"/family-applications/college/"+school);
+   await expect(parent.getByRole("button",{name:"Run now",includeHidden:true})).toHaveCount(0);
    await parent.locator("summary").filter({hasText:"From the university"}).click();
    await parent.locator("summary").filter({hasText:"Majors"}).click();
    await expect(parent.getByText(source.summary)).toBeVisible();

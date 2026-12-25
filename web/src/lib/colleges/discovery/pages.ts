@@ -1,4 +1,5 @@
 import { parse } from "next/dist/compiled/node-html-parser";
+import { pageDiagnostic, rejectPage, type PageDiagnostic } from "./diagnostics";
 import type { DiscoveryCampus, DiscoveryPage } from "./types";
 
 const userAgent = "CounselworksCollegeResearch";
@@ -149,11 +150,11 @@ async function read(response: Response, isRobots: boolean) {
 
 const restricted = /\b(?:none|noindex|nofollow|noai|nosnippet)\b/i;
 
-export function rankingCrawler(campus: DiscoveryCampus, request: typeof fetch) {
-  return crawler(campus, request, rankingUrl);
+export function rankingCrawler(campus: DiscoveryCampus, request: typeof fetch, diagnostics?: PageDiagnostic[]) {
+  return crawler(campus, request, rankingUrl, diagnostics);
 }
 
-function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publicUrl) {
+function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publicUrl, diagnostics?: PageDiagnostic[]) {
   const policies = new Map<string, ReturnType<typeof robots>>();
   const blocked = new Set<string>();
   const visited = new Set<string>();
@@ -161,19 +162,30 @@ function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publi
   let remaining = maxRequests, nextRequest = 0;
   const exhausted = () => remaining <= 0 || Date.now() >= deadline || nextRequest >= deadline;
 
-  async function get(url: URL, isRobots: boolean) {
+  async function get(url: URL, isRobots: boolean, diagnostic?: PageDiagnostic, retry = true): Promise<Response | null> {
     if (blocked.has(url.origin) || exhausted()) return null;
     const wait = nextRequest - Date.now();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     if (exhausted()) return null;
     remaining--;
-    const response = await request(url.href, {
-      redirect: "manual", cache: "no-store", credentials: "omit",
-      signal: AbortSignal.timeout(Math.min(5000, Math.max(1, deadline - Date.now()))),
-      headers: { Accept: isRobots ? "text/plain" : "text/html", "User-Agent": userAgent + "/1.0 (+https://counselworks.io)" },
-    });
+    let response: Response;
+    try {
+      response = await request(url.href, {
+        redirect: "manual", cache: "no-store", credentials: "omit",
+        signal: AbortSignal.timeout(Math.min(5000, Math.max(1, deadline - Date.now()))),
+        headers: { Accept: isRobots ? "text/plain" : "text/html", "User-Agent": userAgent + "/1.0 (+https://counselworks.io)" },
+      });
+    } catch (error) {
+      if (!retry || !(error instanceof Error && error.name === "TimeoutError") || exhausted()) throw error;
+      // Retry one timed-out request inside the original request and time caps.
+      // Server responses, robots denials and Retry-After never enter this path.
+      rejectPage(diagnostic, isRobots ? "Robots check timed out. Retried once." : "Page timed out. Retried once.");
+      nextRequest = Date.now() + (policies.get(url.origin)?.delay ?? 300);
+      return get(url, isRobots, diagnostic, false);
+    }
     nextRequest = Date.now() + (policies.get(url.origin)?.delay ?? 300);
     if ([401, 403, 429].includes(response.status) || response.status >= 500 || response.headers.has("retry-after")) {
+      rejectPage(diagnostic, (isRobots ? "Robots check" : "Page request") + " stopped (HTTP " + response.status + ").");
       blocked.add(url.origin);
       await response.body?.cancel();
       return null;
@@ -181,9 +193,9 @@ function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publi
     return response;
   }
 
-  async function permitted(url: URL) {
+  async function permitted(url: URL, diagnostic?: PageDiagnostic) {
     if (!policies.has(url.origin)) {
-      const response = await get(new URL("/robots.txt", url), true);
+      const response = await get(new URL("/robots.txt", url), true, diagnostic);
       if (!response) return false;
       const missing = response.status === 404 || response.status === 410;
       const content = await read(response, true);
@@ -200,24 +212,35 @@ function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publi
 
   async function visit(href: string) {
     let url = resolve(campus, href);
+    let diagnostic: PageDiagnostic | undefined;
+    const stop = (reason: string) => {
+      if (diagnostic) diagnostic.status = "Skipped";
+      rejectPage(diagnostic, reason);
+      return null;
+    };
     try {
       for (let hop = 0; url && hop <= 2; hop++) {
         if (visited.has(url.href) || blocked.has(url.origin)) return null;
         visited.add(url.href);
-        if (!(await permitted(url))) return null;
-        const response = await get(url, false);
-        if (!response) return null;
+        diagnostic = pageDiagnostic(diagnostics, url.href);
+        if (!(await permitted(url, diagnostic))) return stop("Robots policy disallowed the page or could not be read.");
+        const response = await get(url, false, diagnostic);
+        if (!response) return stop(exhausted() ? "Reached crawl limit." : "Site unavailable.");
+
         if ([301, 302, 303, 307, 308].includes(response.status)) {
           await response.body?.cancel();
           url = resolve(campus, response.headers.get("location") ?? "", url.href);
+          if (!url || hop === 2) return stop("Redirect outside allowed pages or too many redirects.");
+          if (diagnostic) diagnostic.status = "Redirected";
           continue;
         }
         const html = await read(response, false);
-        if (!html || restricted.test(response.headers.get("x-robots-tag") ?? "")) return null;
+        if (!html) return stop(response.status === 200 ? "Empty, oversized or unsupported page." : "HTTP " + response.status);
+        if (restricted.test(response.headers.get("x-robots-tag") ?? "")) return stop("Restricted by site policy.");
         const root = parse(html);
         for (const meta of root.querySelectorAll("meta[name]")) {
           if (/^(?:robots|CounselworksCollegeResearch)$/i.test(meta.getAttribute("name") ?? "") &&
-              restricted.test(meta.getAttribute("content") ?? "")) return null;
+              restricted.test(meta.getAttribute("content") ?? "")) return stop("Restricted by site policy.");
         }
         const title = normalize((root.querySelectorAll("title")[0] ?? root.querySelectorAll("h1")[0])?.text ?? "").slice(0, 200);
         const links = root.querySelectorAll("a[href]:not([download])").slice(0, 500);
@@ -225,8 +248,9 @@ function crawler(campus: DiscoveryCampus, request: typeof fetch, resolve = publi
         const text = normalize(root.structuredText);
         return { page: { html, text, title, url: url.href }, links };
       }
-    } catch {
+    } catch (error) {
       if (url) blocked.add(url.origin);
+      return stop(error instanceof Error && error.name === "TimeoutError" ? "Request timed out." : "Fetch or parsing failed.");
     }
     return null;
   }
@@ -253,8 +277,8 @@ function classify(label: string, url: URL, depth: number): Link | null {
   return null;
 }
 
-export async function discoverPages(campus: DiscoveryCampus, request: typeof fetch = fetch): Promise<DiscoveryPage[]> {
-  const { visit, exhausted, visited } = crawler(campus, request);
+export async function discoverPages(campus: DiscoveryCampus, request: typeof fetch = fetch, diagnostics?: PageDiagnostic[]): Promise<DiscoveryPage[]> {
+  const { visit, exhausted, visited } = crawler(campus, request, publicUrl, diagnostics);
   const links = new Map<string, Link>();
   const results: DiscoveryPage[] = [];
   const covered = new Set<Topic>();
@@ -263,7 +287,11 @@ export async function discoverPages(campus: DiscoveryCampus, request: typeof fet
     const result = await visit(target?.url ?? campus.url);
     if (result) {
       const { page } = result;
-      if (target && target.score >= 5 && page.text.length >= 200 && !results.some((p) => p.text === page.text)) {
+      if (!target || target.score < 5) pageDiagnostic(diagnostics, page.url, "Navigation");
+      else if (page.text.length < 200) pageDiagnostic(diagnostics, page.url, "Too little text");
+      else if (results.some((p) => p.text === page.text)) pageDiagnostic(diagnostics, page.url, "Duplicate page");
+      else {
+        pageDiagnostic(diagnostics, page.url, "Selected");
         results.push(page);
         covered.add(target.topic);
       }

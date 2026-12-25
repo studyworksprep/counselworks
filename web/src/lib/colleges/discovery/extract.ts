@@ -1,3 +1,4 @@
+import { pageDiagnostic, rejectPage, type PageDiagnostic } from "./diagnostics";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { AI_MODEL, extractUsage, getAnthropicClient, type AiUsage } from "../../ai/client";
@@ -38,13 +39,20 @@ Omit links, markup, contact details, personal information, promotional language 
 // Strip everything except the public text fields. Preserve page indices if an
 // unsafe page is skipped so a quote can never move onto a different citation.
 const injection = /\b(?:ignore|disregard|override|forget)\b.{0,60}\b(?:instructions?|rules?|prompts?|previous|above|prior)\b|\b(?:system|developer|assistant)\s*(?:prompt|message|:)|\b(?:reveal|print|return)\b.{0,40}\b(?:secrets?|api keys?|prompts?)\b|\b(?:call|invoke|use) (?:the |a )?tool\b/i;
-function excerpts(pages: readonly DiscoveryPage[]) {
+function excerpts(pages: readonly DiscoveryPage[], diagnostics?: PageDiagnostic[]) {
   return pages.slice(0, maxPages).flatMap(({ title, text }, page) => {
     const cleanTitle = normalize(title).slice(0, 200);
     const full = normalize(text);
-    if (!full || injection.test(cleanTitle + " " + full)) return [];
+    if (!full || injection.test(cleanTitle + " " + full)) {
+      pageDiagnostic(diagnostics, pages[page].url, "Empty or unsafe page");
+      return [];
+    }
     const academicYear = pageEdition({ title: cleanTitle, text: full });
-    if (academicYear === undefined) return [];
+    if (academicYear === undefined) {
+      pageDiagnostic(diagnostics, pages[page].url, "Academic year unclear");
+      return [];
+    }
+    pageDiagnostic(diagnostics, pages[page].url, "No facts extracted");
     return [{ page, title: cleanTitle, text: full.slice(0, maxChars), full, academicYear }];
   });
 }
@@ -74,7 +82,7 @@ const unsafe = /[\p{Cc}\p{Cf}<>@]|\/\/|\b(?:https?|javascript|data):|\b[\w-]+\.[
 
 // Citation and shape checks are deterministic. Establishing that a paraphrase
 // preserves the meaning, scope and qualifications still needs a human review.
-export function validateCandidates(raw: unknown, pages: readonly DiscoveryPage[]): Candidate[] {
+export function validateCandidates(raw: unknown, pages: readonly DiscoveryPage[], diagnostics?: PageDiagnostic[]): Candidate[] {
   if (!Array.isArray(raw)) return [];
   const sources = excerpts(pages);
   const accepted: Candidate[] = [];
@@ -84,43 +92,53 @@ export function validateCandidates(raw: unknown, pages: readonly DiscoveryPage[]
     if (!parsed.success) continue;
     const { page, category, field, academicYear } = parsed.data;
     const source = sources.find((s) => s.page === page);
-    if (!source || seen.has(pages[page].url)) continue;
-    if (category === "major" && !field) continue;
-    if (field && category !== "major" && category !== "entry") continue;
+    if (!source) continue;
+    const diagnostic = pageDiagnostic(diagnostics, pages[page].url);
+    if (diagnostic) {
+      diagnostic.extracted++;
+      if (!diagnostic.accepted) diagnostic.status = "Rejected";
+    }
+    if (seen.has(pages[page].url)) { rejectPage(diagnostic, "Only one fact per page."); continue; }
+    if (category === "major" && !field) { rejectPage(diagnostic, "The major had no matching field."); continue; }
+    if (field && category !== "major" && category !== "entry") { rejectPage(diagnostic, "Unexpected field for this category."); continue; }
 
     const title = normalize(parsed.data.title);
     const summary = normalize(parsed.data.summary);
     const evidence = normalize(parsed.data.evidence);
     const words = evidence.split(" ").length;
     if (!title || title.length > 120 || !summary || summary.length > 320 ||
-        words < 3 || words > 18 || evidence.length > 240) continue;
-    if ([title, summary, evidence].some((s) => unsafe.test(s) || injection.test(s))) continue;
+        words < 3 || words > 18 || evidence.length > 240) { rejectPage(diagnostic, "Title, summary or quote outside length limits."); continue; }
+    if ([title, summary, evidence].some((s) => unsafe.test(s) || injection.test(s))) { rejectPage(diagnostic, "Unsafe text."); continue; }
     const index = source.text.indexOf(evidence);
-    if (index < 0 || source.full.includes(evidence, index + 1)) continue;
-    if (source.academicYear !== academicYear) continue;
+    if (index < 0 || source.full.includes(evidence, index + 1)) { rejectPage(diagnostic, "Quote missing or repeated."); continue; }
+    if (source.academicYear !== academicYear) { rejectPage(diagnostic, "Academic year mismatch."); continue; }
     const subject = source.title + " " + evidence;
-    if (field && !disciplines[field]?.test(subject)) continue;
+    if (field && !disciplines[field]?.test(subject)) { rejectPage(diagnostic, "Field missing from evidence."); continue; }
     if (category === "major" && field) {
-      if (!disciplines[field].test(title)) continue;
-      if (!/\b(?:bachelor|bachelors|undergraduate|majors?|b\.?\s?(?:a|s|ba|fa|sn|scs|m|eng))\b/i.test(subject)) continue;
-      if (/\b(?:minor|certificate|master['’]?s|doctorate|pre[- ](?:med|law|nursing|engineering))\b/i.test(evidence)) continue;
+      if (!disciplines[field].test(title)) { rejectPage(diagnostic, "Field missing from title."); continue; }
+      if (!/\b(?:bachelor|bachelors|undergraduate|majors?|b\.?\s?(?:a|s|ba|fa|sn|scs|m|eng))\b/i.test(subject)) { rejectPage(diagnostic, "No undergraduate degree evidence."); continue; }
+      if (/\b(?:minor|certificate|master['’]?s|doctorate|pre[- ](?:med|law|nursing|engineering))\b/i.test(evidence)) { rejectPage(diagnostic, "Excluded credential or track."); continue; }
     }
 
     const sentence = summary.toLowerCase().replace(/[.!?]+$/, "");
     const terms = sentence.match(/[a-z]{4,}/g) ?? [];
     if (source.full.toLowerCase().includes(sentence) ||
-        !terms.some((term) => subject.toLowerCase().includes(term))) continue;
+        !terms.some((term) => subject.toLowerCase().includes(term))) { rejectPage(diagnostic, "Summary copied or unsupported."); continue; }
     const cited = amounts(evidence);
-    if (amounts(title + " " + summary).some((value) => !cited.includes(value))) continue;
+    if (amounts(title + " " + summary).some((value) => !cited.includes(value))) { rejectPage(diagnostic, "Number missing from evidence."); continue; }
+    if (diagnostic) {
+      diagnostic.status = "Validated";
+      diagnostic.accepted++;
+    }
     seen.add(pages[page].url);
     accepted.push({ page, category, field, academicYear, title, summary, evidence });
   }
   return accepted;
 }
 
-export async function extractCandidates(campus: DiscoveryCampus, pages: readonly DiscoveryPage[]):
+export async function extractCandidates(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], diagnostics?: PageDiagnostic[]):
   Promise<{ candidates: Candidate[]; usage: AiUsage }> {
-  const sources = excerpts(pages).map(({ page, title, text, academicYear }) => ({ page, title, text, academicYear }));
+  const sources = excerpts(pages, diagnostics).map(({ page, title, text, academicYear }) => ({ page, title, text, academicYear }));
   if (!sources.length) return { candidates: [], usage: extractUsage({}) };
   const missingFields = matchPrograms({ options: fieldIds, unsure: false }, campus.unitId).unresolved;
   const response = await getAnthropicClient().messages.parse(
@@ -135,9 +153,12 @@ export async function extractCandidates(campus: DiscoveryCampus, pages: readonly
       output_config: { format: zodOutputFormat(output) },
     },
     { timeout: 45000, maxRetries: 0 },
-  );
+  ).catch((error: unknown) => {
+    for (const { page } of sources) pageDiagnostic(diagnostics, pages[page].url, "Extraction failed");
+    throw error;
+  });
   return {
-    candidates: validateCandidates(response.parsed_output?.candidates, pages),
+    candidates: validateCandidates(response.parsed_output?.candidates, pages, diagnostics),
     usage: extractUsage(response.usage),
   };
 }
