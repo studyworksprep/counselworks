@@ -23,20 +23,30 @@ import {
   DEPOSIT_STATUS_OPTIONS,
   STAGE_LABELS,
 } from "@/lib/constants/applications";
-import { TASK_STATUS_LABELS } from "@/lib/constants/tasks";
-import { formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
+import { cn, formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
 import type { getApplicationDecisions } from "@/lib/db/queries";
 import { ArrowLink } from "@/components/ui/arrow-link";
+import { Icon } from "@/components/ui/icon";
+import { IconTile } from "@/components/ui/icon-tile";
 import { StatusChip } from "@/components/ui/status-chip";
+import { TONE_ICON, TONE_SURFACE } from "@/components/ui/tones";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { ProgressBar } from "@/components/structure/progress-bar";
+import {
+  DateTile,
+  FollowUps,
+  SharingNote,
+  WorkspaceNotices,
+} from "@/components/applications/workspace-parts";
+import { ESSAY_STATUS_LABELS, ESSAY_STATUS_PORTAL_LABELS } from "@/lib/constants/essays";
+import { nextStepResolved, nextStepSummary } from "@/lib/applications/workspace-summary";
 import { ApplicationWorkspaceTabs } from "@/components/applications/application-workspace-tabs";
 import { Timeline } from "@/components/structure/timeline";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getApplicationDecisions>>>;
 type Item = Data["items"][number];
 type Result = { error?: string; data?: Data | null };
-const panel = "surface p-5 space-y-4";
-const field =
-  "field mt-1";
+const field = "field mt-1";
 const decisionLabel = (value: string | null) =>
   DECISION_RESULTS.find((d) => d.value === value)?.label ?? "Not recorded";
 const enrollmentLabel = (value: string | null) =>
@@ -180,7 +190,7 @@ function DecisionEditor({
             </label>
           )}
           {["waitlisted", "deferred"].includes(form.result) && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={form.prepareFollowUp}
@@ -193,11 +203,11 @@ function DecisionEditor({
           )}
         </fieldset>
         {error && (
-          <p role="alert" className="text-danger-700">
+          <p role="alert" className="callout callout-danger">
             {error}
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="form-actions">
           <Button type="submit" loading={pending}>
             Save decision
           </Button>
@@ -440,11 +450,11 @@ function StepEditor({
           </label>
         </fieldset>
         {error && (
-          <p role="alert" className="text-danger-700">
+          <p role="alert" className="callout callout-danger">
             {error}
           </p>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="form-actions">
           <Button type="submit" loading={pending}>
             Save next step
           </Button>
@@ -466,102 +476,159 @@ function StepEditor({
     </Modal>
   );
 }
-function FollowUpForm({
+/** One next step: its deadline, what it links to, who can see it and its follow-ups. */
+function NextStepCard({
   data,
   item,
-  task,
-  onResult,
+  pending,
+  run,
+  onEdit,
+  onSaved,
 }: {
   data: Data;
   item: Item;
-  task?: Item["tasks"][number];
-  onResult: (result: Result) => void;
+  pending: boolean;
+  run: (action: () => Promise<Result>) => void;
+  onEdit: () => void;
+  onSaved: (result: Result) => void;
 }) {
-  const id = useId(),
-    [pending, start] = useTransition(),
-    [error, setError] = useState("");
-  const owners = data.owners.filter(
-    (o) => o.role !== "parent_guardian" || item.family_shared,
-  );
+  const resolved = nextStepResolved(item);
+  const overdue = item.current && !resolved && !!item.due_on && item.due_on < data.today;
+  const reference = {
+    applicationId: data.application.id,
+    id: item.id,
+    revision: item.revision,
+  };
   return (
-    <details className="rounded-lg bg-gray-50 p-3">
-      <summary className="cursor-pointer text-sm font-medium">
-        {task ? "Reschedule follow-up" : "Schedule follow-up"}
-      </summary>
-      <form
-        className="mt-3 space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          setError("");
-          start(async () => {
-            try {
-              const r = await scheduleApplicationNextStep({
-                applicationId: data.application.id,
-                id: item.id,
-                revision: item.revision,
-                ownerId: f.get("owner"),
-                dueOn: f.get("due"),
-                taskId: task?.id,
-                taskRevision: task?.revision,
-              });
-              if (r.error) setError(r.error);
-              else onResult(r);
-            } catch {
-              setError("Unable to schedule. Try again.");
-            }
-          });
-        }}
-      >
-        <label className="block text-sm" htmlFor={`${id}-owner`}>
-          Responsible person
-          <select
-            className={field}
-            name="owner"
-            id={`${id}-owner`}
-            aria-label="Responsible person"
-            defaultValue={task?.ownerId}
-            required
-            disabled={pending}
-          >
-            {task && !owners.some((o) => o.id === task.ownerId) && (
-              <option value={task.ownerId} disabled>
-                {task.owner} — choose an eligible owner
-              </option>
-            )}
-            {owners.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm" htmlFor={`${id}-due`}>
-          Follow-up date
-          <input
-            className={field}
-            name="due"
-            id={`${id}-due`}
-            defaultValue={task?.dueOn ?? ""}
-            type="date"
-            required
-            disabled={pending}
+    <section
+      id={`next-step-${item.id}`}
+      aria-labelledby={`next-step-title-${item.id}`}
+      className={cn(
+        "panel scroll-mt-24 space-y-3 p-4 target:border-primary-400",
+        overdue && "border-danger-200",
+        !item.current && "bg-canvas",
+      )}
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        {item.due_on ? (
+          <DateTile
+            date={item.due_on}
+            tone={overdue ? "danger" : item.current && !resolved ? "warning" : undefined}
           />
-        </label>
-        <p className="text-sm text-gray-600">
-          Reminders use the responsible person’s notification preferences and
-          the firm’s calendar. Parent owners require student-approved sharing.
-        </p>
-        {error && (
-          <p role="alert" className="text-sm text-danger-700">
-            {error}
-          </p>
+        ) : (
+          <IconTile icon="due" tone="slate" className="h-11 w-11" />
         )}
-        <Button icon={task ? undefined : "add"} type="submit" loading={pending} disabled={!owners.length}>
-          {task ? "Save follow-up date and owner" : "Create follow-up"}
-        </Button>
-      </form>
-    </details>
+        <div className="min-w-0 flex-1 basis-40">
+          <h3 id={`next-step-title-${item.id}`} className="subsection-title">
+            {item.title}
+          </h3>
+          <p className="meta mt-0.5">
+            Deadline:{" "}
+            {item.due_on
+              ? formatCalendarDate(item.due_on)
+              : "Not recorded — verify with the college"}
+            {overdue && <span className="font-semibold text-danger-700"> · Overdue</span>}
+          </p>
+          {item.completed_on && (
+            <p className="meta mt-0.5">
+              Confirmed complete: {formatCalendarDate(item.completed_on)}
+            </p>
+          )}
+        </div>
+        <StatusChip tone={NEXT_STEP_STATUS_TONES[item.status] ?? "neutral"}>
+          {NEXT_STEP_STATUSES.find(([v]) => v === item.status)?.[1] ??
+            humanizeToken(item.status)}
+        </StatusChip>
+      </div>
+      {!item.current && (
+        <p className="callout callout-warning">
+          Previous decision plan. Follow-up reminders are paused; review this
+          step for the current decision before reusing it.
+        </p>
+      )}
+      {item.notes && (
+        <p className="whitespace-pre-wrap text-sm text-gray-700">{item.notes}</p>
+      )}
+      {(item.essay || item.document) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {item.essay && (
+            <>
+              <ArrowLink icon="essays" href={item.essay.href}>
+                Open writing: {item.essay.title}
+              </ArrowLink>
+              <span className="meta">
+                {item.essay.application_phase === "post_decision"
+                  ? "Post-decision letter · "
+                  : ""}
+                {(data.surface === "staff" ? ESSAY_STATUS_LABELS : ESSAY_STATUS_PORTAL_LABELS)[item.essay.status] ?? humanizeToken(item.essay.status)}
+              </span>
+            </>
+          )}
+          {item.document && (
+            <ArrowLink icon="documents" href={item.document.href}>
+              Supporting document: {item.document.title}
+            </ArrowLink>
+          )}
+        </div>
+      )}
+      {(item.essayUnavailable || item.documentUnavailable) && (
+        <p className="meta">
+          A linked resource is currently unavailable. Its permissions have not
+          changed.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {data.canEdit && data.active && item.kind === data.kind && (
+          <Button icon="edit" size="sm" variant="outline" onClick={onEdit}>
+            {item.current ? "Edit next step" : "Review for current decision"}
+          </Button>
+        )}
+        {data.canRecord &&
+          item.current &&
+          item.kind !== "enrollment" &&
+          !item.essay_id &&
+          !item.essayUnavailable && (
+            <Button
+              icon="add"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => run(() => createDecisionLetter(reference))}
+            >
+              Create letter draft
+            </Button>
+          )}
+        {data.surface === "student" && (item.current || item.family_shared) && (
+          <Button
+            icon={item.family_shared ? "undo" : "families"}
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() =>
+              run(() =>
+                shareApplicationNextStep({ ...reference, shared: !item.family_shared }),
+              )
+            }
+          >
+            {item.family_shared ? "Stop sharing with parents" : "Share step with parents"}
+          </Button>
+        )}
+        {data.surface !== "family" && <SharingNote shared={item.family_shared} />}
+      </div>
+      <FollowUps
+        tasks={item.tasks}
+        owners={data.owners}
+        today={data.today}
+        noun="step"
+        shared={item.family_shared}
+        editable={item.current && data.canEdit}
+        staff={data.surface === "staff"}
+        resolved={resolved}
+        revision={item.revision}
+        save={(input) => scheduleApplicationNextStep({ ...reference, ...input })}
+        onSaved={onSaved}
+      />
+    </section>
   );
 }
 
@@ -589,361 +656,228 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
       }
     });
   };
+  const { application: app } = data;
+  const tone = (app.result && DECISION_TONES[app.result]) || "neutral";
+  const summary = nextStepSummary(data.items);
+  const current = data.items.filter((item) => item.current);
+  const earlier = data.items.filter((item) => !item.current);
+  const card = (item: Item) => (
+    <NextStepCard
+      key={item.id}
+      data={data}
+      item={item}
+      pending={pending}
+      run={run}
+      onEdit={() => setStepEditor({ item })}
+      onSaved={result}
+    />
+  );
   return (
     <PageShell
       title="Decision and enrollment"
-      description={`${data.application.student} · ${data.application.college}`}
+      description={`${app.student} · ${app.college}`}
     >
-      <div className="mx-auto min-w-0 max-w-5xl space-y-6 break-words [overflow-wrap:anywhere]">
-        <ApplicationWorkspaceTabs
-          applicationId={data.application.id}
-          studentId={data.application.studentId}
-          surface={data.surface}
-          current="decision"
-          extra={
-            <>
-              <ArrowLink href={data.applicationHref}>Applications</ArrowLink>
-              {data.costHref && (
-                <ArrowLink href={data.costHref}>
-                  Compare recorded costs and aid
-                </ArrowLink>
+      <div className="min-w-0 space-y-6 break-words [overflow-wrap:anywhere]">
+        <div>
+          <ApplicationWorkspaceTabs
+            applicationId={app.id}
+            studentId={app.studentId}
+            surface={data.surface}
+            current="decision"
+            extra={
+              <>
+                {data.surface === "staff" && (
+                  <ArrowLink href={data.applicationHref}>Application checklist</ArrowLink>
+                )}
+                {data.costHref && (
+                  <ArrowLink icon="billing" href={data.costHref}>
+                    Compare recorded costs and aid
+                  </ArrowLink>
+                )}
+              </>
+            }
+          />
+          <WorkspaceNotices notice={notice} error={error} />
+        </div>
+
+        <section
+          className={cn("surface space-y-5 p-5 sm:p-6", app.result && TONE_SURFACE[tone])}
+          aria-labelledby="current-outcome"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset",
+                TONE_ICON[tone],
               )}
-            </>
-          }
-        />
-        <section className={panel} aria-labelledby="current-outcome">
-          <h2
-            id="current-outcome"
-            className="eyebrow"
-          >
-            Current outcome
-          </h2>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {data.application.result ? (
-              <StatusChip
-                tone={DECISION_TONES[data.application.result] ?? "neutral"}
-                className="px-3 py-1 text-sm"
+            >
+              <Icon name="decisions" className="h-6 w-6" />
+            </span>
+            <div className="min-w-0 flex-1 basis-48">
+              <h2 id="current-outcome" className="eyebrow font-sans text-gray-600">
+                Current outcome
+              </h2>
+              <p className="font-display text-2xl font-bold leading-tight text-ink-900">
+                {app.result ? decisionLabel(app.result) : "No decision recorded"}
+              </p>
+              {app.decidedOn && (
+                <p className="mt-0.5 text-sm text-gray-700">
+                  Decided {formatCalendarDate(app.decidedOn)}
+                </p>
+              )}
+            </div>
+            {data.canRecord && (
+              <Button
+                icon="stageDecision"
+                variant={app.result ? "outline" : "primary"}
+                onClick={() => setDecisionEditor(true)}
               >
-                {decisionLabel(data.application.result)}
-              </StatusChip>
-            ) : (
-              <StatusChip tone="neutral" className="px-3 py-1 text-sm">
-                No decision recorded
-              </StatusChip>
-            )}
-            {data.application.decidedOn && (
-              <span className="text-sm tabular-nums text-gray-700">
-                Decided {formatCalendarDate(data.application.decidedOn)}
-              </span>
+                Record decision or enrollment
+              </Button>
             )}
           </div>
-          <dl className="grid gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm sm:grid-cols-3">
+          <dl className="detail-grid grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none [&>div]:bg-white [&>div]:ring-1 [&>div]:ring-inset [&>div]:ring-gray-200">
             <div>
-              <dt className="text-xs text-gray-600">Application status</dt>
-              <dd className="font-medium text-gray-900">
-                {STAGE_LABELS[data.application.stage] ?? data.application.stage}
-              </dd>
+              <dt>Application status</dt>
+              <dd>{STAGE_LABELS[app.stage] ?? humanizeToken(app.stage)}</dd>
             </div>
-            <div>
-              <dt className="text-xs text-gray-600">Decision</dt>
-              <dd className="font-medium text-gray-900">
-                {decisionLabel(data.application.result)}
-              </dd>
-            </div>
-            {data.application.result === "accepted" && (
+            {app.result === "accepted" && (
               <div>
-                <dt className="text-xs text-gray-600">Enrollment</dt>
-                <dd className="font-medium text-gray-900">
-                  {enrollmentLabel(data.application.depositStatus)}
-                </dd>
+                <dt>Enrollment</dt>
+                <dd>{enrollmentLabel(app.depositStatus)}</dd>
               </div>
             )}
+            {summary.total > 0 && (
+              <>
+                <div>
+                  <dt>{data.surface === "family" ? "Shared next steps" : "Next steps"}</dt>
+                  <dd>{summary.done} of {summary.total} complete</dd>
+                </div>
+                <div>
+                  <dt>Next deadline</dt>
+                  <dd>
+                    {summary.nextDeadline
+                      ? formatCalendarDate(summary.nextDeadline)
+                      : "None recorded"}
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-gray-700">
             Your counseling team records factual outcomes here. Deposits,
             waitlist responses and enrollment happen in the college’s portal;
             record their confirmation in this workspace.
           </p>
-          {data.canRecord && (
-            <Button icon="stageDecision" variant="outline" onClick={() => setDecisionEditor(true)}>
-              Record decision or enrollment
-            </Button>
-          )}
         </section>
-        <section className={panel} aria-labelledby="decision-history">
-          <h2 id="decision-history" className="section-title">
-            Decision history
-          </h2>
-          {data.history.length ? (
-            <Timeline
-              label="Decision history"
-              items={data.history.map((e, index) => ({
-                id: e.id,
-                date: e.decided_on
-                  ? formatCalendarDate(e.decided_on)
-                  : "Decision date not recorded",
-                title: decisionLabel(e.result),
-                tone: index === 0 ? "done" : "neutral",
-                detail:
-                  e.result === "accepted"
-                    ? `Enrollment: ${enrollmentLabel(e.deposit_status)}`
-                    : undefined,
-                meta:
-                  e.origin === "existing_record"
-                    ? "Existing record captured when history tracking began; earlier changes are unknown."
-                    : `Recorded ${formatDate(e.recorded_at)}${e.recordedBy ? ` by ${e.recordedBy}` : ""} · Entry ${e.revision}`,
-              }))}
-            />
-          ) : (
-            <p className="text-sm text-gray-600">
-              No decision history yet. Existing current facts remain above; new
-              entries will preserve changes.
-            </p>
-          )}
-        </section>
-        <section className={panel} aria-labelledby="next-steps">
-          <h2 id="next-steps" className="section-title">
-            {data.kind ? NEXT_STEP_LABELS[data.kind] : "Decision next steps"}
-          </h2>
-          <p className="text-sm">
-            {data.surface === "family"
-              ? "You see steps the student has shared with parents. You can complete follow-up tasks assigned to you; writing and documents keep their own permissions."
-              : "Notes and checklist details start with student and counseling-team access. Only the student can share a step with parents; edits require fresh approval."}
-          </p>
-          {!data.active && (
-            <p className="text-sm">
-              New steps become available for an active waitlist, deferral or
-              acceptance. Previous work remains below.
-            </p>
-          )}
-          {data.active && data.canEdit && (
-            <div className="flex flex-wrap gap-3">
-              <Button icon="add" variant="outline" onClick={() => setStepEditor({})}>
-                Add next step
-              </Button>
-              <Button icon="add"
-                variant="outline"
-                disabled={pending}
-                onClick={() =>
-                  run(() =>
-                    addDecisionChecklist({
-                      applicationId: data.application.id,
-                      revision: data.application.revision,
-                    }),
-                  )
-                }
-              >
-                Add suggested checklist
-              </Button>
-            </div>
-          )}
-          <p className="text-xs text-gray-600">
-            Verify each college’s instructions and deadlines. Suggested steps
-            are a starting point, not a statement of the college’s requirements.
-          </p>
-        </section>
-        {error && (
-          <p role="alert" className="text-danger-700">
-            {error}
-          </p>
-        )}
-        <p role="status" className="text-sm text-gray-600">
-          {notice}
-        </p>
-        {!data.items.length && (
-          <p className={panel}>
-            {data.surface === "family"
-              ? "No next steps are currently shared with you."
-              : "No next steps yet. Add the college’s requirements or start with a suggested checklist."}
-          </p>
-        )}
-        <div className="grid gap-5 lg:grid-cols-2">
-          {data.items.map((item) => {
-            const open = item.tasks.some(
-                (t) => !["completed", "cancelled"].includes(t.status),
-              ),
-              resolved = ["completed", "waived"].includes(item.status);
-            const reference = {
-              applicationId: data.application.id,
-              id: item.id,
-              revision: item.revision,
-            };
-            return (
-              <section
-                key={item.id}
-                id={`next-step-${item.id}`}
-                aria-labelledby={`next-step-title-${item.id}`}
-                className={panel}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2
-                    id={`next-step-title-${item.id}`} className="subsection-title"
-                  >
-                    {item.title}
-                  </h2>
-                  <StatusChip tone={NEXT_STEP_STATUS_TONES[item.status] ?? "neutral"}>
-                    {NEXT_STEP_STATUSES.find(([v]) => v === item.status)?.[1] ??
-                      humanizeToken(item.status)}
-                  </StatusChip>
-                </div>
-                {!item.current && (
-                  <p className="text-sm font-medium text-warning-700">
-                    Previous decision plan. Follow-up reminders are paused;
-                    review this step for the current decision before reusing it.
-                  </p>
-                )}
-                <p className="text-sm">
-                  Deadline:{" "}
-                  {item.due_on
-                    ? formatCalendarDate(item.due_on)
-                    : "Not recorded — verify with the college"}
+
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <SectionCard
+            title={data.kind ? NEXT_STEP_LABELS[data.kind] : "Decision next steps"}
+            icon="readiness"
+            headingId="next-steps"
+          >
+            <div className="space-y-5">
+              {summary.total > 0 && (
+                <ProgressBar
+                  label="Steps complete"
+                  value={summary.done}
+                  max={summary.total}
+                  tone={summary.done === summary.total ? "done" : "active"}
+                />
+              )}
+              {!data.active && (
+                <p className="callout">
+                  New steps become available for an active waitlist, deferral or
+                  acceptance.{data.items.length > 0 && " Previous work remains below."}
                 </p>
-                {item.current &&
-                  !resolved &&
-                  item.due_on &&
-                  item.due_on < data.today && (
-                    <p className="text-sm font-medium text-danger-700">
-                      Deadline overdue
-                    </p>
-                  )}
-                {item.completed_on && (
-                  <p className="text-sm">
-                    Confirmed complete: {formatCalendarDate(item.completed_on)}
-                  </p>
-                )}
-                {item.notes && (
-                  <p className="whitespace-pre-wrap text-sm">{item.notes}</p>
-                )}
-                {item.essay && (
-                  <p>
-                    <ArrowLink icon="essays" href={item.essay.href}>
-                      Open writing: {item.essay.title}
-                    </ArrowLink>
-                    <span className="ml-2 text-xs text-gray-500">
-                      {item.essay.application_phase === "post_decision"
-                        ? "Post-decision letter · "
-                        : ""}
-                      {item.essay.status.replaceAll("_", " ")}
-                    </span>
-                  </p>
-                )}
-                {item.document && (
-                  <ArrowLink icon="documents" href={item.document.href}>
-                    Supporting document: {item.document.title}
-                  </ArrowLink>
-                )}
-                {(item.essayUnavailable || item.documentUnavailable) && (
-                  <p className="text-sm text-gray-500">
-                    A linked resource is currently unavailable. Its permissions
-                    have not changed.
-                  </p>
-                )}
-                {data.surface !== "family" && (
-                  <p className="text-sm text-gray-600">
-                    {item.family_shared
-                      ? "Shared with parents by the student"
-                      : "Student and counseling team only"}
-                  </p>
-                )}
+              )}
+              {data.active && data.canEdit && (
                 <div className="flex flex-wrap gap-2">
-                  {data.canEdit && data.active && item.kind === data.kind && (
-                    <Button icon="edit"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setStepEditor({ item })}
-                    >
-                      {item.current
-                        ? "Edit next step"
-                        : "Review for current decision"}
-                    </Button>
-                  )}
-                  {data.canRecord &&
-                    item.current &&
-                    item.kind !== "enrollment" &&
-                    !item.essay_id &&
-                    !item.essayUnavailable && (
-                      <Button icon="add"
-                        size="sm"
-                        variant="outline"
-                        disabled={pending}
-                        onClick={() =>
-                          run(() => createDecisionLetter(reference))
-                        }
-                      >
-                        Create letter draft
-                      </Button>
-                    )}
-                  {data.surface === "student" &&
-                    (item.current || item.family_shared) && (
-                      <Button icon={item.family_shared ? "undo" : "families"}
-                        size="sm"
-                        variant="outline"
-                        disabled={pending}
-                        onClick={() =>
-                          run(() =>
-                            shareApplicationNextStep({
-                              ...reference,
-                              shared: !item.family_shared,
-                            }),
-                          )
-                        }
-                      >
-                        {item.family_shared
-                          ? "Stop sharing with parents"
-                          : "Share step with parents"}
-                      </Button>
-                    )}
+                  <Button icon="add" size="sm" variant="outline" onClick={() => setStepEditor({})}>
+                    Add next step
+                  </Button>
+                  <Button
+                    icon="add"
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() =>
+                      run(() =>
+                        addDecisionChecklist({
+                          applicationId: app.id,
+                          revision: app.revision,
+                        }),
+                      )
+                    }
+                  >
+                    Add suggested checklist
+                  </Button>
                 </div>
-                {item.tasks.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-semibold">Follow-ups</h3>
-                    {item.tasks.map((t) => (
-                      <div
-                        key={t.id}
-                        className="panel p-3 text-sm"
-                      >
-                        <ArrowLink icon="tasks" href={t.href}>
-                          Open follow-up
-                        </ArrowLink>
-                        <p>
-                          {t.owner} · {TASK_STATUS_LABELS[t.status] ?? t.status}{" "}
-                          ·{" "}
-                          {t.dueOn
-                            ? `Due ${formatCalendarDate(t.dueOn)}`
-                            : "No due date"}
-                        </p>
-                        {item.current &&
-                          data.canEdit &&
-                          !["completed", "cancelled"].includes(t.status) &&
-                          (data.surface === "staff" ||
-                            data.owners.some((o) => o.id === t.ownerId)) && (
-                            <FollowUpForm
-                              key={`${t.id}:${t.revision}:${item.revision}`}
-                              data={data}
-                              item={item}
-                              task={t}
-                              onResult={result}
-                            />
-                          )}
-                        {t.parentOwner &&
-                          !item.family_shared &&
-                          !["completed", "cancelled"].includes(t.status) && (
-                            <p>
-                              Parent access and reminders are paused until the
-                              student shares this step.
-                            </p>
-                          )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {item.current && data.canEdit && !resolved && !open && (
-                  <FollowUpForm data={data} item={item} onResult={result} />
-                )}
-              </section>
-            );
-          })}
+              )}
+              {!data.items.length && (data.active || data.surface === "family") && (
+                <SectionEmpty>
+                  {data.surface === "family"
+                    ? "No next steps are currently shared with you."
+                    : "No next steps yet. Add the college’s requirements or start with a suggested checklist."}
+                </SectionEmpty>
+              )}
+              {current.length > 0 && <div className="space-y-3">{current.map(card)}</div>}
+              {earlier.length > 0 && (
+                <div className="space-y-3">
+                  <p className="eyebrow">From an earlier decision ({earlier.length})</p>
+                  {earlier.map(card)}
+                </div>
+              )}
+              {data.surface !== "family" && (
+                <p className="meta">
+                  Verify each college’s instructions and deadlines. Suggested
+                  steps are a starting point, not a statement of the college’s
+                  requirements.
+                </p>
+              )}
+            </div>
+          </SectionCard>
+
+          <div className="space-y-6">
+            <SectionCard title="Decision history" icon="due" tone="slate" headingId="decision-history">
+              {data.history.length ? (
+                <Timeline
+                  label="Decision history"
+                  items={data.history.map((e, index) => ({
+                    id: e.id,
+                    date: e.decided_on
+                      ? formatCalendarDate(e.decided_on)
+                      : "Decision date not recorded",
+                    title: decisionLabel(e.result),
+                    tone: index === 0 ? "done" : "neutral",
+                    detail:
+                      e.result === "accepted"
+                        ? `Enrollment: ${enrollmentLabel(e.deposit_status)}`
+                        : undefined,
+                    meta:
+                      e.origin === "existing_record"
+                        ? "Existing record captured when history tracking began; earlier changes are unknown."
+                        : `Recorded ${formatDate(e.recorded_at)}${e.recordedBy ? ` by ${e.recordedBy}` : ""} · Entry ${e.revision}`,
+                  }))}
+                />
+              ) : (
+                <SectionEmpty>
+                  No decision history yet. New entries will be kept here in order.
+                </SectionEmpty>
+              )}
+            </SectionCard>
+            <SectionCard title="Who can see this" icon="families" headingId="decision-sharing">
+              <p className="text-sm text-gray-600">
+                {data.surface === "family"
+                  ? "You see steps the student has shared with parents. You can complete follow-up tasks assigned to you; writing and documents keep their own permissions."
+                  : "Parents can see the decision and enrollment. Notes and checklist details start with student and counseling-team access. Only the student can share a step with parents; edits require fresh approval."}
+              </p>
+            </SectionCard>
+          </div>
         </div>
+
         {decisionEditor && (
           <DecisionEditor
             data={data}

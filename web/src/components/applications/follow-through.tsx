@@ -15,12 +15,22 @@ import {
   followThroughStatusTone,
   type FollowThroughKind,
 } from "@/lib/applications/follow-through";
-import { TASK_STATUS_LABELS } from "@/lib/constants/tasks";
-import { STAGE_LABELS } from "@/lib/constants/applications";
 import { formatCalendarDate, formatDate } from "@/lib/utils";
 import type { getApplicationFollowThrough } from "@/lib/db/queries";
 import { ArrowLink } from "@/components/ui/arrow-link";
+import type { AreaTone } from "@/components/ui/area-tones";
+import type { IconName } from "@/components/ui/icon";
+import { IconTile } from "@/components/ui/icon-tile";
 import { StatusChip } from "@/components/ui/status-chip";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatCard } from "@/components/cards/stat-card";
+import { StageTrack } from "@/components/structure/stage-track";
+import {
+  FollowUps,
+  SharingNote,
+  WorkspaceNotices,
+} from "@/components/applications/workspace-parts";
+import { followThroughSummary } from "@/lib/applications/workspace-summary";
 import { ApplicationWorkspaceTabs } from "@/components/applications/application-workspace-tabs";
 import { Timeline } from "@/components/structure/timeline";
 
@@ -29,9 +39,7 @@ type Data = NonNullable<
 >;
 type Item = Data["items"][number];
 type Result = { error?: string; data?: Data | null };
-const panel = "surface p-5 space-y-4";
-const field =
-  "field mt-1";
+const field = "field mt-1";
 const labels = {
   receipt: "Application acknowledgment",
   portal: "Applicant portal",
@@ -271,11 +279,11 @@ function TrackingEditor({
           </label>
         </fieldset>
         {error && (
-          <p role="alert" className="text-sm text-danger-700">
+          <p role="alert" className="callout callout-danger">
             {error}
           </p>
         )}
-        <div className="flex flex-wrap gap-3">
+        <div className="form-actions">
           <Button type="submit" loading={pending}>
             Save tracking
           </Button>
@@ -297,104 +305,149 @@ function TrackingEditor({
     </Modal>
   );
 }
-function FollowUpForm({
+const KIND_ICONS: Record<FollowThroughKind, { icon: IconName; tone: AreaTone }> = {
+  receipt: { icon: "email", tone: "emerald" },
+  portal: { icon: "link", tone: "violet" },
+  material: { icon: "documents", tone: "sky" },
+};
+
+/** One tracked item: its status, dates, links, who can see it and its follow-ups. */
+function TrackingCard({
   data,
   item,
-  task,
-  onResult,
+  editable,
+  pending,
+  onEdit,
+  onShare,
+  onSaved,
 }: {
   data: Data;
   item: Item;
-  task?: Item["tasks"][number];
-  onResult: (result: Result) => void;
+  editable: boolean;
+  pending: boolean;
+  onEdit: () => void;
+  onShare: () => void;
+  onSaved: (result: Result) => void;
 }) {
-  const id = useId(),
-    [pending, start] = useTransition(),
-    [error, setError] = useState("");
-  const owners = data.owners.filter(
-    (o) => o.role !== "parent_guardian" || item.family_shared,
-  );
+  // Only materials are sent, and a portal has no receipt to confirm.
+  const dates: [string, string | null][] = [
+    ...(item.kind === "material" ? [["Sent", item.sent_on] as [string, string | null]] : []),
+    ...(item.kind !== "portal"
+      ? [["Receipt confirmed", item.received_on] as [string, string | null]]
+      : []),
+    ["Last checked", item.checked_on],
+  ];
   return (
-    <details className="rounded-lg bg-gray-50 p-3">
-      <summary className="cursor-pointer text-sm font-medium">
-        {task ? "Reschedule follow-up" : "Schedule follow-up"}
-      </summary>
-      <form
-        className="mt-3 space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          setError("");
-          start(async () => {
-            try {
-              const r = await createApplicationFollowUp({
-                applicationId: data.application.id,
-                id: item.id,
-                revision: item.revision,
-                ownerId: f.get("owner"),
-                dueOn: f.get("due"),
-                taskId: task?.id,
-                taskRevision: task?.revision,
-              });
-              if (r.error) setError(r.error);
-              else onResult(r);
-            } catch {
-              setError("Unable to schedule. Try again.");
-            }
-          });
-        }}
-      >
-        <label className="block text-sm" htmlFor={`${id}-owner`}>
-          Responsible person
-          <select
-            className={field}
-            name="owner"
-            id={`${id}-owner`}
-            aria-label="Responsible person"
-            defaultValue={task?.ownerId}
-            required
-            disabled={pending}
-          >
-            {task && !owners.some((o) => o.id === task.ownerId) && (
-              <option value={task.ownerId} disabled>
-                {task.owner} — choose an eligible owner
-              </option>
-            )}
-            {owners.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm" htmlFor={`${id}-due`}>
-          Follow-up date
-          <input
-            className={field}
-            name="due"
-            id={`${id}-due`}
-            defaultValue={task?.dueOn ?? ""}
-            type="date"
-            required
-            disabled={pending}
-          />
-        </label>
-        <p className="text-sm text-gray-600">
-          Reminders use the responsible person’s notification preferences and
-          the firm’s calendar. Parent owners require student-approved sharing.
+    <section
+      id={`tracking-${item.id}`}
+      aria-labelledby={`tracking-title-${item.id}`}
+      className="panel scroll-mt-24 space-y-3 p-4 target:border-primary-400"
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        <IconTile {...KIND_ICONS[item.kind]} />
+        <div className="min-w-0 flex-1 basis-32">
+          <h3 id={`tracking-title-${item.id}`} className="subsection-title">
+            {item.title}
+          </h3>
+          <p className="meta">Updated {formatDate(item.updated_at)}</p>
+        </div>
+        <StatusChip tone={followThroughStatusTone(item.kind, item.status)}>
+          {followThroughStatusLabel(item.kind, item.status)}
+        </StatusChip>
+      </div>
+      <dl className="stat-strip auto-cols-fr grid-flow-col grid-cols-none">
+        {dates.map(([label, date]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className={date ? "tabular-nums" : "font-medium text-gray-600"}>
+              {date ? formatCalendarDate(date) : "Not recorded"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {item.notes && (
+        <p className="whitespace-pre-wrap text-sm text-gray-700">{item.notes}</p>
+      )}
+      {(item.portal_url || item.evidence) && (
+        <div className="flex flex-wrap gap-2">
+          {item.portal_url && (
+            <ArrowLink external href={item.portal_url}>
+              Open applicant portal
+            </ArrowLink>
+          )}
+          {item.evidence && (
+            <ArrowLink icon="documents" href={item.evidence.href}>
+              Supporting document: {item.evidence.title}
+            </ArrowLink>
+          )}
+        </div>
+      )}
+      {item.attachmentUnavailable && (
+        <p className="meta">
+          The attached document is currently unavailable. Its sharing has not
+          changed.
         </p>
-        {error && (
-          <p role="alert" className="text-sm text-danger-700">
-            {error}
-          </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {editable && (
+          <Button icon="edit" size="sm" variant="outline" onClick={onEdit}>
+            Edit tracking
+          </Button>
         )}
-        <Button icon={task ? undefined : "add"} type="submit" loading={pending} disabled={!owners.length}>
-          {task ? "Save follow-up date and owner" : "Create follow-up"}
-        </Button>
-      </form>
-    </details>
+        {data.surface === "student" && (data.submitted || item.family_shared) && (
+          <Button
+            icon={item.family_shared ? "undo" : "families"}
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={onShare}
+          >
+            {item.family_shared ? "Stop sharing with parents" : "Share item with parents"}
+          </Button>
+        )}
+        {data.surface !== "family" && <SharingNote shared={item.family_shared} />}
+      </div>
+      <FollowUps
+        tasks={item.tasks}
+        owners={data.owners}
+        today={data.today}
+        noun="item"
+        shared={item.family_shared}
+        editable={editable}
+        staff={data.surface === "staff"}
+        resolved={followThroughResolved(item.kind, item.status)}
+        revision={item.revision}
+        save={(input) =>
+          createApplicationFollowUp({
+            applicationId: data.application.id,
+            id: item.id,
+            revision: item.revision,
+            ...input,
+          })
+        }
+        onSaved={onSaved}
+      />
+    </section>
   );
 }
+
+/** Dated events from the tracked items, newest first. */
+function milestones(items: Item[]) {
+  return items
+    .flatMap((item) =>
+      (
+        [
+          ["sent", item.sent_on, "sent", "active"],
+          ["received", item.received_on, "receipt confirmed", "done"],
+          ["checked", item.checked_on, "last checked", "neutral"],
+        ] as const
+      ).flatMap(([key, date, label, tone]) =>
+        date ? [{ id: `${item.id}-${key}`, date, label: `${item.title}: ${label}`, tone }] : [],
+      ),
+    )
+    .sort((a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label));
+}
+
 export function ApplicationFollowThrough({
   initialData,
 }: {
@@ -409,6 +462,7 @@ export function ApplicationFollowThrough({
     [notice, setNotice] = useState(""),
     [pending, start] = useTransition();
   const editable = data.canEdit && data.submitted;
+  const family = data.surface === "family";
   const result = (r: Result) => {
     if (r.error) setError(r.error);
     else if (r.data) {
@@ -416,316 +470,189 @@ export function ApplicationFollowThrough({
       setNotice("Follow-through updated.");
     }
   };
-  const timeline = data.items
-    .flatMap((item) => [
-      ...(item.sent_on
-        ? [
-            {
-              id: `${item.id}-sent`,
-              date: item.sent_on,
-              label: `${item.title}: sent`,
-              tone: "active" as const,
-            },
-          ]
-        : []),
-      ...(item.received_on
-        ? [
-            {
-              id: `${item.id}-received`,
-              date: item.received_on,
-              label: `${item.title}: receipt confirmed`,
-              tone: "done" as const,
-            },
-          ]
-        : []),
-      ...(item.checked_on
-        ? [
-            {
-              id: `${item.id}-checked`,
-              date: item.checked_on,
-              label: `${item.title}: last checked`,
-              tone: "neutral" as const,
-            },
-          ]
-        : []),
-    ])
-    .sort(
-      (a, b) => b.date.localeCompare(a.date) || a.label.localeCompare(b.label),
-    );
+  const share = (item: Item) => {
+    setError("");
+    start(async () => {
+      try {
+        result(
+          await shareApplicationTracking({
+            applicationId: data.application.id,
+            id: item.id,
+            revision: item.revision,
+            shared: !item.family_shared,
+          }),
+        );
+      } catch {
+        setError("Unable to change sharing. Try again.");
+      }
+    });
+  };
+  const summary = followThroughSummary(data.items, data.today);
+  const timeline = milestones(data.items);
+  const materials = data.items.filter((item) => item.kind === "material");
+  // The acknowledgment leads, then the portal, whichever was added first.
+  const college = (["receipt", "portal"] as const).flatMap((kind) =>
+    data.items.filter((item) => item.kind === kind),
+  );
+  const missing = (["receipt", "portal"] as const).filter(
+    (kind) => !data.items.some((item) => item.kind === kind),
+  );
+  const addButton = (kind: FollowThroughKind) => (
+    <Button key={kind} icon="add" size="sm" variant="outline" onClick={() => setEditor({ kind })}>
+      Add {labels[kind].toLowerCase()}
+    </Button>
+  );
+  const cards = (items: Item[]) => (
+    <div className="space-y-3">
+      {items.map((item) => (
+        <TrackingCard
+          key={item.id}
+          data={data}
+          item={item}
+          editable={editable}
+          pending={pending}
+          onEdit={() => setEditor({ kind: item.kind, item })}
+          onShare={() => share(item)}
+          onSaved={result}
+        />
+      ))}
+    </div>
+  );
   return (
     <PageShell
       title="Application follow-through"
       description={`${data.application.student} · ${data.application.college}`}
     >
-      <div className="mx-auto min-w-0 max-w-5xl space-y-6 break-words [overflow-wrap:anywhere]">
-        <ApplicationWorkspaceTabs
-          applicationId={data.application.id}
-          studentId={data.application.studentId}
-          surface={data.surface}
-          current="follow"
-          extra={<ArrowLink href={data.documentsHref}>Documents</ArrowLink>}
-        />
-        <div className={panel}>
-          <p className="font-medium">
-            Application status:{" "}
-            {STAGE_LABELS[data.application.stage] ?? data.application.stage}
-          </p>
-          <p className="text-sm text-gray-600">
-            Record what the college confirms after submission. Sending a
-            document, completing a task, and receiving an acknowledgment are
-            separate steps.
-          </p>
-          {data.surface === "family" ? (
-            <p className="text-sm">
-              You see items the student has approved for parents. Open a
-              follow-up assigned to you to mark your work complete. Documents
-              and submission packets retain their own sharing controls.
-            </p>
-          ) : (
-            <p className="text-sm">
-              Tracking starts with student and counselor access. Only the
-              student can share each item with parents. Editing an item pauses
-              parent access, including its tasks and reminders, until the
-              student shares it again.
-            </p>
-          )}
-          {!data.submitted && (
-            <p className="text-sm font-medium">
-              Record submission in the handoff or application tracker before
-              adding follow-through. Follow-up reminders pause when the
-              application is no longer submitted. You can still withdraw parent
-              sharing.
-            </p>
-          )}
-          {editable && (
-            <div className="flex flex-wrap gap-3">
-              {(["receipt", "portal", "material"] as const)
-                .filter(
-                  (kind) =>
-                    kind === "material" ||
-                    !data.items.some((i) => i.kind === kind),
-                )
-                .map((kind) => (
-                  <Button icon="add"
-                    variant="outline"
-                    key={kind}
-                    onClick={() => setEditor({ kind })}
-                  >
-                    Add {labels[kind].toLowerCase()}
-                  </Button>
-                ))}
-            </div>
-          )}
+      <div className="min-w-0 space-y-6 break-words [overflow-wrap:anywhere]">
+        <div>
+          <ApplicationWorkspaceTabs
+            applicationId={data.application.id}
+            studentId={data.application.studentId}
+            surface={data.surface}
+            current="follow"
+            extra={<ArrowLink icon="documents" href={data.documentsHref}>Documents</ArrowLink>}
+          />
+          <WorkspaceNotices notice={notice} error={error} />
         </div>
-        {error && (
-          <p role="alert" className="text-danger-700">
-            {error}
+
+        {!data.submitted && (
+          <p className="callout callout-warning">
+            Record submission in the handoff or application tracker before
+            adding follow-through. Follow-up reminders pause when the
+            application is no longer submitted. You can still withdraw parent
+            sharing.
           </p>
         )}
-        <p role="status" className="text-sm text-gray-600">
-          {notice}
-        </p>
-        {!data.items.length && (
-          <p className={panel}>
-            {data.surface === "family"
-              ? "No follow-through items are currently shared with you."
-              : "No follow-through items yet. Start with the application acknowledgment, then track the portal and required materials."}
-          </p>
-        )}
-        <div className="grid gap-5 lg:grid-cols-2">
-          {data.items.map((item) => {
-            const open = item.tasks.some(
-              (t) => !["completed", "cancelled"].includes(t.status),
-            );
-            return (
-              <section
-                key={item.id}
-                id={`tracking-${item.id}`}
-                aria-labelledby={`tracking-title-${item.id}`}
-                className={panel}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2
-                    id={`tracking-title-${item.id}`} className="subsection-title"
-                  >
-                    {item.title}
-                  </h2>
-                  <StatusChip tone={followThroughStatusTone(item.kind, item.status)}>
-                    {followThroughStatusLabel(item.kind, item.status)}
-                  </StatusChip>
-                </div>
-                <dl className="grid grid-cols-3 gap-3 text-sm">
-                  {[
-                    ["Sent", item.sent_on],
-                    ["Receipt confirmed", item.received_on],
-                    ["Last checked", item.checked_on],
-                  ].map(([label, date]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="text-xs text-gray-600">
-                        <span
-                          aria-hidden="true"
-                          className={`mb-2 block h-1 rounded-full ${date ? "bg-primary-500" : "bg-gray-200"}`}
-                        />
-                        {label}
-                      </dt>
-                      <dd className={date ? "tabular-nums text-gray-900" : "text-gray-500"}>
-                        {date ? formatCalendarDate(date) : "Not recorded"}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {item.portal_url && (
-                  <ArrowLink external href={item.portal_url}>
-                    Open applicant portal
-                  </ArrowLink>
-                )}
-                {item.notes && (
-                  <p className="whitespace-pre-wrap break-words text-sm">
-                    {item.notes}
-                  </p>
-                )}
-                {item.evidence && (
-                  <ArrowLink icon="documents" href={item.evidence.href}>
-                    Supporting document: {item.evidence.title}
-                  </ArrowLink>
-                )}
-                {item.attachmentUnavailable && (
-                  <p className="text-sm text-gray-500">
-                    The attached document is currently unavailable. Its sharing
-                    has not changed.
-                  </p>
-                )}
-                <p className="text-xs text-gray-500">
-                  Updated {formatDate(item.updated_at)}
-                </p>
-                {data.surface !== "family" && (
-                  <p className="text-sm text-gray-600">
-                    {item.family_shared
-                      ? "Shared with parents by the student"
-                      : "Student and counseling team only"}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-3">
-                  {editable && (
-                    <Button icon="edit"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setEditor({ kind: item.kind, item })}
-                    >
-                      Edit tracking
-                    </Button>
-                  )}
-                  {data.surface === "student" &&
-                    (data.submitted || item.family_shared) && (
-                      <Button icon={item.family_shared ? "undo" : "families"}
-                        size="sm"
-                        variant="outline"
-                        disabled={pending}
-                        onClick={() => {
-                          setError("");
-                          start(async () => {
-                            try {
-                              result(
-                                await shareApplicationTracking({
-                                  applicationId: data.application.id,
-                                  id: item.id,
-                                  revision: item.revision,
-                                  shared: !item.family_shared,
-                                }),
-                              );
-                            } catch {
-                              setError("Unable to change sharing. Try again.");
-                            }
-                          });
-                        }}
-                      >
-                        {item.family_shared
-                          ? "Stop sharing with parents"
-                          : "Share item with parents"}
-                      </Button>
-                    )}
-                </div>
-                {item.tasks.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-semibold">Follow-ups</h3>
-                    {item.tasks.map((t) => (
-                      <div
-                        key={t.id}
-                        className="panel p-3 text-sm"
-                      >
-                        <ArrowLink icon="tasks" href={t.href}>
-                          Open follow-up
-                        </ArrowLink>
-                        {editable &&
-                          !["completed", "cancelled"].includes(t.status) &&
-                          (data.surface === "staff" ||
-                            data.owners.some((o) => o.id === t.ownerId)) && (
-                            <FollowUpForm
-                              key={`${t.id}:${t.revision}:${item.revision}`}
-                              data={data}
-                              item={item}
-                              task={t}
-                              onResult={result}
-                            />
-                          )}
-                        <p>
-                          {t.owner} · {TASK_STATUS_LABELS[t.status] ?? t.status}{" "}
-                          ·{" "}
-                          {t.dueOn
-                            ? `Due ${formatCalendarDate(t.dueOn)}`
-                            : "No due date"}
-                        </p>
-                        {!["completed", "cancelled"].includes(t.status) &&
-                          t.dueOn &&
-                          t.dueOn < data.today && (
-                            <p className="font-medium text-danger-700">
-                              Overdue
-                            </p>
-                          )}
-                        {t.status === "cancelled" &&
-                          followThroughResolved(item.kind, item.status) && (
-                            <p>Item resolved; no further reminders.</p>
-                          )}
-                        {t.parentOwner &&
-                          !item.family_shared &&
-                          !["completed", "cancelled"].includes(t.status) && (
-                            <p>
-                              Parent access and reminders paused until the
-                              student shares this item.
-                            </p>
-                          )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {editable &&
-                  !open &&
-                  !followThroughResolved(item.kind, item.status) && (
-                    <FollowUpForm data={data} item={item} onResult={result} />
-                  )}
-              </section>
-            );
-          })}
-        </div>
-        {timeline.length > 0 && (
-          <section className={panel} aria-labelledby="tracking-timeline">
-            <h2 id="tracking-timeline" className="section-title">
-              Recorded milestones
-            </h2>
-            <p className="text-sm text-gray-600">
-              Dates from the tracking items visible to you.
-            </p>
-            <Timeline
-              label="Recorded milestones"
-              items={timeline.map((event) => ({
-                id: event.id,
-                date: formatCalendarDate(event.date),
-                title: event.label,
-                tone: event.tone,
-              }))}
+
+        {data.items.length > 0 && (
+          <div className="grid auto-rows-fr grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard
+              title="Confirmed"
+              icon="approve"
+              tone="emerald"
+              value={`${summary.confirmed} of ${summary.total}`}
+              subtitle={summary.confirmed === summary.total ? "Everything is settled" : "Received, active or waived"}
             />
-          </section>
+            <StatCard
+              title="Waiting on college"
+              icon="followThrough"
+              value={summary.awaiting}
+              subtitle={summary.awaiting ? "Not confirmed yet" : "Nothing outstanding"}
+            />
+            <StatCard
+              title="Still to send"
+              icon="send"
+              tone={summary.toSend ? "sky" : "slate"}
+              value={summary.toSend}
+              subtitle={summary.toSend ? "Needed or requested" : "No materials left to send"}
+            />
+            <StatCard
+              title="Open follow-ups"
+              icon="due"
+              tone={summary.overdue ? "rose" : summary.followUps ? "amber" : "slate"}
+              value={summary.followUps}
+              subtitle={
+                summary.overdue
+                  ? `${summary.overdue} overdue`
+                  : summary.nextDue
+                    ? `Next due ${formatCalendarDate(summary.nextDue, "MMM d")}`
+                    : "None scheduled"
+              }
+            />
+          </div>
         )}
+
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="min-w-0 space-y-6">
+            {!data.items.length && (
+              <SectionEmpty>
+                {family
+                  ? "No follow-through items are currently shared with you."
+                  : "No follow-through items yet. Start with the application acknowledgment, then track the portal and required materials."}
+              </SectionEmpty>
+            )}
+            {(college.length > 0 || (editable && missing.length > 0)) && (
+              <SectionCard title="College confirmation" icon="colleges" headingId="tracking-college">
+                <div className="space-y-4">
+                  {college.length > 0 && cards(college)}
+                  {editable && missing.length > 0 && (
+                    <div className="flex flex-wrap gap-2">{missing.map(addButton)}</div>
+                  )}
+                </div>
+              </SectionCard>
+            )}
+            {(materials.length > 0 || editable) && (
+              <SectionCard
+                title="Materials"
+                icon="documents"
+                headingId="tracking-materials"
+                count={materials.length || undefined}
+                action={editable && addButton("material")}
+              >
+                {materials.length > 0 ? (
+                  cards(materials)
+                ) : (
+                  <SectionEmpty>
+                    Track transcripts, score reports, recommendations and
+                    anything else the college asks for.
+                  </SectionEmpty>
+                )}
+              </SectionCard>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            <SectionCard title="Application status" icon="applications" headingId="tracking-status">
+              <StageTrack stage={data.application.stage} />
+              <p className="mt-4 text-sm text-gray-600">
+                Record what the college confirms after submission. Sending a
+                document, completing a task, and receiving an acknowledgment are
+                separate steps.
+              </p>
+            </SectionCard>
+            {timeline.length > 0 && (
+              <SectionCard title="Recorded milestones" icon="due" tone="slate" headingId="tracking-timeline">
+                <Timeline
+                  label="Recorded milestones"
+                  items={timeline.map((event) => ({
+                    id: event.id,
+                    date: formatCalendarDate(event.date),
+                    title: event.label,
+                    tone: event.tone,
+                  }))}
+                />
+              </SectionCard>
+            )}
+            <SectionCard title="Who can see this" icon="families" headingId="tracking-sharing">
+              <p className="text-sm text-gray-600">
+                {family
+                  ? "You see items the student has approved for parents. Open a follow-up assigned to you to mark your work complete. Documents and submission packets retain their own sharing controls."
+                  : "Tracking starts with student and counselor access. Only the student can share each item with parents. Editing an item pauses parent access, including its tasks and reminders, until the student shares it again."}
+              </p>
+            </SectionCard>
+          </div>
+        </div>
+
         {editor && (
           <TrackingEditor
             key={editor.item?.id ?? editor.kind}

@@ -34,7 +34,7 @@ export function ApplicationWorkspaceTabs({
         { key: "readiness", label: "All applications", icon: "applications", href: applicationReadinessPath(studentId, surface) },
         { key: "review", label: "Final review", icon: "finalReview", href: applicationReviewPath(applicationId, surface) },
         { key: "follow", label: "Follow-through", icon: "followThrough", href: followThroughPath(applicationId, surface) },
-        { key: "decision", label: "Decision and enrollment", icon: "decisions", href: decisionWorkspacePath(applicationId, surface) },
+        { key: "decision", label: "Decision", icon: "decisions", href: decisionWorkspacePath(applicationId, surface) },
       ]}
     />
   );
