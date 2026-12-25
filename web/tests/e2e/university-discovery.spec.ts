@@ -3,11 +3,13 @@ import { test, expect } from "@playwright/test";
 import { ensureClerkUser, signInAs } from "./helpers/clerk";
 import { e2eEnv } from "./helpers/env";
 
+const env = e2eEnv();
+// Gate fixture creation itself in the browser-free suite load check.
+test.skip(!env || process.env.E2E_DISPOSABLE_SOURCES !== "1",
+  "Requires Clerk development identities and the disposable local source catalog");
+
 test("discovery operators can save schedules and request a campus without publishing anything", async ({ page }) => {
-  test.skip(process.env.E2E_DISPOSABLE_SOURCES !== "1", "Requires the disposable local source catalog");
   test.setTimeout(100_000);
-  const env = e2eEnv();
-  test.skip(!env, "Requires configured Clerk development test identities");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   expect(new URL(url).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
   expect(new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000").hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
