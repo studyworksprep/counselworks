@@ -1,12 +1,53 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { updateNotificationPrefs } from "@/lib/actions/notifications";
 import type { NotificationPrefs } from "@/lib/notifications/prefs";
+
+export type PrefsSurface = "staff" | "student" | "family";
+type EmailPref = Exclude<keyof NotificationPrefs, "message_email">;
+
+/**
+ * The emails a person can switch off. `surfaces` follows who each job in
+ * lib/queue/functions.ts writes to: essay emails go to students and staff,
+ * the weekly digest to parents. The staff card keeps every switch.
+ */
+const EMAILS: { name: EmailPref; label: string; hint: string; surfaces: PrefsSurface[] }[] = [
+  {
+    name: "task_updates",
+    label: "Task updates",
+    hint: "When a task is assigned, reviewed or changed.",
+    surfaces: ["staff", "student", "family"],
+  },
+  {
+    name: "task_reminders",
+    label: "Task reminders",
+    hint: "When a task is due soon or overdue.",
+    surfaces: ["staff", "student", "family"],
+  },
+  {
+    name: "meeting_reminders",
+    label: "Meeting reminders",
+    hint: "The day before each meeting.",
+    surfaces: ["staff", "student", "family"],
+  },
+  {
+    name: "essay_updates",
+    label: "Essay updates",
+    hint: "Comments and review decisions.",
+    surfaces: ["staff", "student"],
+  },
+  {
+    name: "weekly_digest",
+    label: "Weekly progress digest",
+    hint: "A summary of the week, every Monday.",
+    surfaces: ["staff", "family"],
+  },
+];
 
 /**
  * Per-user notification preferences (fix plan 10.4) — one card, mounted in
@@ -14,8 +55,10 @@ import type { NotificationPrefs } from "@/lib/notifications/prefs";
  */
 export function NotificationPrefsCard({
   prefs,
+  surface = "staff",
 }: {
   prefs: NotificationPrefs;
+  surface?: PrefsSurface;
 }) {
   const prefix = useId();
   const [error, setError] = useState<string | null>(null);
@@ -35,17 +78,10 @@ export function NotificationPrefsCard({
   }
 
   return (
-    <Card>
-      <CardHeader icon="settings">
-        <h3>Notifications</h3>
-        <p className="mt-1 text-sm text-gray-500">
-          How CounselWorks reaches you by email. The in-app feed (bell) always
-          stays on.
-        </p>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <Alert>{error}</Alert>}
+    <SectionCard title="Notifications" icon="email" tone="sky" headingId={`${prefix}-title`}>
+      <form onSubmit={handleSubmit} onChange={() => setSaved(false)} className="space-y-6">
+        {error && <Alert>{error}</Alert>}
+        <div>
           <Select
             id={`${prefix}-message-email`}
             name="message_email"
@@ -58,40 +94,41 @@ export function NotificationPrefsCard({
             ]}
             className="max-w-xs"
           />
-          <label className="check-row">
-            <input
-              type="checkbox"
-              name="meeting_reminders"
-              defaultChecked={prefs.meeting_reminders}
-            />
-            Email me a reminder the day before meetings
-          </label>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              name="weekly_digest"
-              defaultChecked={prefs.weekly_digest}
-            />
-            Weekly progress digest email
-          </label>
-          <label className="check-row"><input type="checkbox" name="task_updates" defaultChecked={prefs.task_updates}/> Task assignments, reviews, and changes by email</label>
-          <label className="check-row"><input type="checkbox" name="task_reminders" defaultChecked={prefs.task_reminders}/> Due-soon and overdue task reminders by email</label>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              name="essay_updates"
-              defaultChecked={prefs.essay_updates}
-            />
-            Essay comments and review decisions by email
-          </label>
-          <div className="flex items-center gap-3">
-            <Button type="submit" size="sm" loading={isPending}>
-              Save preferences
-            </Button>
-            {saved && <span className="text-sm text-success-700">Saved</span>}
+          <p className="field-hint">How often to email you about new messages.</p>
+        </div>
+        <fieldset>
+          <legend className="field-label">Email me about</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {EMAILS.map(({ name, label, hint, surfaces }) =>
+              surfaces.includes(surface) ? (
+                <label key={name} className="option-card items-start py-3">
+                  <input
+                    type="checkbox"
+                    name={name}
+                    defaultChecked={prefs[name]}
+                    aria-describedby={`${prefix}-${name}`}
+                    aria-label={label}
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{label}</span>
+                    <span id={`${prefix}-${name}`} className="meta block font-normal">{hint}</span>
+                  </span>
+                </label>
+              ) : (
+                // Not sent to this person; carried so saving never changes it.
+                prefs[name] && <input key={name} type="hidden" name={name} value="on" />
+              )
+            )}
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        </fieldset>
+        <div className="flex items-center gap-3 border-t border-gray-200 pt-5">
+          <Button type="submit" loading={isPending}>
+            Save preferences
+          </Button>
+          <span role="status" className="text-sm font-medium text-success-700">{saved && "Saved"}</span>
+        </div>
+      </form>
+    </SectionCard>
   );
 }

@@ -80,10 +80,10 @@ test.describe.serial('UX5 family priorities and booking',()=>{
  test('booking changes days and handles a taken slot without losing note or attendees',async({page},info)=>{
   await signInAs(page,'cw-ux-parent+clerk_test@example.com',`/family-booking?student=${sam}&staff=${carl}`);
   await page.getByLabel('Anything your counselor should know? (optional)').fill(prefix);
-  const day=page.getByLabel('Choose a day');const options=await day.locator('option').allTextContents();expect(options.length).toBeGreaterThan(1);
+  const days=page.getByRole('group',{name:'Choose a day'}).getByRole('radio');expect(await days.count()).toBeGreaterThan(1);
   await page.locator('button[aria-pressed]').first().click();
-  const originalStart=await page.locator('input[name="start"]').inputValue();await day.selectOption({label:options[0]});await expect(page.locator('input[name="start"]')).toHaveValue(originalStart);
-  await day.selectOption({label:options[1]});await expect(page.locator('main').getByRole('alert')).toContainText('Day changed');await expect(page.getByRole('button',{name:'Confirm booking'})).toBeDisabled();
+  const originalStart=await page.locator('input[name="start"]').inputValue();await days.nth(0).check();await expect(page.locator('input[name="start"]')).toHaveValue(originalStart);
+  await days.nth(1).check();await expect(page.locator('main').getByRole('alert')).toContainText('Day changed');await expect(page.getByRole('button',{name:'Confirm booking'})).toBeDisabled();
   await page.locator('button[aria-pressed]').first().click();await page.getByLabel('Invite Sam too').uncheck();
   const start=await page.locator('input[name="start"]').inputValue();
   expect((await db.from('meetings').insert({id:blocker,firm_id:firm,family_id:family,student_id:sam,title:prefix,meeting_type:'counseling',scheduled_start_at:start,scheduled_end_at:new Date(Date.parse(start)+60*60*1000).toISOString(),visibility_scope:'family',created_by_user_id:carl,updated_by_user_id:carl})).error).toBeNull();

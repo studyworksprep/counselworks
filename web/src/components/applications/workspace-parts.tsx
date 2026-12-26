@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { Button } from "@/components/ui/button";
+import { DateTile } from "@/components/ui/date-tile";
 import { Icon } from "@/components/ui/icon";
 import { StatusChip } from "@/components/ui/status-chip";
 import { followUpOpen, followUpOverdue, type FollowUpTask } from "@/lib/applications/workspace-summary";
@@ -34,16 +35,6 @@ export function WorkspaceNotices({ notice, error }: { notice: string; error: str
         </p>
       )}
     </>
-  );
-}
-
-/** A date as a calendar page. The date is also written out beside it. */
-export function DateTile({ date, tone }: { date: string; tone?: "warning" | "danger" }) {
-  return (
-    <span className="date-tile" data-tone={tone} aria-hidden="true">
-      <span>{formatCalendarDate(date, "MMM")}</span>
-      <span>{formatCalendarDate(date, "d")}</span>
-    </span>
   );
 }
 

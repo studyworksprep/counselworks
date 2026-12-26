@@ -68,10 +68,10 @@ describe("invoice display status", () => {
     expect(invoiceDisplayStatus({ ...open, status: "paid" }, today)).toBe("paid");
     expect(invoiceDisplayStatus({ ...open, status: "void", due_on: "2026-01-01" }, today)).toBe("void");
   });
-  it("every display status has a label and badge", () => {
+  it("every display status has a label and tone", () => {
     for (const s of INVOICE_DISPLAY_STATUSES) {
       expect(s.label.length).toBeGreaterThan(0);
-      expect(s.badge.length).toBeGreaterThan(0);
+      expect(s.tone.length).toBeGreaterThan(0);
     }
   });
 });
