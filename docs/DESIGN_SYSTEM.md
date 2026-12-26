@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 24, 2026 (theme refresh, phases 1–2; interview polish; messages).
+Living document. Last verified December 25, 2026 (theme refresh, phases 1–2; interview polish; messages; application detail pages).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -113,6 +113,11 @@ and `Textarea` set from their `error` prop.
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
   My Tasks and Family Tasks; `buildPortalTaskBoard` (`lib/tasks/portal-board.ts`) groups the
   rows by due date on the firm's calendar.
+- Application detail pages (final review, follow-through, decision and enrollment):
+  `ApplicationWorkspaceTabs` across the top, then `workspace-parts.tsx` in
+  `components/applications` for what they share: `WorkspaceNotices`, `DateTile`, `SharingNote`
+  and `FollowUps` (the tasks on one record and the form to schedule one).
+  `lib/applications/workspace-summary.ts` counts what is confirmed, open and overdue.
 
 ## Rules
 

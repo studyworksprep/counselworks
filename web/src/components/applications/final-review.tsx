@@ -4,7 +4,10 @@ import { Icon } from "@/components/ui/icon";
 
 import { useState, useTransition } from "react";
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { StatusIcon } from "@/components/ui/status-chip";
+import { IconTile } from "@/components/ui/icon-tile";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { WorkspaceNotices } from "@/components/applications/workspace-parts";
+import { StageTrack } from "@/components/structure/stage-track";
 import { ApplicationWorkspaceTabs } from "@/components/applications/application-workspace-tabs";
 import { ProcessSteps, type ProcessStep } from "@/components/structure/process-steps";
 import { SignOffPair } from "@/components/structure/sign-off";
@@ -22,72 +25,78 @@ import {
   type REVIEW_ACTIONS,
 } from "@/lib/applications/final-review";
 import { essayPlanningPath } from "@/lib/essays/planning";
-import { STAGE_LABELS } from "@/lib/constants/applications";
-import { formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
+import { formatCalendarDate, formatDate } from "@/lib/utils";
 import type { getApplicationFinalReview } from "@/lib/db/queries";
 
 type Data = NonNullable<Awaited<ReturnType<typeof getApplicationFinalReview>>>;
-const panel = "surface p-5 space-y-4";
 const field = "field mt-1";
 
+/** The exact saved writing, one row per response; open rows show the text. */
 function Responses({
   essays,
+  open = true,
   copy,
 }: {
   essays: PacketEssay[];
+  open?: boolean;
   copy?: (body: string) => void;
 }) {
+  if (!essays.length)
+    return (
+      <SectionEmpty>
+        No writing responses are included. Confirm that this college does not
+        require a personal statement or supplemental response.
+      </SectionEmpty>
+    );
   return (
     <div className="space-y-3">
-      {!essays.length && (
-        <p className="text-sm text-gray-600">
-          No writing responses are included. Confirm that this college does not
-          require a personal statement or supplemental response.
-        </p>
-      )}
       {essays.map((e) => (
-        <details
-          key={e.id}
-          className="panel p-4"
-          open
-        >
-          <summary className="cursor-pointer font-medium">
-            {e.title}{" "}
-            <span className="text-sm font-normal text-gray-600">
-              · saved version {e.version}
+        <details key={e.id} className="panel group" open={open}>
+          <summary className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
+            <IconTile icon="essays" size="sm" />
+            <span className="min-w-0 flex-1 basis-40">
+              <span className="block text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">
+                {e.title}
+              </span>
+              <span className="meta block">
+                Saved version {e.version} · {e.words} words
+                {e.general && " · General essay selected for this application"}
+              </span>
             </span>
+            <Icon
+              name="next"
+              className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-90"
+            />
           </summary>
-          <WordMeter
-            className="mt-3 max-w-md"
-            words={e.words}
-            limit={e.wordLimit}
-            characters={e.characters}
-            characterLimit={e.characterLimit}
-          />
-          {e.general && (
-            <p className="mt-2 text-xs text-gray-600">
-              General essay selected for this application
-            </p>
-          )}
-          {e.prompt && (
-            <p className="mt-3 whitespace-pre-wrap text-sm text-gray-600">
-              {e.prompt}
-            </p>
-          )}
-          <div className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-gray-900">
-            {e.body || "No saved writing yet."}
+          <div className="space-y-4 border-t border-gray-100 p-4">
+            <WordMeter
+              className="max-w-md"
+              words={e.words}
+              limit={e.wordLimit}
+              characters={e.characters}
+              characterLimit={e.characterLimit}
+            />
+            {e.prompt && (
+              <div className="inset">
+                <p className="eyebrow">Prompt</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{e.prompt}</p>
+              </div>
+            )}
+            <div className="max-w-3xl whitespace-pre-wrap break-words text-sm leading-7 text-gray-900">
+              {e.body || "No saved writing yet."}
+            </div>
+            {copy && (
+              <Button
+                icon="copy"
+                variant="outline"
+                size="sm"
+                onClick={() => copy(e.body)}
+                aria-label={`Copy response: ${e.title}`}
+              >
+                Copy response only
+              </Button>
+            )}
           </div>
-          {copy && (
-            <Button icon="copy"
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={() => copy(e.body)}
-              aria-label={`Copy response: ${e.title}`}
-            >
-              Copy response only
-            </Button>
-          )}
         </details>
       ))}
     </div>
@@ -186,7 +195,8 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
         ),
     );
   };
-  const statusNote = `Application status: ${STAGE_LABELS[app.stage] ?? humanizeToken(app.stage)}. CounselWorks does not submit to colleges. The student submits in the application portal and records the result here.`;
+  const statusNote =
+    "CounselWorks does not submit to colleges. The student submits in the application portal and records the result here.";
   // Where the three-part handoff stands (prepare → approve → submit).
   const recorded = !!packet?.submitted_on;
   const blockers = preview?.blockers.length ?? 0;
@@ -235,335 +245,338 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
       title="Final application review"
       description={`${app.studentName} · ${app.college}`}
     >
-      <div className="mx-auto max-w-5xl space-y-6">
-        <ApplicationWorkspaceTabs
-          applicationId={app.id}
-          studentId={app.studentId}
-          surface={surface}
-          current="review"
-          extra={
-            <>
-              <ArrowLink href={essayPlanningPath(app.studentId, surface)}>
-                Essay planning board
-              </ArrowLink>
-              {surface === "staff" && (
-                <ArrowLink href={`/applications/${app.id}`}>
-                  Application checklist
+      <div className="min-w-0 space-y-6 break-words [overflow-wrap:anywhere]">
+        <div>
+          <ApplicationWorkspaceTabs
+            applicationId={app.id}
+            studentId={app.studentId}
+            surface={surface}
+            current="review"
+            extra={
+              <>
+                <ArrowLink icon="essayPlanning" href={essayPlanningPath(app.studentId, surface)}>
+                  Essay planning board
                 </ArrowLink>
-              )}
-            </>
-          }
-        />
+                {surface === "staff" && (
+                  <ArrowLink href={`/applications/${app.id}`}>
+                    Application checklist
+                  </ArrowLink>
+                )}
+              </>
+            }
+          />
+          <WorkspaceNotices notice={message} error={error} />
+        </div>
+
         {family ? (
-          <p className="text-sm text-gray-600">{statusNote}</p>
+          <SectionCard title="Where this application stands" icon="applications" headingId="family-handoff">
+            <div className="space-y-4">
+              <StageTrack stage={app.stage} className="max-w-xl" />
+              {!packet && (
+                <p className="callout callout-info">
+                  No submission packet is currently shared with you.
+                </p>
+              )}
+              {app.submittedAt && !packet?.submitted_on && (
+                <p className="text-sm text-gray-700">
+                  The application tracker records a submission on{" "}
+                  {formatDate(app.submittedAt)}. A shared packet confirmation is
+                  not available here.
+                </p>
+              )}
+              <p className="text-sm text-gray-600">{statusNote}</p>
+              <p className="text-sm text-gray-600">
+                Final review belongs to the student and counseling team. You can
+                read a packet only after the student approves parent access and
+                every included essay still permits family sharing. Private notes,
+                feedback and source interviews stay private.
+              </p>
+            </div>
+          </SectionCard>
         ) : (
-          <section
-            aria-label="Review progress"
-            className="surface p-5"
-          >
+          <section aria-label="Review progress" className="surface p-5 sm:p-6">
             <ProcessSteps label="Final review steps" steps={processSteps} />
-            <p className="mt-4 flex items-start gap-2 border-t border-gray-100 pt-4 text-sm text-gray-600">
-              <StatusIcon name="circle" className="mt-1 h-3 w-3 text-gray-500" />
-              {statusNote}
-            </p>
+            <div className="mt-5 grid gap-x-8 gap-y-3 border-t border-gray-100 pt-4 md:grid-cols-[16rem_minmax(0,1fr)] md:items-center">
+              <StageTrack stage={app.stage} />
+              <p className="text-sm text-gray-600">{statusNote}</p>
+            </div>
           </section>
         )}
-        {message && (
-          <p
-            role="status"
-            className="callout callout-success"
-          >
-            {message}
-          </p>
-        )}
-        {error && (
-          <p
-            role="alert"
-            className="callout callout-danger"
-          >
-            {error}
-          </p>
-        )}
-        {family ? (
-          <div className={panel}>
-            <h2 className="section-title">Family handoff view</h2>
-            <p className="text-sm text-gray-600">
-              Final review belongs to the student and counseling team. You can
-              read a packet only after the student approves parent access and
-              every included essay still permits family sharing. Private notes,
-              feedback and source interviews stay private.
-            </p>
-            {!packet && (
-              <p className="text-sm">
-                No submission packet is currently shared with you.
-              </p>
-            )}
-            {app.submittedAt && !packet?.submitted_on && (
-              <p className="text-sm">
-                The application tracker records a submission on{" "}
-                {formatDate(app.submittedAt)}. A shared packet confirmation is
-                not available here.
-              </p>
-            )}
-          </div>
-        ) : (
-          <section className={panel} aria-labelledby="review-materials">
-            <h2 id="review-materials" className="section-title">
-              1. Review the application materials
-            </h2>
-            <p className="text-sm text-gray-600">
-              Linked responses are included automatically. Select any general
-              essay this college requires. Save the current writing in each
-              essay editor before preparing a packet.
-            </p>
-            {!!data.generalEssays.length && (
-              <fieldset
-                className="space-y-2"
-                disabled={pending || !data.canEdit || !!packet?.submitted_on}
-              >
-                <legend className="mb-2 text-sm font-semibold">
-                  General essays to include
-                </legend>
-                {data.generalEssays.map((e) => (
-                  <label key={e.id} className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={selected.includes(e.id)}
-                      onChange={(event) =>
-                        setSelected((ids) =>
-                          event.target.checked
-                            ? [...ids, e.id]
-                            : ids.filter((id) => id !== e.id),
-                        )
-                      }
-                    />
-                    {e.title}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button icon="refresh"
+
+        {!family && (
+          <SectionCard
+            title="1. Review the application materials"
+            icon="essays"
+            headingId="review-materials"
+            action={
+              <Button
+                icon="refresh"
                 variant="outline"
+                size="sm"
                 loading={pending}
                 onClick={() => run(refresh)}
               >
                 Refresh review checks
               </Button>
-              {dirty && (
-                <p className="text-sm text-warning-800">
-                  Refresh to review your changed essay selection.
-                </p>
-              )}
-            </div>
-            {!!preview?.blockers.length && (
-              <div className="callout callout-danger">
-                <h3 className="font-medium text-danger-900">
-                  Resolve before approval
-                </h3>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-danger-800">
-                  {preview.blockers.map((item, index) => (
-                    <li key={index}>{item}</li>
-                  ))}
-                </ul>
-                <p className="mt-3 text-sm">
-                  Use the essay planning board for writing and revision tasks,
-                  or ask your counselor to update the application checklist.
-                </p>
-              </div>
-            )}
-            <div className="callout callout-warning text-warning-900">
-              <h3 className="font-medium">
-                Check against the application portal
-              </h3>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
-                {(preview?.warnings ?? []).map((warning, index) => (
-                  <li key={index}>{warning}</li>
-                ))}
-                <li>
-                  Confirm program-specific questions, selected optional
-                  responses, the personal statement, recommendations, fees and
-                  all non-writing requirements.
-                </li>
-                <li>
-                  Check the portal&apos;s word and character counters and final
-                  formatting after pasting.
-                </li>
-              </ul>
-            </div>
-            {preview && <Responses essays={preview.manifest.essays} />}
-            {data.canEdit && active && !packet?.submitted_on && (
-              <Button icon="readiness"
-                loading={pending}
-                disabled={
-                  dirty ||
-                  !preview ||
-                  !!preview.blockers.length ||
-                  !!packet?.current
-                }
-                onClick={() =>
-                  run(async () => {
-                    if (!preview) return;
-                    const result = await prepareApplicationPacket({
-                      applicationId: app.id,
-                      generalEssayIds: selected,
-                      fingerprint: preview.fingerprint,
-                    });
-                    if (result.error) throw new Error(result.error);
-                    await refresh();
-                    setMessage(
-                      "Packet prepared. Student and counselor can now review and approve these exact saved versions.",
-                    );
-                  })
-                }
-              >
-                {packet ? "Prepare updated packet" : "Prepare review packet"}
-              </Button>
-            )}
-          </section>
-        )}
-
-        {packet && (
-          <section className={panel} aria-labelledby="packet-approval">
-            <div className="flex flex-wrap justify-between gap-3">
-              <h2 id="packet-approval" className="section-title">
-                {family ? "Shared packet" : "2. Approve the saved packet"} ·
-                Packet {packet.number}
-              </h2>
-              <span className="text-sm text-gray-600">
-                Prepared {formatDate(packet.created_at)}
-              </span>
-            </div>
-            {packet.current === false && !packet.submitted_on && (
-              <p
-                role="status"
-                className="callout callout-warning text-warning-900"
-              >
-                Outdated packet. Application materials or review checks changed.
-                Earlier approvals apply only to the saved packet below; prepare
-                an updated packet for a fresh review.
-              </p>
-            )}
-            <SignOffPair
-              items={[
-                {
-                  label: "Student approval",
-                  done: !!packet.student_approved_at,
-                  detail: packet.student_approved_at
-                    ? `Approved ${formatDate(packet.student_approved_at)}`
-                    : "Awaiting student approval",
-                },
-                {
-                  label: "Counselor approval",
-                  done: !!packet.counselor_approved_at,
-                  detail: packet.counselor_approved_at
-                    ? `Approved ${formatDate(packet.counselor_approved_at)}`
-                    : "Awaiting counselor approval",
-                },
-              ]}
-            />
-            <Responses essays={packet.manifest.essays} copy={copy} />
-            {canApprove && !mine && (
-              <div className="space-y-3">
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    className="mt-1"
-                    type="checkbox"
-                    disabled={pending}
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                  />
-                  {student
-                    ? "I reviewed these exact saved responses, confirm they represent my own work, and checked the application requirements and selected responses."
-                    : "I reviewed these exact saved responses and checked current college requirements, limits, optional/program-specific responses and non-writing requirements against the application portal."}
-                </label>
-                <Button icon="approve"
-                  loading={pending}
-                  disabled={!confirmed}
-                  onClick={() =>
-                    act(student ? "approve_student" : "approve_counselor")
-                  }
-                >
-                  {student ? "Approve as student" : "Approve as counselor"}
-                </Button>
-              </div>
-            )}
-            {!family && data.canEdit && mine && !packet.submitted_on && (
-              <Button icon="reject"
-                variant="outline"
-                loading={pending}
-                onClick={() =>
-                  act(student ? "withdraw_student" : "withdraw_counselor")
-                }
-              >
-                Withdraw my approval
-              </Button>
-            )}
-            {student && packet.student_approved_at && (
-              <div className="panel p-4 space-y-3">
-                <h3 className="text-sm font-semibold">
-                  Parent access to this packet
-                </h3>
+            }
+          >
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+              <div className="min-w-0 space-y-4">
                 <p className="text-sm text-gray-600">
-                  {packet.family_shared
-                    ? "Parent sharing is enabled. Access pauses if an included essay changes or family access is withdrawn."
-                    : "This packet is private to you and your counseling team. Sharing an essay alone does not share this packet."}
+                  Linked responses are included automatically. Select any general
+                  essay this college requires. Save the current writing in each
+                  essay editor before preparing a packet.
                 </p>
-                <Button icon={packet.family_shared ? "undo" : "families"}
-                  variant="outline"
-                  loading={pending}
-                  disabled={!packet.family_shared && (!packet.current || dirty)}
-                  onClick={() =>
-                    act(packet.family_shared ? "unshare" : "share")
-                  }
-                >
-                  {packet.family_shared
-                    ? "Stop sharing packet with parents"
-                    : "Share approved packet with parents"}
-                </Button>
+                {!!preview?.blockers.length && (
+                  <div className="callout callout-danger">
+                    <h3 className="font-semibold text-danger-900">
+                      Resolve before approval ({preview.blockers.length})
+                    </h3>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-danger-800">
+                      {preview.blockers.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-gray-700">
+                      Use the essay planning board for writing and revision
+                      tasks, or ask your counselor to update the application
+                      checklist.
+                    </p>
+                  </div>
+                )}
+                {!!data.generalEssays.length && (
+                  <fieldset
+                    className="space-y-2"
+                    disabled={pending || !data.canEdit || !!packet?.submitted_on}
+                  >
+                    <legend className="eyebrow mb-2">General essays to include</legend>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {data.generalEssays.map((e) => (
+                        <label key={e.id} className="option-card">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5"
+                            checked={selected.includes(e.id)}
+                            onChange={(event) =>
+                              setSelected((ids) =>
+                                event.target.checked
+                                  ? [...ids, e.id]
+                                  : ids.filter((id) => id !== e.id),
+                              )
+                            }
+                          />
+                          {e.title}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+                {dirty && (
+                  <p className="callout callout-warning">
+                    Refresh to review your changed essay selection.
+                  </p>
+                )}
+                {preview && (
+                  <div className="space-y-2">
+                    <h3 className="eyebrow">Responses ({preview.manifest.essays.length})</h3>
+                    {/* A current packet below holds this same text, so these start closed. */}
+                    <Responses
+                      key={packet?.current ? "packet" : "preview"}
+                      essays={preview.manifest.essays}
+                      open={!packet?.current}
+                    />
+                  </div>
+                )}
+                {data.canEdit && active && !packet?.submitted_on && !packet?.current && (
+                  <Button
+                    icon="readiness"
+                    loading={pending}
+                    disabled={dirty || !preview || !!preview.blockers.length}
+                    onClick={() =>
+                      run(async () => {
+                        if (!preview) return;
+                        const result = await prepareApplicationPacket({
+                          applicationId: app.id,
+                          generalEssayIds: selected,
+                          fingerprint: preview.fingerprint,
+                        });
+                        if (result.error) throw new Error(result.error);
+                        await refresh();
+                        setMessage(
+                          "Packet prepared. Student and counselor can now review and approve these exact saved versions.",
+                        );
+                      })
+                    }
+                  >
+                    {packet ? "Prepare updated packet" : "Prepare review packet"}
+                  </Button>
+                )}
               </div>
-            )}
-            {packet.student_approved_at &&
-              packet.counselor_approved_at &&
-              (packet.current !== false || packet.submitted_on) && (
-                <a
-                  className={buttonClasses({ variant: "outline", size: "sm" })}
-                  href={`/api/application-packets/${packet.id}?application=${app.id}`}
-                  download
-                >
-                  <Icon name="download" className="h-4 w-4 text-primary-600" />
-                  Download clean submission packet (.txt)
-                </a>
-              )}
-            <p className="text-xs text-gray-500">
-              The packet includes prompts and response text only. Copy buttons
-              copy just the response. Approvals do not confirm that a college
-              has received an application.
-            </p>
-          </section>
+              <div className="callout callout-warning">
+                <h3 className="flex items-center gap-2 font-semibold text-warning-900">
+                  <Icon name="warning" className="h-4 w-4 shrink-0" />
+                  Check against the application portal
+                </h3>
+                <ul className="mt-2 list-disc space-y-1.5 pl-5">
+                  {(preview?.warnings ?? []).map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                  <li>
+                    Confirm program-specific questions, selected optional
+                    responses, the personal statement, recommendations, fees and
+                    all non-writing requirements.
+                  </li>
+                  <li>
+                    Check the portal&apos;s word and character counters and final
+                    formatting after pasting.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </SectionCard>
         )}
 
         {packet && (
-          <section className={panel} aria-labelledby="submission-handoff">
-            <h2 id="submission-handoff" className="section-title">
-              {family
-                ? "Submission record"
-                : "3. Submit in the application portal"}
-            </h2>
+          <SectionCard
+            title={`${family ? "Shared packet" : "2. Approve the saved packet"} · Packet ${packet.number}`}
+            icon="finalReview"
+            headingId="packet-approval"
+            action={<span className="meta">Prepared {formatDate(packet.created_at)}</span>}
+          >
+            <div className="space-y-5">
+              {packet.current === false && !packet.submitted_on && (
+                <p role="status" className="callout callout-warning">
+                  Outdated packet. Application materials or review checks changed.
+                  Earlier approvals apply only to the saved packet below; prepare
+                  an updated packet for a fresh review.
+                </p>
+              )}
+              <SignOffPair
+                items={[
+                  {
+                    label: "Student approval",
+                    done: !!packet.student_approved_at,
+                    detail: packet.student_approved_at
+                      ? `Approved ${formatDate(packet.student_approved_at)}`
+                      : "Awaiting student approval",
+                  },
+                  {
+                    label: "Counselor approval",
+                    done: !!packet.counselor_approved_at,
+                    detail: packet.counselor_approved_at
+                      ? `Approved ${formatDate(packet.counselor_approved_at)}`
+                      : "Awaiting counselor approval",
+                  },
+                ]}
+              />
+              <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <Responses essays={packet.manifest.essays} copy={copy} />
+                <div className="space-y-4 xl:sticky xl:top-6">
+                  {canApprove && !mine && (
+                    <div className="panel space-y-3 border-primary-200 bg-primary-50 p-4">
+                      <h3 className="subsection-title">Your approval</h3>
+                      <label className="flex items-start gap-2 text-sm text-gray-800">
+                        <input
+                          className="mt-1"
+                          type="checkbox"
+                          disabled={pending}
+                          checked={confirmed}
+                          onChange={(e) => setConfirmed(e.target.checked)}
+                        />
+                        {student
+                          ? "I reviewed these exact saved responses, confirm they represent my own work, and checked the application requirements and selected responses."
+                          : "I reviewed these exact saved responses and checked current college requirements, limits, optional/program-specific responses and non-writing requirements against the application portal."}
+                      </label>
+                      <Button
+                        icon="approve"
+                        loading={pending}
+                        disabled={!confirmed}
+                        onClick={() =>
+                          act(student ? "approve_student" : "approve_counselor")
+                        }
+                      >
+                        {student ? "Approve as student" : "Approve as counselor"}
+                      </Button>
+                    </div>
+                  )}
+                  {student && packet.student_approved_at && (
+                    <div className="panel space-y-3 p-4">
+                      <h3 className="subsection-title">Parent access to this packet</h3>
+                      <p className="text-sm text-gray-600">
+                        {packet.family_shared
+                          ? "Parent sharing is enabled. Access pauses if an included essay changes or family access is withdrawn."
+                          : "This packet is private to you and your counseling team. Sharing an essay alone does not share this packet."}
+                      </p>
+                      <Button
+                        icon={packet.family_shared ? "undo" : "families"}
+                        variant="outline"
+                        size="sm"
+                        loading={pending}
+                        disabled={!packet.family_shared && (!packet.current || dirty)}
+                        onClick={() => act(packet.family_shared ? "unshare" : "share")}
+                      >
+                        {packet.family_shared
+                          ? "Stop sharing packet with parents"
+                          : "Share approved packet with parents"}
+                      </Button>
+                    </div>
+                  )}
+                  {packet.student_approved_at &&
+                    packet.counselor_approved_at &&
+                    (packet.current !== false || packet.submitted_on) && (
+                      <a
+                        className={buttonClasses({ variant: "outline", size: "sm" })}
+                        href={`/api/application-packets/${packet.id}?application=${app.id}`}
+                        download
+                      >
+                        <Icon name="download" className="h-4 w-4 shrink-0 text-primary-600" />
+                        Download clean submission packet (.txt)
+                      </a>
+                    )}
+                  {!family && data.canEdit && mine && !packet.submitted_on && (
+                    <Button
+                      icon="reject"
+                      variant="outline"
+                      size="sm"
+                      loading={pending}
+                      onClick={() =>
+                        act(student ? "withdraw_student" : "withdraw_counselor")
+                      }
+                    >
+                      Withdraw my approval
+                    </Button>
+                  )}
+                  <p className="meta">
+                    The packet includes prompts and response text only. Copy
+                    buttons copy just the response. Approvals do not confirm that
+                    a college has received an application.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </SectionCard>
+        )}
+
+        {packet && (
+          <SectionCard
+            title={family ? "Submission record" : "3. Submit in the application portal"}
+            icon="stageSubmitted"
+            tone={packet.submitted_on ? "emerald" : "violet"}
+            headingId="submission-handoff"
+          >
             {packet.submitted_on ? (
-              <div className="space-y-2 text-sm">
-                <p className="font-medium text-success-800">
+              <div className="callout callout-success space-y-2">
+                <p className="font-semibold text-success-800">
                   Student recorded submission on{" "}
                   {formatCalendarDate(packet.submitted_on)} via{" "}
                   {packet.submission_platform}.
                 </p>
                 {packet.submission_confirmation && (
-                  <p>
+                  <p className="text-gray-900">
                     Confirmation reference: {packet.submission_confirmation}
                   </p>
                 )}
-                <p>
+                <p className="text-gray-700">
                   Recorded {formatDate(packet.recorded_at!)} for packet{" "}
                   {packet.number}. Keep the college&apos;s receipt; this is a
                   student-reported record.
@@ -588,8 +601,8 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
                   submit through the college&apos;s application platform. Return
                   here after submission.
                 </p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="text-sm">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <label className="text-sm font-medium">
                     Submission date
                     <input
                       className={field}
@@ -601,7 +614,7 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
                       onChange={(e) => setSubmittedOn(e.target.value)}
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="text-sm font-medium">
                     Application platform
                     <select
                       className={field}
@@ -615,17 +628,17 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
                       ))}
                     </select>
                   </label>
+                  <label className="text-sm font-medium sm:col-span-2 lg:col-span-1">
+                    Confirmation reference (optional)
+                    <input
+                      className={field}
+                      maxLength={200}
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                      placeholder="Receipt or confirmation number"
+                    />
+                  </label>
                 </div>
-                <label className="block text-sm">
-                  Confirmation reference (optional)
-                  <input
-                    className={field}
-                    maxLength={200}
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
-                    placeholder="Receipt or confirmation number"
-                  />
-                </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     className="mt-1"
@@ -644,40 +657,40 @@ export function FinalApplicationReview({ initialData }: { initialData: Data }) {
                 </Button>
               </form>
             ) : (
-              <p className="text-sm text-gray-600">
+              <SectionEmpty>
                 {family
                   ? "The student has not shared a packet submission confirmation here."
                   : ready
                     ? "The approved packet is ready for the student to submit and record the result from their portal."
                     : "Student and counselor approval of the current packet is required before recording a submission."}
-              </p>
+              </SectionEmpty>
             )}
-          </section>
+          </SectionCard>
         )}
+
         {!family && data.packets.length > 1 && (
-          <details className={panel}>
-            <summary className="cursor-pointer font-medium">
-              Earlier packets
-            </summary>
-            <p className="text-sm text-gray-600">
+          <SectionCard title="Earlier packets" icon="archive" tone="slate" headingId="earlier-packets" count={data.packets.length - 1}>
+            <p className="mb-4 text-sm text-gray-600">
               Earlier approvals remain tied to their original writing. Only the
               latest current packet can be used for a new handoff. Showing the
               20 most recent packets.
             </p>
-            {data.packets.slice(1).map((old) => (
-              <details key={old.id} className="rounded-lg border p-3">
-                <summary className="cursor-pointer text-sm font-medium">
-                  Packet {old.number} · {formatDate(old.created_at)} · Student{" "}
-                  {old.student_approved_at ? "approved" : "not approved"} ·
-                  Counselor{" "}
-                  {old.counselor_approved_at ? "approved" : "not approved"}
-                </summary>
-                <div className="mt-3">
-                  <Responses essays={old.manifest.essays} />
-                </div>
-              </details>
-            ))}
-          </details>
+            <div className="row-list">
+              {data.packets.slice(1).map((old) => (
+                <details key={old.id} className="panel p-3">
+                  <summary className="text-sm font-medium">
+                    Packet {old.number} · {formatDate(old.created_at)} · Student{" "}
+                    {old.student_approved_at ? "approved" : "not approved"} ·
+                    Counselor{" "}
+                    {old.counselor_approved_at ? "approved" : "not approved"}
+                  </summary>
+                  <div className="mt-3">
+                    <Responses essays={old.manifest.essays} open={false} />
+                  </div>
+                </details>
+              ))}
+            </div>
+          </SectionCard>
         )}
       </div>
     </PageShell>
