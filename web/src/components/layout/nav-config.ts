@@ -202,10 +202,10 @@ export function pathInArea(pathname: string | null, href: string): boolean {
  * Pages that sit under an area without being a sidebar item themselves.
  * More specific prefixes win over sidebar hrefs (longest match).
  */
-const EXTRA_AREAS: { href: string; icon: IconName }[] = [
+const EXTRA_AREAS: { href: string; icon: IconName; group?: string }[] = [
   { href: "/colleges", icon: "colleges" },
   { href: "/student-essays/planning", icon: "essayPlanning" },
-  { href: "/family-agreements", icon: "billing" },
+  { href: "/family-agreements", icon: "billing", group: "Account" },
 ];
 
 const AREA_PREFIXES: { href: string; icon: IconName; group: string | null }[] = [
@@ -214,7 +214,7 @@ const AREA_PREFIXES: { href: string; icon: IconName; group: string | null }[] = 
       g.items.map((i) => ({ href: i.href.split("#")[0], icon: i.icon, group: g.label }))
     )
   ),
-  ...EXTRA_AREAS.map((a) => ({ ...a, group: null })),
+  ...EXTRA_AREAS.map((a) => ({ ...a, group: a.group ?? null })),
 ]
   // Longest prefix first, so /colleges/discrepancies beats /colleges.
   .sort((a, b) => b.href.length - a.href.length);

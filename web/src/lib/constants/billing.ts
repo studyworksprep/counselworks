@@ -4,6 +4,8 @@
  * builder, and every label map — never respell these values.
  */
 
+import type { StatusTone } from "./tones";
+
 export const INSTALLMENT_FREQUENCIES = [
   { value: "monthly", label: "Monthly", months: 1 },
   { value: "quarterly", label: "Quarterly", months: 3 },
@@ -52,11 +54,11 @@ export const INVOICE_STATUS_BADGES: Record<string, string> =
  * secure link, and Reports.
  */
 export const INVOICE_DISPLAY_STATUSES = [
-  { value: "open", label: "Open", badge: "warning" },
-  { value: "partial", label: "Partially paid", badge: "primary" },
-  { value: "overdue", label: "Overdue", badge: "danger" },
-  { value: "paid", label: "Paid", badge: "success" },
-  { value: "void", label: "Void", badge: "default" },
+  { value: "open", label: "Open", tone: "neutral" },
+  { value: "partial", label: "Partially paid", tone: "active" },
+  { value: "overdue", label: "Overdue", tone: "problem" },
+  { value: "paid", label: "Paid", tone: "done" },
+  { value: "void", label: "Void", tone: "muted" },
 ] as const;
 
 export type InvoiceDisplayStatus = (typeof INVOICE_DISPLAY_STATUSES)[number]["value"];
@@ -64,8 +66,8 @@ export type InvoiceDisplayStatus = (typeof INVOICE_DISPLAY_STATUSES)[number]["va
 export const INVOICE_DISPLAY_LABELS: Record<string, string> =
   Object.fromEntries(INVOICE_DISPLAY_STATUSES.map((s) => [s.value, s.label]));
 
-export const INVOICE_DISPLAY_BADGES: Record<string, string> =
-  Object.fromEntries(INVOICE_DISPLAY_STATUSES.map((s) => [s.value, s.badge]));
+export const INVOICE_DISPLAY_TONES: Record<InvoiceDisplayStatus, StatusTone> =
+  Object.fromEntries(INVOICE_DISPLAY_STATUSES.map((s) => [s.value, s.tone])) as Record<InvoiceDisplayStatus, StatusTone>;
 
 /**
  * How a payment arrived. Matches the CHECK in migration 00042. "card" is

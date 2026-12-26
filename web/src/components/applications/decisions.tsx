@@ -26,14 +26,13 @@ import {
 import { cn, formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
 import type { getApplicationDecisions } from "@/lib/db/queries";
 import { ArrowLink } from "@/components/ui/arrow-link";
-import { Icon } from "@/components/ui/icon";
 import { IconTile } from "@/components/ui/icon-tile";
 import { StatusChip } from "@/components/ui/status-chip";
-import { TONE_ICON, TONE_SURFACE } from "@/components/ui/tones";
+import { DateTile } from "@/components/ui/date-tile";
+import { SummaryPanel } from "@/components/cards/summary-panel";
 import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { ProgressBar } from "@/components/structure/progress-bar";
 import {
-  DateTile,
   FollowUps,
   SharingNote,
   WorkspaceNotices,
@@ -700,34 +699,16 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
           <WorkspaceNotices notice={notice} error={error} />
         </div>
 
-        <section
-          className={cn("surface space-y-5 p-5 sm:p-6", app.result && TONE_SURFACE[tone])}
-          aria-labelledby="current-outcome"
-        >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset",
-                TONE_ICON[tone],
-              )}
-            >
-              <Icon name="decisions" className="h-6 w-6" />
-            </span>
-            <div className="min-w-0 flex-1 basis-48">
-              <h2 id="current-outcome" className="eyebrow font-sans text-gray-600">
-                Current outcome
-              </h2>
-              <p className="font-display text-2xl font-bold leading-tight text-ink-900">
-                {app.result ? decisionLabel(app.result) : "No decision recorded"}
-              </p>
-              {app.decidedOn && (
-                <p className="mt-0.5 text-sm text-gray-700">
-                  Decided {formatCalendarDate(app.decidedOn)}
-                </p>
-              )}
-            </div>
-            {data.canRecord && (
+        <SummaryPanel
+          headingId="current-outcome"
+          icon="decisions"
+          tone={tone}
+          tinted={!!app.result}
+          label="Current outcome"
+          title={app.result ? decisionLabel(app.result) : "No decision recorded"}
+          detail={app.decidedOn && `Decided ${formatCalendarDate(app.decidedOn)}`}
+          action={
+            data.canRecord && (
               <Button
                 icon="stageDecision"
                 variant={app.result ? "outline" : "primary"}
@@ -735,42 +716,33 @@ export function ApplicationDecisions({ initialData }: { initialData: Data }) {
               >
                 Record decision or enrollment
               </Button>
-            )}
-          </div>
-          <dl className="detail-grid grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none [&>div]:bg-white [&>div]:ring-1 [&>div]:ring-inset [&>div]:ring-gray-200">
-            <div>
-              <dt>Application status</dt>
-              <dd>{STAGE_LABELS[app.stage] ?? humanizeToken(app.stage)}</dd>
-            </div>
-            {app.result === "accepted" && (
-              <div>
-                <dt>Enrollment</dt>
-                <dd>{enrollmentLabel(app.depositStatus)}</dd>
-              </div>
-            )}
-            {summary.total > 0 && (
-              <>
-                <div>
-                  <dt>{data.surface === "family" ? "Shared next steps" : "Next steps"}</dt>
-                  <dd>{summary.done} of {summary.total} complete</dd>
-                </div>
-                <div>
-                  <dt>Next deadline</dt>
-                  <dd>
-                    {summary.nextDeadline
-                      ? formatCalendarDate(summary.nextDeadline)
-                      : "None recorded"}
-                  </dd>
-                </div>
-              </>
-            )}
-          </dl>
+            )
+          }
+          facts={[
+            { label: "Application status", value: STAGE_LABELS[app.stage] ?? humanizeToken(app.stage) },
+            ...(app.result === "accepted"
+              ? [{ label: "Enrollment", value: enrollmentLabel(app.depositStatus) }]
+              : []),
+            ...(summary.total > 0
+              ? [
+                  {
+                    label: data.surface === "family" ? "Shared next steps" : "Next steps",
+                    value: `${summary.done} of ${summary.total} complete`,
+                  },
+                  {
+                    label: "Next deadline",
+                    value: summary.nextDeadline ? formatCalendarDate(summary.nextDeadline) : "None recorded",
+                  },
+                ]
+              : []),
+          ]}
+        >
           <p className="text-sm text-gray-700">
             Your counseling team records factual outcomes here. Deposits,
             waitlist responses and enrollment happen in the college’s portal;
             record their confirmation in this workspace.
           </p>
-        </section>
+        </SummaryPanel>
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
           <SectionCard
