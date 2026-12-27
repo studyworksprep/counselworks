@@ -44,12 +44,29 @@ function reportLostSessions(page: Page) {
   });
 }
 
+/** Whether a session JWT still has a few seconds left. Reads the expiry only;
+ * the app verifies the token itself. */
+function isUnexpired(token: string): boolean {
+  try {
+    const { exp } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()) as { exp?: number };
+    return typeof exp === "number" && exp * 1000 > Date.now() + 5_000;
+  } catch {
+    return false;
+  }
+}
+
 /** Clerk's development cookie rewrite can briefly make authenticated RSC
  * requests appear signed out (clerk/javascript#10411). Use the signed-in
  * browser's own session JWT for requests to this local app only. Production
  * keys, external destinations (including Stripe), and signed-out requests
  * never receive an injected header. This exercises the same Clerk identity
  * and application authorization without depending on the dev-cookie rewrite.
+ *
+ * Page loads need this too. Mid-rewrite a browser can hold a valid __session
+ * while its __client_uat cookies already read 0, which Clerk treats as signed
+ * out ("session-token-and-uat-missing") and the app answers with /sign-in.
+ * Two kinds of page load keep Clerk's normal cookie handling: the auth pages,
+ * and /api/ downloads, whose redirects would carry the header elsewhere.
  */
 async function stabilizeLocalDevSession(page: Page) {
   const key = process.env.CLERK_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -58,9 +75,16 @@ async function stabilizeLocalDevSession(page: Page) {
   devSessionPages.add(page);
   reportLostSessions(page);
   await page.route(url => url.origin === origin && !url.pathname.startsWith("/_next/static/"), async route => {
-    // Clerk handles normal document handshakes. Read the existing request
-    // cookie directly: evaluating browser JS here can stall a navigation.
-    if (route.request().isNavigationRequest()) { await route.continue(); return; }
+    // Read the existing cookies directly: evaluating browser JS here can stall
+    // a navigation. An expired token is left for Clerk's normal handshake.
+    if (route.request().isNavigationRequest()) {
+      const { pathname } = new URL(route.request().url());
+      const session = /^\/(sign-in|sign-up|api)(\/|$)/.test(pathname) ? undefined
+        : (await page.context().cookies(origin)).find(cookie => cookie.name === "__session")?.value;
+      if (!session || !isUnexpired(session)) { await route.continue(); return; }
+      await route.continue({ headers: { ...route.request().headers(), authorization: `Bearer ${session}` } });
+      return;
+    }
     const headers = await route.request().allHeaders();
     const token = headers.cookie?.split(";").map(cookie => cookie.trim())
       .find(cookie => cookie.startsWith("__session="))?.slice("__session=".length);
