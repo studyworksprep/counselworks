@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AI_MODEL, extractUsage, getAnthropicClient } from "../../ai/client";
 import { rankingUrl } from "../discovery/ranking-pages";
 import type { DiscoveryCampus, DiscoveryPage } from "../discovery/types";
-import { claimSchema, injection, normalize, topics } from "./claims";
+import { claimKey, claimSchema, injection, normalize, providerIn, topics } from "./claims";
 import { buildRankingObservation } from "./observations";
 
 const output = z.strictObject({ claims: z.array(claimSchema) });
@@ -18,7 +18,9 @@ const instructions = [
   "Providers: usnews = U.S. News, niche = Niche, forbes = Forbes, princeton = The Princeton Review,",
   "money = Money, time = TIME. Only use explicit edition years. For 2026-27 use the end year 2027.",
   "Do not substitute a release date, calculation year or copyright date for a ranking edition.",
-  "Copy attribution verbatim from the title or text, with the publisher and exact edition in one excerpt.",
+  "Copy attribution verbatim from the title or text, with the publisher and exact edition in one contiguous excerpt.",
+  "Preserve punctuation and word order. Never combine separate passages or borrow an edition from a different list.",
+  "Separate public and overall results. A list size and consecutive years of recognition are not placements.",
   "Copy a unique contiguous evidence excerpt from the body with a single rank, its category and comparison scope.",
   "Each excerpt must be 3 to 24 words. Do not attach one publisher's edition or result to another.",
   "Use #23 for an explicit numeric placement, 4.5 stars for Money, or Listed for an explicit unnumbered list entry.",
@@ -38,8 +40,29 @@ function excerpts(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], diag
       return [];
     }
     pageDiagnostic(diagnostics, source.url, "No rankings extracted");
-    return [{ page, title, text: text.slice(0, 6500) }];
+    // Related headlines can name an edition for an entirely different list.
+    return [{ page, title, text: text.slice(0, 6500).split(/\bRelated Stor(?:y|ies)\b/i, 1)[0].trim() }];
   });
+}
+
+// A model may type straight quotation marks or a hyphen. Recover the
+// original source spelling only when that substitution is unambiguous.
+// This one-code-unit mapping keeps offsets stable. Never join fragments.
+function sourceExcerpt(raw: string, sources: string[]) {
+  const quote = normalize(raw);
+  if (!quote || quote.length > 240) return null;
+  if (sources.some((s) => s.includes(quote))) return quote;
+  const fold = (s: string) => s.replace(/[“”]/g, '"').replace(/[’‘]/g, "'").replace(/[–—]/g, "-");
+  const needle = fold(quote);
+  const variants = new Set<string>();
+  for (const source of sources) {
+    const folded = fold(source);
+    const start = folded.indexOf(needle);
+    if (start < 0) continue;
+    if (folded.indexOf(needle, start + 1) >= 0) return null;
+    variants.add(source.slice(start, start + quote.length));
+  }
+  return variants.size === 1 ? [...variants][0] : null;
 }
 
 export function rankingObservations(campus: DiscoveryCampus, pages: readonly DiscoveryPage[], raw: unknown,
@@ -63,16 +86,27 @@ export function rankingObservations(campus: DiscoveryCampus, pages: readonly Dis
       diagnostic.extracted++;
       diagnostic.status = "Rejected";
     }
-    if (!source.text.includes(normalize(claim.evidence)) ||
-        ![source.title, source.text].some((s) => s.includes(normalize(claim.attribution)))) {
-      rejectPage(diagnostic, "Quote or attribution missing from the supplied text.");
-      continue;
-    }
-    const row = buildRankingObservation(campus, claim, page, now, diagnostic);
+    const evidence = sourceExcerpt(claim.evidence, [source.text]);
+    const attribution = sourceExcerpt(claim.attribution, [source.title, source.text]);
+    if (!evidence) rejectPage(diagnostic, "Result quote missing or ambiguous in the supplied text.");
+    if (!attribution) rejectPage(diagnostic, "Publisher and edition quote missing or ambiguous in the supplied text.");
+    if (!evidence || !attribution) continue;
+    const row = buildRankingObservation(campus, { ...claim, attribution, evidence }, page, now, diagnostic);
     if (!row) continue;
     // Prefer a stable verbatim clause over a second description of that same
     // result. Do not turn differently worded comparison groups into duplicates.
-    const key = JSON.stringify([claim.page, claim.provider, claim.edition, claim.category.toLowerCase()]);
+    const key = JSON.stringify([claim.page, claimKey(row.ranking)]);
+    // An alias for a category can use the very same supporting clause. Keep
+    // the direct label only when that exact passage supports the same result.
+    if (index >= direct.length && [...explicit.values()].some((r) => {
+      const quote = r.evidence.split("\n")[1];
+      return r.source_url === page.url && r.ranking.provider === claim.provider && r.ranking.edition === claim.edition &&
+        r.ranking.value === claim.value && r.ranking.tied === claim.tied &&
+        (quote.includes(evidence) || evidence.includes(quote));
+    })) {
+      if (diagnostic) diagnostic.extracted--;
+      continue;
+    }
     const match = explicit.get(key);
     if (index < direct.length) explicit.set(key, row);
     else if (match) {
@@ -80,26 +114,32 @@ export function rankingObservations(campus: DiscoveryCampus, pages: readonly Dis
       else if (diagnostic) diagnostic.extracted--;
       continue;
     }
-    // An alias for a category can use the very same supporting clause. Keep
-    // the direct label only when that exact passage supports the same result.
-    if (index >= direct.length && [...explicit.values()].some((r) => {
-      const quote = r.evidence.split("\n")[1];
-      return r.source_url === page.url && r.ranking.provider === claim.provider && r.ranking.edition === claim.edition &&
-        r.ranking.value === claim.value && r.ranking.tied === claim.tied &&
-        (quote.includes(claim.evidence) || claim.evidence.includes(quote));
-    })) {
-      if (diagnostic) diagnostic.extracted--;
-      continue;
-    }
     const previous = valid.get(row.source_id);
     if (previous && previous.source_version !== row.source_version) conflicts.add(row.source_id);
     if (previous && previous.source_version === row.source_version && diagnostic) diagnostic.extracted--;
     valid.set(row.source_id, row);
   }
+  // A roundup may repeat a dedicated announcement. Compare the complete
+  // category, cohort and program before preferring the publisher's headline.
+  const preferred = new Map<string, Row>();
+  const disputed = new Set<string>();
+  function headline(row: Row) {
+    const title = pages.find((p) => p.url === row.source_url)?.title ?? "";
+    return providerIn(title).includes(row.ranking.provider);
+  }
+  for (const row of valid.values()) {
+    const key = claimKey(row.ranking);
+    const prior = preferred.get(key);
+    if (conflicts.has(row.source_id) || (prior && (prior.ranking.value !== row.ranking.value ||
+        prior.ranking.tied !== row.ranking.tied))) disputed.add(key);
+    if (!prior || (!headline(prior) && headline(row))) preferred.set(key, row);
+  }
   const rows: Row[] = [];
   for (const row of valid.values()) {
     const diagnostic = pageDiagnostic(diagnostics, row.source_url);
-    if (conflicts.has(row.source_id)) rejectPage(diagnostic, "Conflicting results for the same ranking.");
+    const key = claimKey(row.ranking);
+    if (disputed.has(key)) rejectPage(diagnostic, "Conflicting results for the same ranking.");
+    else if (preferred.get(key) !== row) rejectPage(diagnostic, "Duplicate result on another university page.");
     else if (rows.length >= 12) rejectPage(diagnostic, "Reached the twelve-result limit.");
     else {
       if (diagnostic) {
