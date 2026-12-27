@@ -218,6 +218,24 @@ test.describe.serial("golden path: signed family → final decision", () => {
     }
   });
 
+  // Six people are signed in at once, and Playwright's own failure snapshot
+  // shows only one of their pages, often not the one that got stuck.
+  test.afterEach(async ({}, testInfo) => {
+    if (testInfo.status === testInfo.expectedStatus) return;
+    const pages = { owner, counselor, student, parent1, parent2, visitor };
+    for (const [who, page] of Object.entries(pages)) {
+      if (!page || page.isClosed()) {
+        console.log(`[e2e] ${who}: page closed`);
+        continue;
+      }
+      const text = await page
+        .locator("body")
+        .innerText({ timeout: 2_000 })
+        .catch((error: Error) => `unreadable: ${error.message}`);
+      console.log(`[e2e] ${who} at ${page.url().split("?")[0]}\n${text.slice(0, 1_500)}`);
+    }
+  });
+
   test.afterAll(async () => {
     await Promise.all(
       [ownerCtx, counselorCtx, studentCtx, parent1Ctx, parent2Ctx, publicCtx]

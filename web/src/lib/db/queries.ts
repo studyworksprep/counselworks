@@ -137,7 +137,7 @@ function assertNoQueryError(error: unknown, queryName: string): void {
 
 /**
  * Calls a read-only database function with GET. The API gateway retries a GET
- * when it finds that an idle connection was dropped, but never a POST (the rpc
+ * when the connection it reused was dropped, but never a POST (the rpc
  * default), so a page that only reads would otherwise fail now and then.
  * Arguments go in the URL: pass ids and flags only, never personal text.
  */
