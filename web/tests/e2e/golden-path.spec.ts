@@ -126,6 +126,29 @@ async function payThroughStripeCheckout(page: Page) {
     await linkSave.uncheck();
   }
   await pay.click();
+  // The callers wait for the return URL. When Stripe never sends the browser
+  // back, Playwright's own snapshot can show a different open page, so print
+  // what Stripe's page says (a validation error, a challenge, a spinner).
+  try {
+    await page.waitForURL((url) => url.hostname !== "checkout.stripe.com", {
+      timeout: 60_000,
+      waitUntil: "commit",
+    });
+  } catch (error) {
+    if (page.isClosed()) throw error;
+    const seen = [await page.locator("body").ariaSnapshot().catch(() => "(unreadable)")];
+    if (await embedded.isVisible().catch(() => false)) {
+      seen.push(
+        await page
+          .frameLocator('iframe[title="Secure embedded form frame"]')
+          .locator("body")
+          .ariaSnapshot()
+          .catch(() => "(unreadable frame)")
+      );
+    }
+    console.log(`[e2e] Stripe Checkout did not return after Pay:\n${seen.join("\n---\n")}`);
+    throw error;
+  }
 }
 
 test.describe.serial("golden path: signed family → final decision", () => {
