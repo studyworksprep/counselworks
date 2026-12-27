@@ -293,7 +293,7 @@ jobs:
       - name: Page contents at the point of failure
         if: failure()
         run: |
-          find test-results -name error-context.md -print -exec head -c 20000 {} \; || true
+          find test-results -name error-context.md -print -exec sed -E "/^ *- option .*[^]]$/d" {} \; | head -c 60000 || true
       # Playwright writes an ARIA page snapshot (error-context.md) and a trace
       # per failure. Without these, diagnosing a failed step means guessing
       # from the assertion text alone.

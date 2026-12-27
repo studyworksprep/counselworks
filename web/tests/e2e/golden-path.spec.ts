@@ -86,6 +86,7 @@ async function payThroughStripeCheckout(page: Page) {
   let expiry = page.locator('input[name="cardExpiry"]');
   let cvc = page.locator('input[name="cardCvc"]');
   let billingName = page.locator('input[name="billingName"]');
+  let country = page.locator('select[name="billingCountry"]');
   let zip = page.locator('input[name="billingPostalCode"]');
   let linkSave = page.getByRole("checkbox", { name: /save my information/i });
   let pay = page.getByTestId("hosted-payment-submit-button")
@@ -98,12 +99,16 @@ async function payThroughStripeCheckout(page: Page) {
   if (!(await cardNumber.isVisible())) {
     const form = page.frameLocator('iframe[title="Secure embedded form frame"]');
     const cardOption = form.getByRole("button", { name: "Card", exact: true });
-    await expect(cardOption).toBeVisible({ timeout: 60_000 });
-    if ((await cardOption.getAttribute("aria-expanded")) !== "true") await cardOption.click();
     cardNumber = form.getByRole("textbox", { name: "Card number", exact: true });
+    // With card as the only method offered, Stripe shows the fields straight
+    // away and there is no "Card" button to open.
+    await expect(cardOption.or(cardNumber).first()).toBeVisible({ timeout: 60_000 });
+    if (!(await cardNumber.isVisible()) &&
+        (await cardOption.getAttribute("aria-expanded")) !== "true") await cardOption.click();
     expiry = form.getByRole("textbox", { name: "Expiration (MM/YY)", exact: true });
     cvc = form.getByRole("textbox", { name: "Security code", exact: true });
     billingName = form.getByRole("textbox", { name: "Name on card", exact: true });
+    country = form.getByRole("combobox", { name: "Country", exact: true });
     zip = form.getByRole("textbox", { name: "ZIP code", exact: true });
     linkSave = form.getByRole("checkbox", { name: /save my information/i });
     pay = form.getByRole("button", { name: "Pay", exact: true });
@@ -113,6 +118,10 @@ async function payThroughStripeCheckout(page: Page) {
   await expiry.fill("12 / 34");
   await cvc.fill("123");
   await billingName.fill(parent1Name);
+  // Stripe preselects the country from the runner's IP address. GitHub also
+  // runs jobs in Canada, where the field is a required "Postal code" that the
+  // ZIP step below never finds, so Pay would fail validation.
+  if (await country.isVisible()) await country.selectOption({ label: "United States" });
   // The postal field renders only after the card number identifies a US
   // card — an instant isVisible() check raced it, leaving ZIP empty and
   // client-side validation silently blocking the confirm (found via the
@@ -146,7 +155,10 @@ async function payThroughStripeCheckout(page: Page) {
           .catch(() => "(unreadable frame)")
       );
     }
-    console.log(`[e2e] Stripe Checkout did not return after Pay:\n${seen.join("\n---\n")}`);
+    // The country list alone is 200+ lines; keep only the selected entry.
+    const text = seen.join("\n---\n").split("\n")
+      .filter((line) => !/^\s*- option /.test(line) || line.includes("[selected]")).join("\n");
+    console.log(`[e2e] Stripe Checkout did not return after Pay:\n${text}`);
     throw error;
   }
 }
