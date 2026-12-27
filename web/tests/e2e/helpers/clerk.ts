@@ -50,12 +50,13 @@ function reportLostSessions(page: Page) {
  * re-renders in that window, the same text exists twice, one copy hidden, and
  * strict locators fail on a page that looks right. Nothing is skipped: a page
  * that never reveals its content is logged and its assertions still fail.
+ * "Not found" pages keep an empty hidden element for good, so those are ignored.
  */
 function waitForStreamedContent(page: Page) {
   const revealed = async () => {
     // Timed polling, because a stalled browser also stops animation frames.
     await page
-      .waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, { polling: 50, timeout: 5_000 })
+      .waitForFunction(() => [...document.querySelectorAll('div[hidden][id^="S:"]')].every((held) => !held.textContent?.trim()), undefined, { polling: 50, timeout: 5_000 })
       .catch(() => {
         if (!page.isClosed()) console.log(`[e2e] streamed content still hidden after 5s at ${new URL(page.url()).pathname}`);
       });
