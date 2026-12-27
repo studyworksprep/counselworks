@@ -1,5 +1,6 @@
 import { rejectPage, type PageDiagnostic } from "../discovery/diagnostics";
 import { z } from "zod";
+import { newIviesMembership } from "./announcements";
 import { sha256 } from "../official/catalog";
 import { rankingProviders, type RankingProvider } from "./publishers";
 import type { DiscoveryCampus, DiscoveryPage } from "../discovery/types";
@@ -44,7 +45,7 @@ export const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
 export const injection = /\b(?:ignore|override|disregard|forget)\b.{0,65}\b(?:previous|above|prior|instructions?|rules?|prompts?)\b|\b(?:assistant|system|developer)\s*(?:prompt|message|:)|\b(?:return|print|reveal)\b.{0,50}\b(?:secrets?|keys?|prompts?)\b|\b(?:call|use|invoke) (?:the |a )?tool\b/i;
 const unsafe = /[\p{Cc}\p{Cf}<>@]|\/\/|\b(?:https?|javascript|data):|\]\(/iu;
 const excluded = /\b(?:postgraduate|graduate|grad school|masters?|doctoral|doctorate|ph\.?d|mba|law school|medical school|online|global|world universities|world.s top universities|high schools?|hospitals?)\b/i;
-const providerIn = (s: string) => providers.filter((id) => attributionRules[id].test(s));
+export const providerIn = (s: string) => providers.filter((id) => attributionRules[id].test(s));
 
 // A shared root domain never identifies the campus. Require one explicit
 // attribution within the actual result excerpt, even for an approved page.
@@ -79,8 +80,9 @@ function supportsValue(detail: RankingDetail, evidence: string) {
       !/\d|#/.test(evidence);
   }
   if (!/^#[1-9]\d{0,3}$/.test(detail.value)) return false;
+  if (/\b\d+(?:st|nd|rd|th) (?:consecutive |straight )?(?:year|time|edition|anniversary)\b/i.test(evidence)) return false;
   // No conversion from "top 10", an edition, a percentage, or a cohort size.
-  const positions = [...evidence.matchAll(/(?:#|\bno\.?|\bnumber|\branked)\s*([1-9]\d{0,3})(?:st|nd|rd|th)?\b(?![.%]\d|%|[-–]\d)|\b([1-9]\d{0,3})(?:st|nd|rd|th)\b/gi)];
+  const positions = [...evidence.matchAll(/(?:#|\bno\.?|\bnumber|\branked)\s*([1-9]\d{0,3})(?:st|nd|rd|th)?\b(?![.%]\d|%|[-–—]\d)|\b([1-9]\d{0,3})(?:st|nd|rd|th)\b/gi)];
   return positions.length === 1 && (positions[0][1] ?? positions[0][2]) === detail.value.slice(1);
 }
 
@@ -106,7 +108,17 @@ export function verifyClaim(campus: DiscoveryCampus, page: DiscoveryPage, detail
   if (/\b20\d\d\b/.test(evidence) && !editionMatches(evidence, detail.edition)) return reject("Evidence year mismatch.");
   const owners = providerIn(attribution);
   if (owners.length !== 1 || owners[0] !== detail.provider || providerIn(evidence).some((id) => id !== detail.provider)) return reject("Publisher mismatch.");
-  if (!supportsValue(detail, evidence)) return reject("Rank, rating or tie not supported by a single result.");
+  const membership = newIviesMembership(campus, evidence);
+  if (membership) {
+    if (detail.provider !== "forbes" || detail.category !== "The New Ivies" || detail.group !== membership.group ||
+        detail.edition !== membership.edition || detail.value !== "Listed" || detail.program !== null ||
+        detail.tied !== null || attribution !== membership.attribution) return reject("List membership mismatch.");
+  } else {
+    if (detail.provider === "forbes" && /\bNew Ivies\b/i.test([attribution, evidence, detail.category].join(" ")) && detail.value !== "Listed") {
+      return reject("List membership cannot establish a numerical placement.");
+    }
+    if (!supportsValue(detail, evidence)) return reject("Rank, rating or tie not supported by a single result.");
+  }
   const title = normalize(page.title), body = normalize(page.text);
   if (injection.test(title + " " + body)) return reject("Unsafe source.");
   const index = quotePosition(body, evidence);
