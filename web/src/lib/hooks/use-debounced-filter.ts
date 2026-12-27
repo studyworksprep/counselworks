@@ -53,5 +53,15 @@ export function useDebouncedFilter(basePath: string) {
     push(updates);
   }
 
-  return { searchParams, setParam, setSearchParamDebounced, setParams };
+  /**
+   * Leave the list for another page. Drops a search that is still waiting:
+   * otherwise its push fires after this one and pulls the user straight back
+   * to the filtered list (clicking a row within 300ms of typing).
+   */
+  function navigate(href: string) {
+    if (timer.current) clearTimeout(timer.current);
+    router.push(href);
+  }
+
+  return { searchParams, setParam, setSearchParamDebounced, setParams, navigate };
 }

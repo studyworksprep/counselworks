@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { clerk } from "@clerk/testing/playwright";
+import { guardAnimationFrames } from "./frames";
 
 /**
  * Clerk Backend API helpers for the golden-path suite (fix plan 7.10).
@@ -210,6 +211,7 @@ export async function signInAs(
   email: string,
   landingPath = "/dashboard"
 ): Promise<void> {
+  await guardAnimationFrames(page.context());
   await page.goto("/sign-in");
   await clerk.signIn({ page, emailAddress: email });
   await stabilizeLocalDevSession(page);

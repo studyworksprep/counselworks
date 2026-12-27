@@ -67,7 +67,7 @@ export function FamiliesClient({
   canCreate: boolean;
 }) {
   const router = useRouter();
-  const { searchParams, setParam, setSearchParamDebounced, setParams } =
+  const { searchParams, setParam, setSearchParamDebounced, setParams, navigate } =
     useDebouncedFilter("/families");
 
   const showingArchived = searchParams.get("view") === "archived";
@@ -144,7 +144,7 @@ export function FamiliesClient({
             columns={columns}
             data={families}
             keyExtractor={(f) => f.id}
-            onRowClick={(f) => router.push(`/families/${f.id}`)}
+            onRowClick={(f) => navigate(`/families/${f.id}`)}
             server={{
               page: pagination.page,
               pageSize: pagination.pageSize,

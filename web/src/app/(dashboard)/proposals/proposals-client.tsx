@@ -117,7 +117,7 @@ export function ProposalsClient({
   firmWide: boolean;
 }) {
   const router = useRouter();
-  const { searchParams, setParam, setSearchParamDebounced, setParams } =
+  const { searchParams, setParam, setSearchParamDebounced, setParams, navigate } =
     useDebouncedFilter("/proposals");
   const filtered = !!searchParams.get("status") || !!searchParams.get("search");
 
@@ -168,7 +168,7 @@ export function ProposalsClient({
             columns={buildColumns(firmWide)}
             data={proposals}
             keyExtractor={(p) => p.id}
-            onRowClick={(p) => router.push(`/proposals/${p.id}`)}
+            onRowClick={(p) => navigate(`/proposals/${p.id}`)}
             server={{
               page: pagination.page,
               pageSize: pagination.pageSize,

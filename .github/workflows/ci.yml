@@ -290,6 +290,10 @@ jobs:
           tail -800 /tmp/next.log || true
           tail -50 /tmp/inngest.log || true
           tail -100 /tmp/stripe-listen.log || true
+      - name: Page contents at the point of failure
+        if: failure()
+        run: |
+          find test-results -name error-context.md -print -exec head -c 20000 {} \; || true
       # Playwright writes an ARIA page snapshot (error-context.md) and a trace
       # per failure. Without these, diagnosing a failed step means guessing
       # from the assertion text alone.
