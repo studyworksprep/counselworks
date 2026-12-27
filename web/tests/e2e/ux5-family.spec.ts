@@ -104,7 +104,7 @@ test.describe.serial('UX5 family priorities and booking',()=>{
   await page.goto('/family-dashboard');await expect(page.getByRole('heading',{name:`Alex ${prefix}`,exact:true})).toBeVisible();
  });
  test('selected parent can act on their child task',async({page})=>{
-  await signInAs(page,'cw-ux-parent+clerk_test@example.com',`/family-tasks/${parentTask}`);await page.getByRole('button',{name:'Mark complete',exact:true}).click();await expect(page.getByText('Complete.',{exact:true})).toBeVisible();
+  await signInAs(page,'cw-ux-parent+clerk_test@example.com',`/family-tasks/${parentTask}`);await page.getByRole('button',{name:'Mark complete',exact:true}).click();await expect(page.getByText('Complete',{exact:true})).toBeVisible();
  });
  test('student keeps personal settings only',async({page})=>{
   await signInAs(page,'cw-ux-student+clerk_test@example.com','/student-settings');await page.getByRole('button',{name:'Save preferences'}).click();await expect(page.getByText('Saved',{exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible();

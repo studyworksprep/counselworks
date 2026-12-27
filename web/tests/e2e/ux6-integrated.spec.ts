@@ -75,9 +75,9 @@ test.describe.serial('UX6 integrated plan and essay acceptance',()=>{
    await signInAs(student,'cw-ux-student+clerk_test@example.com',`/student-essays/${essayId}`);await expect(student.getByText('Revision requested',{exact:true})).toBeVisible();
    await student.getByPlaceholder('Start writing...').fill(`${prefix}: Our entire team could contribute to the robot after I documented and simplified the code.`);
    await student.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(student.getByText('With your counselor')).toBeVisible();
-   await signInAs(counselor,'cw-ux-counselor+clerk_test@example.com',`/tasks/${taskId}`);await counselor.getByRole('button',{name:'Approve submission',exact:true}).click();await expect(counselor.getByText('Complete.',{exact:true})).toBeVisible();
+   await signInAs(counselor,'cw-ux-counselor+clerk_test@example.com',`/tasks/${taskId}`);await counselor.getByRole('button',{name:'Approve submission',exact:true}).click();await expect(counselor.getByText('Complete',{exact:true})).toBeVisible();
    await student.goto(`/task/${taskId}`);const next=student.getByRole('link',{name:`${prefix} next action`,exact:true});await expect(next).toBeVisible();await next.focus();await student.keyboard.press('Enter');
-   await expect(student.getByRole('heading',{name:`${prefix} next action`,exact:true})).toBeVisible();await student.getByRole('button',{name:'Mark complete',exact:true}).click();await expect(student.getByText('Complete.',{exact:true})).toBeVisible();
+   await expect(student.getByRole('heading',{name:`${prefix} next action`,exact:true})).toBeVisible();await student.getByRole('button',{name:'Mark complete',exact:true}).click();await expect(student.getByText('Complete',{exact:true})).toBeVisible();
   }finally{await sc.close();await cc.close();}
  });
  for(const role of ['owner','student','parent','parent2'])test(`${role} sees only permitted plan and essay information`,async({page})=>{

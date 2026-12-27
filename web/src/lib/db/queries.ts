@@ -933,12 +933,16 @@ export async function getParentCollegeLists() {
     .select(
       `id, category, round_type, intended_major, status, student_id,
        students(first_name, last_name),
-       colleges(id, name, slug, acceptance_rate, sat_avg,
-                tuition_out_state, net_price_avg, graduation_rate,
-                usnews_national_rank)`
+       colleges(id, name, slug, city, state_region, acceptance_rate, sat_avg, act_avg,
+                undergraduate_size, tuition_in_state, tuition_out_state, net_price_avg,
+                graduation_rate, retention_rate, earnings_median_10yr,
+                institution_type, locale_type,
+                usnews_national_rank, usnews_liberal_arts_rank)`
     )
     .eq("firm_id", ctx.firmId)
     .in("student_id", studentIds)
+    // Off the list: the student page keeps these in its own "Removed" section.
+    .neq("status", "removed")
     .order("sort_order", { ascending: true });
 
   if (error) {
