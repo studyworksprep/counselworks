@@ -44,6 +44,35 @@ function reportLostSessions(page: Page) {
   });
 }
 
+/** Make page loads finish when their content is showing, not just received.
+ * React holds streamed content in a hidden element for a moment before it
+ * reveals it (at most about 2.3 seconds after loading starts). If the page
+ * re-renders in that window, the same text exists twice, one copy hidden, and
+ * strict locators fail on a page that looks right. Nothing is skipped: a page
+ * that never reveals its content is logged and its assertions still fail.
+ */
+function waitForStreamedContent(page: Page) {
+  const revealed = async () => {
+    // Timed polling, because a stalled browser also stops animation frames.
+    await page
+      .waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, { polling: 50, timeout: 5_000 })
+      .catch(() => {
+        if (!page.isClosed()) console.log(`[e2e] streamed content still hidden after 5s at ${new URL(page.url()).pathname}`);
+      });
+  };
+  const goto = page.goto.bind(page), reload = page.reload.bind(page);
+  page.goto = async (...args) => {
+    const response = await goto(...args);
+    await revealed();
+    return response;
+  };
+  page.reload = async (...args) => {
+    const response = await reload(...args);
+    await revealed();
+    return response;
+  };
+}
+
 /** Whether a session JWT still has a few seconds left. Reads the expiry only;
  * the app verifies the token itself. */
 function isUnexpired(token: string): boolean {
@@ -74,6 +103,7 @@ async function stabilizeLocalDevSession(page: Page) {
   if (!key?.startsWith("pk_test_") || !["localhost", "127.0.0.1"].includes(new URL(origin).hostname) || devSessionPages.has(page)) return;
   devSessionPages.add(page);
   reportLostSessions(page);
+  waitForStreamedContent(page);
   await page.route(url => url.origin === origin && !url.pathname.startsWith("/_next/static/"), async route => {
     // Read the existing cookies directly: evaluating browser JS here can stall
     // a navigation. An expired token is left for Clerk's normal handshake.
