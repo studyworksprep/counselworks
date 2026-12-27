@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 25, 2026 (theme refresh, phases 1–2; interview polish; messages; application detail pages).
+Living document. Last verified December 26, 2026 (theme refresh, phases 1–2; interview polish; messages; application detail pages; remaining student and family pages).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -82,7 +82,7 @@ titles and the wordmark. `h1` and `h2` take the serif by default.
 | `tab-bar`, `tab` | Section tabs; the current tab carries `aria-current="page"` |
 | `pill-tabs`, `pill-tab` | Segmented filters; current one by `aria-selected`, `aria-pressed`, `aria-current` or `data-active` |
 | `choice` | One option in a set of pickable buttons; current one by `data-active` or `aria-pressed` |
-| `option-card` | A pickable answer: a whole-row `label` around its checkbox or radio; the checked row highlights itself |
+| `option-card` | A pickable answer: a whole-row `label` around its checkbox or radio; the checked row highlights itself. On a button, `aria-current="true"` marks the chosen one |
 | `meter` | A slim progress bar: the track with one child as the fill; color from `TONE_TRACK` / `TONE_BAR` |
 | `step-badge` | A numbered step marker; tint from `TONE_TILE`, finished from `TONE_SOLID` |
 | `accent-card` | A white card with a colored top edge (pair with `TONE_EDGE`) |
@@ -101,7 +101,9 @@ and `Textarea` set from their `error` prop.
 - Portal documents pages: `PortalDocumentBoard` (`components/documents/portal-document-board.tsx`), shared by
   My Documents and Family Documents; `lib/documents/portal-board.ts` groups the files by category.
 - Cards: `Card`, `SectionCard` (icon tile, title, one action), `StatCard`,
-  `FeatureBanner`, `ShortcutTiles`.
+  `FeatureBanner`, `ShortcutTiles`. `SummaryPanel` opens a page about one record: its state,
+  one action and the facts behind it (decision, agreement, balance due).
+- Dates: `DateTile` (`components/ui/date-tile.tsx`) draws the `date-tile` entry.
 - Actions: `Button`, `LinkButton`, `ArrowLink`, `QuickLinks`.
 - Status: `StatusChip`, `Badge`.
 - Lists: `DataTable`, `EmptyState`.
@@ -113,9 +115,16 @@ and `Textarea` set from their `error` prop.
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
   My Tasks and Family Tasks; `buildPortalTaskBoard` (`lib/tasks/portal-board.ts`) groups the
   rows by due date on the firm's calendar.
+- Portal plan pages: `PortalPlanBoard` (`components/workflows/portal-plan-board.tsx`), shared by
+  My Workflows and the family Workflows page; `lib/workflows/portal-plans.ts` decides which steps
+  are the viewer's to do now.
+- Portal settings: `PortalSettings` (`components/notifications/portal-settings.tsx`) around
+  `NotificationPrefsCard`, which lists only the emails that person can receive.
+- Family billing: `InvoicesCard`, shared with staff and the secure signing link.
+  `lib/agreements/family-status.ts` holds the household's wording for each agreement state.
 - Application detail pages (final review, follow-through, decision and enrollment):
   `ApplicationWorkspaceTabs` across the top, then `workspace-parts.tsx` in
-  `components/applications` for what they share: `WorkspaceNotices`, `DateTile`, `SharingNote`
+  `components/applications` for what they share: `WorkspaceNotices`, `SharingNote`
   and `FollowUps` (the tasks on one record and the form to schedule one).
   `lib/applications/workspace-summary.ts` counts what is confirmed, open and overdue.
 

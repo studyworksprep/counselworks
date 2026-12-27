@@ -1,3 +1,4 @@
+import { interviewProgress } from "@/lib/interview/progress";
 import { aboutLabel, conversationStudents, joinNames, type ConversationRow } from "../messages/threads";
 import { loadMessageOptions, type FamilyMessageOptions } from "../messages/family-subjects";
 import type { SeasonApplication } from "../applications/season";
@@ -7425,6 +7426,42 @@ export async function getInterviewStudents() {
   const result=await query.order("last_name");
   if(result.error)throw new Error("Unable to load interview students");
   return result.data??[];
+}
+
+/** One student on the parent's interview page, with how far this parent has got. */
+export interface ParentInterviewSummary {
+  id: string;
+  first_name: string;
+  last_name: string;
+  school_name: string | null;
+  graduation_year: number | null;
+  done: number;
+  total: number;
+}
+
+/**
+ * Parent portal: the household's students with the caller's own interview
+ * progress. Reads only answers the caller wrote as a parent, so another
+ * parent's progress never shows.
+ */
+export async function getParentInterviewSummaries(): Promise<ParentInterviewSummary[]> {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || ctx.role !== "parent_guardian") return [];
+  const students = await getInterviewStudents();
+  if (!students.length) return [];
+  const { data, error } = await getDb()
+    .from("student_interview_answers")
+    .select("id,student_id,respondent_user_id,respondent_kind,question_key,template_version,structured_response,discussion_requested,answer,state,audience,revision,updated_at")
+    .eq("firm_id", ctx.firmId)
+    .eq("respondent_user_id", ctx.dbUserId)
+    .eq("respondent_kind", "parent")
+    .in("student_id", students.map((student) => student.id));
+  if (error) throw new Error("Unable to load interview progress");
+  const answers = (data ?? []) as InterviewAnswer[];
+  return students.map((student) => {
+    const { done, total } = interviewProgress("parent", answers.filter((a) => a.student_id === student.id));
+    return { ...student, done, total };
+  });
 }
 
 export async function getInterviewWorkspace(studentId:string):Promise<InterviewWorkspace|null> {

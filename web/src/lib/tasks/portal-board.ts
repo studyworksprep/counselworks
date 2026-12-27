@@ -59,7 +59,8 @@ export interface PortalTaskBoardData {
   completed: PortalTask[];
 }
 
-function timingLabel(days: number, overdue: boolean): string {
+/** "In 3 days", "2 days overdue". Shared with the plan pages. */
+export function timingLabel(days: number, overdue: boolean): string {
   // A timed task (due_at without due_on) can pass earlier the same day.
   if (overdue) return days >= 0 ? "Overdue today" : `${-days} day${days === -1 ? "" : "s"} overdue`;
   if (days <= 0) return "Today";

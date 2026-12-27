@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import {
   getBookableCounselorsForFamily,
   getBookingSlots,
+  getFirmTimezone,
 } from "@/lib/db/queries";
 import { BookingClient } from "./booking-client";
 
@@ -48,8 +50,10 @@ export default async function FamilyBookingPage({ searchParams }: Props) {
         ? counselors[0].user_id
         : null;
 
-  const availability =
-    studentId && staffUserId ? await getBookingSlots({ studentId, staffUserId }) : null;
+  const [availability, firmTimezone] = await Promise.all([
+    studentId && staffUserId ? getBookingSlots({ studentId, staffUserId }) : null,
+    getFirmTimezone(),
+  ]);
 
   return (
     <PageShell
@@ -57,14 +61,15 @@ export default async function FamilyBookingPage({ searchParams }: Props) {
       description="Pick an open time with your counselor"
     >
       {bookableStudents.length === 0 ? (
-        <Card>
-          <CardContent>
-            <p className="text-sm text-gray-600">
-              Your counselor hasn&apos;t opened online booking yet. Send them
-              a message to set up a time.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="surface">
+          <EmptyState
+            icon={<Icon name="schedule" className="h-6 w-6" />}
+            title="Online booking isn't open yet"
+            description="Your counselor hasn't opened online booking yet. Send them a message to set up a time."
+            actionLabel="Message your counselor"
+            actionHref="/family-messages"
+          />
+        </div>
       ) : (
         <BookingClient
           students={bookableStudents}
@@ -74,6 +79,7 @@ export default async function FamilyBookingPage({ searchParams }: Props) {
           slots={availability?.slots ?? []}
           slotMinutes={availability?.rules.slot_minutes ?? null}
           counselorName={availability?.counselorName ?? null}
+          firmTimezone={firmTimezone ?? "America/New_York"}
           studentHasPortal={!!availability?.student.user_id}
         />
       )}

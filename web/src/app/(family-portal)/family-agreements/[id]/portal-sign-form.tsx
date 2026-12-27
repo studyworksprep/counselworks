@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
@@ -26,36 +26,29 @@ export function PortalSignForm({ agreementId }: { agreementId: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <h3 className="subsection-title">
-          Sign this agreement
-        </h3>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <Alert>{error}</Alert>}
-          <label className="flex items-start gap-2 text-sm text-gray-700">
-            <input
-              type="checkbox"
-              name="consent"
-              required className="mt-0.5"
-            />
+    <SectionCard title="Sign this agreement" icon="sign" tone="amber" headingId="sign-agreement">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <label className="option-card items-start py-3 leading-relaxed">
+          <input type="checkbox" name="consent" required className="mt-1" />
+          <span>
             I consent to conducting this transaction electronically and agree
             that typing my name below constitutes my legal signature on this
             agreement.
-          </label>
-          <Input
-            name="signed_name"
-            label="Full legal name"
-            required
-            placeholder="e.g. Alex Rivera"
-          />
-          <Button icon="sign" type="submit" loading={isPending}>
-            Sign agreement
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+          </span>
+        </label>
+        <Input
+          id="signed-name"
+          name="signed_name"
+          label="Full legal name"
+          autoComplete="name"
+          required
+          placeholder="e.g. Alex Rivera"
+        />
+        <Button icon="sign" type="submit" loading={isPending} className="w-full">
+          Sign agreement
+        </Button>
+      </form>
+    </SectionCard>
   );
 }

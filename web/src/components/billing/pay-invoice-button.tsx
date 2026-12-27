@@ -75,7 +75,7 @@ export function PayInvoiceButton({
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {error && !partialOpen && (
-        <span className="text-xs text-danger-600">{error}</span>
+        <span role="alert" className="text-xs text-danger-700">{error}</span>
       )}
       <Button icon="billing" size="sm" loading={isPending} onClick={() => go()}>
         Pay

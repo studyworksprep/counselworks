@@ -470,7 +470,8 @@
   .option-card:hover {
     @apply border-primary-300 bg-primary-50/40;
   }
-  .option-card:has(:checked) {
+  .option-card:has(:checked),
+  .option-card[aria-current="true"] {
     @apply border-primary-500 bg-primary-50 font-medium text-primary-900 ring-1 ring-primary-500;
   }
   .option-card:has(:focus-visible) {
