@@ -1485,15 +1485,15 @@ export const refreshCollegeRankings = inngest.createFunction(
 export const dispatchCollegeDiscovery = inngest.createFunction(
   { id: "dispatch-college-discovery", concurrency: 1 },
   { cron: "* * * * *" },
-  async ({ event, step }) => {
+  async ({ step }) => {
     if (process.env.E2E_DISPOSABLE_SOURCES === "1" || process.env.VERCEL_ENV === "preview") return { skipped: true };
     const db = createServerClient();
-    const { due, requests } = await step.run("discovery-clock", () => discoveryTick(db, event.ts ?? Date.now()));
+    const { due, requests, plannedAt } = await step.run("discovery-clock", () => discoveryTick(db, Date.now()));
     for (const request of requests) {
       await step.run("manual-" + request.id, () => runRequestedDiscovery(db, request));
     }
     for (const config of due) {
-      const slots = await step.run("plan-" + config.feed, () => planDiscovery(db, Date.now(), config.feed, config));
+      const slots = await step.run("plan-" + config.feed, () => planDiscovery(db, plannedAt, config.feed, config));
       for (const slot of slots) {
         await step.run(config.feed + "-" + slot.scorecard_id, () => runDiscovery(db, slot, config.feed, config));
       }
