@@ -139,7 +139,7 @@ export function StudentsClient({
   workflowTemplates?: { id: string; name: string }[];
 }) {
   const router = useRouter();
-  const { searchParams, setParam, setSearchParamDebounced, setParams } =
+  const { searchParams, setParam, setSearchParamDebounced, setParams, navigate } =
     useDebouncedFilter("/students");
   const sortParam = searchParams.get("sort");
   const dirParam = searchParams.get("dir") === "desc" ? "desc" : "asc";
@@ -355,7 +355,7 @@ export function StudentsClient({
             columns={columns}
             data={students}
             keyExtractor={(s) => s.id}
-            onRowClick={(s) => router.push(`/students/${s.id}`)}
+            onRowClick={(s) => navigate(`/students/${s.id}`)}
             server={{
               page: pagination.page,
               pageSize: pagination.pageSize,

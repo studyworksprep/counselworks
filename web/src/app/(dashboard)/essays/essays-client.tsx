@@ -214,8 +214,7 @@ export function EssaysClient({
    */
   embed?: { studentId: string; basePath: string };
 }) {
-  const router = useRouter();
-  const { searchParams, setParam, setSearchParamDebounced } =
+  const { searchParams, setParam, setSearchParamDebounced, navigate } =
     useDebouncedFilter(embed?.basePath ?? "/essays");
   const Shell = embed ? EmbeddedShell : PageShell;
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -228,7 +227,7 @@ export function EssaysClient({
       sortValue: (row) => row.title,
       render: (row) => (
         <button
-          onClick={() => router.push(`/essays/${row.id}`)}
+          onClick={() => navigate(`/essays/${row.id}`)}
           className="text-left hover:text-primary-600"
         >
           <span className="font-medium text-gray-900">{row.title}</span>
