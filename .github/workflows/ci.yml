@@ -234,6 +234,18 @@ jobs:
         run: |
           supabase start
           supabase db reset
+      # PostgREST drops idle connections after 30 seconds, but the gateway keeps
+      # them for 60 and can send a request down one that is closing. It retries
+      # a GET but not a POST, which surfaced as random failed pages. Let the
+      # gateway give up first.
+      - name: Close idle gateway connections before PostgREST does
+        run: |
+          kong=$(docker ps --format '{{.Names}}' | grep '^supabase_kong_')
+          docker exec -e KONG_UPSTREAM_KEEPALIVE_IDLE_TIMEOUT=20 "$kong" kong reload
+          docker exec "$kong" grep -E '^upstream_keepalive_idle_timeout *= *20$' /usr/local/kong/.kong_env
+          eval "$(supabase status -o env)"
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null \
+            -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" "$API_URL/rest/v1/firms?select=id&limit=1"
       - name: Export local Supabase env
         run: |
           eval "$(supabase status -o env)"
