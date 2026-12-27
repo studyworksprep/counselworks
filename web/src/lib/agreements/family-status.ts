@@ -37,3 +37,17 @@ export function familyAgreementState(status: string, signedRoles: readonly strin
   if (status === "voided") return "voided";
   return signedRoles.includes("family") ? "waiting_on_firm" : "needs_signature";
 }
+
+/** The same states in the words of the emailed signing link, whose reader may have no portal account. */
+export function signingLinkDetail(
+  state: FamilyAgreementState,
+  { email, hasInvoices }: { email: string; hasInvoices: boolean }
+): string {
+  if (state === "waiting_on_firm") {
+    return "Thanks, your signature is recorded. Waiting for the firm to countersign. You'll get an email once it's fully signed.";
+  }
+  if (state === "completed") {
+    return `This agreement is fully executed. A signed copy has been emailed to ${email}.${hasInvoices ? " Your invoices are below." : ""}`;
+  }
+  return FAMILY_AGREEMENT_STATES[state].detail;
+}

@@ -1,13 +1,23 @@
-import { AgreementBody } from "@/components/agreements/agreement-body";
 import { SectionCard } from "@/components/cards/section-card";
 import { SummaryPanel } from "@/components/cards/summary-panel";
 import { Icon } from "@/components/ui/icon";
 import { LinkButton } from "@/components/ui/link-button";
 import { FAMILY_AGREEMENT_STATES, familyAgreementState } from "@/lib/agreements/family-status";
 import { formatCents } from "@/lib/agreements/schedule";
-import type { PortalAgreementDetail } from "@/lib/db/queries";
+import type { AgreementInstallment } from "@/lib/db/queries";
 import { cn, formatDate } from "@/lib/utils";
-import { PortalSignForm } from "./portal-sign-form";
+import { AgreementBody } from "./agreement-body";
+import { SignAgreementForm, type SignAgreementAction } from "./sign-agreement-form";
+
+export interface AgreementViewData {
+  status: string;
+  body_snapshot: string;
+  document_hash: string;
+  sent_at: string;
+  total_fee_cents: number | null;
+  signatures: { signer_role: string; signed_name: string; signed_at: string }[];
+  installments: AgreementInstallment[];
+}
 
 const SIGNERS = [
   { role: "family", label: "Family" },
@@ -15,12 +25,29 @@ const SIGNERS = [
 ] as const;
 
 /**
- * The agreement beside what to do about it. On a phone the full text comes
- * before the signature form, and the panel at the top links down to it.
+ * The agreement beside what to do about it, shared by the family portal and
+ * the emailed signing link. On a phone the full text comes before the
+ * signature form, and the panel at the top links down to it.
  */
-export function AgreementView({ agreement }: { agreement: PortalAgreementDetail }) {
-  const signatures = agreement.agreement_signatures ?? [];
-  const installments = [...(agreement.agreement_installments ?? [])].sort(
+export function AgreementView({
+  agreement,
+  sign,
+  detail: detailOverride,
+  completedAction,
+  children,
+}: {
+  agreement: AgreementViewData;
+  /** Signs for the family; already bound to this agreement or link. */
+  sign: SignAgreementAction;
+  /** Replaces the state's usual sentence where the page can say more. */
+  detail?: string;
+  /** Where to go once everyone has signed. */
+  completedAction?: React.ReactNode;
+  /** Shown between the status and the text, e.g. the invoices to pay. */
+  children?: React.ReactNode;
+}) {
+  const { signatures } = agreement;
+  const installments = [...agreement.installments].sort(
     (a, b) => a.installment_number - b.installment_number
   );
   const state = familyAgreementState(agreement.status, signatures.map((s) => s.signer_role));
@@ -39,13 +66,11 @@ export function AgreementView({ agreement }: { agreement: PortalAgreementDetail 
         tinted={state !== "voided"}
         label="Status"
         title={label}
-        detail={detail}
+        detail={detailOverride ?? detail}
         action={
           state === "needs_signature" ? (
             <LinkButton href="#sign-agreement" icon="sign" className="xl:hidden">Go to signature</LinkButton>
-          ) : state === "completed" ? (
-            <LinkButton href="/family-documents" icon="documents" variant="outline">Open Documents</LinkButton>
-          ) : undefined
+          ) : state === "completed" ? completedAction : undefined
         }
         facts={[
           { label: "Sent", value: formatDate(agreement.sent_at) },
@@ -55,6 +80,8 @@ export function AgreementView({ agreement }: { agreement: PortalAgreementDetail 
           ...SIGNERS.map((signer) => ({ label: `${signer.label} signature`, value: signedOn(signer.role) })),
         ]}
       />
+
+      {children}
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
         <SectionCard title="Agreement" icon="documents" headingId="agreement-text" className="min-w-0">
@@ -116,7 +143,7 @@ export function AgreementView({ agreement }: { agreement: PortalAgreementDetail 
 
           {state === "needs_signature" && (
             <div className="xl:sticky xl:top-6">
-              <PortalSignForm agreementId={agreement.id} />
+              <SignAgreementForm sign={sign} />
             </div>
           )}
         </div>

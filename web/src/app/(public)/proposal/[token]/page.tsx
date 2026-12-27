@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { FirmTheme } from "@/components/brand/firm-theme";
+import { PublicPageHeader, publicFirmBrand } from "@/components/brand/public-page-header";
 import { Badge } from "@/components/ui/badge";
 import { ProposalDocument } from "@/components/proposals/proposal-document";
 import { loadProposalLink } from "@/lib/proposals/public-link";
@@ -25,28 +25,14 @@ export default async function PublicProposalPage({ params }: Props) {
   const { view, firm, author } = link;
   const approve = approveProposalByToken.bind(null, token, link.termsFingerprint);
   const reject = rejectProposalByToken.bind(null, token, link.termsFingerprint);
-  // Preserve configured white-label logos; only Studyworks gets this brand fallback.
-  const studyworks = /study\s*works/i.test(firm.name);
-  const logoUrl = firm.logoUrl ?? (studyworks ? "/studyworks-logo.svg" : null);
+  const brand = publicFirmBrand(firm);
 
   return (
-    <FirmTheme primaryColor={firm.primaryColor ?? (studyworks ? "#102a43" : null)}>
+    <FirmTheme primaryColor={brand.primaryColor}>
       <main className="min-h-screen bg-[#f7f6f2]">
         <div className="h-1.5 bg-primary-900" />
         <div className="mx-auto max-w-4xl px-4 pb-10 sm:px-6 lg:px-8">
-          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200/80 py-6 sm:py-8">
-            {logoUrl ? logoUrl === "/studyworks-logo.svg" ? (
-              <Image src={logoUrl} alt={firm.name} width={220} height={53} priority className="h-auto w-48 sm:w-56" />
-            ) : (
-              // Configured remote logos have varying hosts and aspect ratios.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt={firm.name} className="max-h-14 max-w-56 object-contain object-left" />
-            ) : <p className="font-serif text-2xl font-semibold text-primary-900">{firm.name}</p>}
-            <p className="flex items-center gap-2 text-xs font-medium text-gray-600">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-              Private proposal
-            </p>
-          </header>
+          <PublicPageHeader firmName={firm.name} logoUrl={brand.logoUrl} note="Private proposal" />
 
           <section className="py-8 sm:py-10">
             <div className="mb-4 flex flex-wrap items-center gap-3">

@@ -551,7 +551,7 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // text itself; the money strings appear in both, so .first().
     await visitor.goto(signingUrl);
     await expect(
-      visitor.getByRole("heading", { name: "Engagement Fee & Payment Schedule" })
+      visitor.getByRole("heading", { name: "Fee and payments", exact: true })
     ).toBeVisible();
     await expect(
       visitor.getByText("Total engagement fee: $12,000.00").first()

@@ -464,7 +464,7 @@ test.describe.serial("client proposals: prospect → approval → service agreem
     ).toBeVisible();
     await expect(visitor.getByRole("heading", { name: "No guarantee of admission", exact: true })).toBeVisible();
     await expect(
-      visitor.getByRole("heading", { name: "Engagement Fee & Payment Schedule" })
+      visitor.getByRole("heading", { name: "Fee and payments", exact: true })
     ).toBeVisible();
     await expect(visitor.getByText("Total engagement fee: $10,000.00").first()).toBeVisible();
     await expect(visitor.getByText("Monthly payment 4 of 4").first()).toBeVisible();
