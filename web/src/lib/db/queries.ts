@@ -22,7 +22,7 @@ import { publicUrl, rankingUrl } from "../colleges/discovery/pages";
 import type { PageDiagnostic } from "../colleges/discovery/diagnostics";
 import { rankingLinks, rankingReviewRows, type RankingPublication } from "../colleges/rankings/observations";
 import { discoveryCampuses, eligibleCampuses } from "../colleges/discovery/targets";
-import { canReviewCollegeSources } from "../auth/authorize";
+import { canManageCollegeDiscovery, canReviewCollegeSources } from "../auth/authorize";
 import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/list-fit";
 import { inAdmitRateRange, type BalanceFocus } from "../colleges/list-guidance";
 import { similarColleges } from "../colleges/similar";
@@ -85,6 +85,7 @@ import {
   computeListBalance,
 } from "../colleges/recommendation";
 import { parseChecklist } from "../constants/applications";
+import type { CatalogReviewConfig } from "../constants/catalog-review";
 import type { TaskCadence } from "../constants/tasks";
 import {
   anonymizeOutcomes,
@@ -2055,6 +2056,21 @@ export async function getCollegeSourceReview() {
       discoveryCampuses, rankings, pending.data ?? []) : null,
     controlsError: Boolean(config.error || pending.error || !general || !rankings),
   };
+}
+
+/**
+ * Catalog review counts and auto-approval settings. Null for anyone outside
+ * the firm that operates the shared catalog; the database decides that.
+ */
+export async function getCatalogReviewConfig(): Promise<{ config: CatalogReviewConfig | null; error: boolean }> {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !canManageCollegeDiscovery(ctx.role)) return { config: null, error: false };
+  const { data, error } = await getDb().rpc("catalog_review_config", { p_firm: ctx.firmId, p_actor: ctx.dbUserId });
+  if (error || !data) {
+    console.error("Failed to load catalog review settings:", error);
+    return { config: null, error: true };
+  }
+  return { config: data.canManage ? (data as CatalogReviewConfig) : null, error: false };
 }
 
 async function getCollegeCatalog(db: SupabaseClient, ctx: ActorContext, ids?: string[]) {

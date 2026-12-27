@@ -20,6 +20,9 @@ import {
   triggerScorecardIngest,
 } from "@/lib/actions/college-discrepancies";
 
+import { CATALOG_FIELD_LABELS, CATALOG_TYPE_LABELS, type CatalogReviewConfig } from "@/lib/constants/catalog-review";
+import { BulkApproval } from "./bulk-approval";
+
 interface Flag {
   id: string;
   college_id: string;
@@ -35,6 +38,9 @@ interface Flag {
   status: "pending" | "approved" | "rejected";
   created_at: string;
   applied_at: string | null;
+  auto_approved: boolean;
+  /** What the catalog holds in this field right now. */
+  live_value: string | null;
 }
 
 interface Props {
@@ -44,16 +50,11 @@ interface Props {
   activeStatus: string;
   activeClassification: string;
   activeKind: string;
+  activeType: string | null;
+  /** Null unless this firm operates the shared catalog. */
+  review: CatalogReviewConfig | null;
+  reviewError: boolean;
 }
-
-const FIELD_LABELS: Record<string, string> = {
-  name: "Name",
-  city: "City",
-  state_region: "State",
-  website_url: "Website",
-  institution_type: "Institution type",
-  locale_type: "Locale",
-};
 
 export function DiscrepanciesClient({
   flags,
@@ -62,6 +63,9 @@ export function DiscrepanciesClient({
   activeStatus,
   activeClassification,
   activeKind,
+  activeType,
+  review,
+  reviewError,
 }: Props) {
   const confirmDialog = useConfirm();
   const router = useRouter();
@@ -83,7 +87,9 @@ export function DiscrepanciesClient({
     if (
       !(await confirmDialog({
         title: "Queue the full Scorecard ingest?",
-        body: "This adds new colleges and creates discrepancy flags. Existing rows are not modified.",
+        body: review?.autoApproveTypes.length
+          ? "This adds new colleges and suggests changes to existing ones. Types you auto-approve in Settings are applied right away."
+          : "This adds new colleges and suggests changes to existing ones. Existing colleges are not modified.",
         confirmLabel: "Queue ingest",
       }))
     ) {
@@ -116,7 +122,7 @@ export function DiscrepanciesClient({
   return (
     <PageShell
       title="College catalog discrepancies"
-      description="Review proposed catalog changes from the Scorecard ingest. No change is applied until you approve it."
+      description="Review proposed catalog changes from the Scorecard ingest. Changes wait here until they are approved, except types set to auto-approve in Settings."
       actions={
         <Button icon="refresh" onClick={triggerIngest} disabled={isPending} size="sm">
           {isPending ? "Queueing..." : "Run Scorecard ingest"}
@@ -150,8 +156,23 @@ export function DiscrepanciesClient({
         )}
       </div>
 
+      {reviewError && (
+        <div className="callout callout-danger mb-6">
+          Bulk approval couldn’t load. You can still review suggestions one at a time.
+        </div>
+      )}
+      {review && <BulkApproval config={review} />}
+
       <Card className="mb-6">
         <CardContent>
+          {activeType && (
+            <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+              Showing only <strong>{CATALOG_TYPE_LABELS[activeType]}</strong>
+              <Button type="button" variant="outline" size="sm" onClick={() => setFilter("type", "all")}>
+                Show all types
+              </Button>
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
             <FilterGroup
               label="Status"
@@ -295,7 +316,7 @@ function FlagRow({ flag }: { flag: Flag }) {
           <Badge variant="warning">Potential duplicate</Badge>
         ) : (
           <Badge variant="default">
-            {flag.field_name ? FIELD_LABELS[flag.field_name] ?? flag.field_name : "Field"}
+            {flag.field_name ? CATALOG_FIELD_LABELS[flag.field_name] ?? flag.field_name : "Field"}
           </Badge>
         )}
         {flag.claude_classification === "meaningful" && (
@@ -307,14 +328,24 @@ function FlagRow({ flag }: { flag: Flag }) {
         <StatusChip tone={DISCREPANCY_FLAG_STATUS_TONES[flag.status] ?? "neutral"}>
           {DISCREPANCY_FLAG_STATUS_LABELS[flag.status] ?? flag.status}
         </StatusChip>
+        {flag.auto_approved && <Badge variant="primary">Auto-approved</Badge>}
         <span className="ml-auto text-xs text-gray-500">
           {format(parseISO(flag.created_at), "MMM d, yyyy")}
         </span>
       </div>
 
+      {flag.kind === "field_diff" && flag.status === "pending" &&
+        (flag.live_value ?? "") !== (flag.current_value ?? "") && (
+        <p className="mt-2 text-sm text-warning-800">
+          {flag.live_value === flag.proposed_value
+            ? "The catalog already has this value. Approving just clears the suggestion."
+            : `Edited since this was suggested. The catalog now has “${flag.live_value ?? "nothing"}”.`}
+        </p>
+      )}
+
       {flag.kind === "field_diff" ? (
         <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ValueBlock label="Current (our DB)" value={flag.current_value} muted />
+          <ValueBlock label={flag.status === "pending" ? "Catalog value when suggested" : "Previous value"} value={flag.current_value} muted />
           <ValueBlock
             label="Proposed (Scorecard)"
             value={flag.proposed_value}
@@ -354,6 +385,9 @@ function FlagRow({ flag }: { flag: Flag }) {
         </div>
       )}
 
+      {flag.status === "approved" && !flag.applied_at && (
+        <p className="mt-2 text-xs text-gray-500">The catalog already had this value.</p>
+      )}
       {flag.status !== "pending" && flag.applied_at && (
         <p className="mt-2 text-xs text-gray-500">
           Applied {format(parseISO(flag.applied_at), "MMM d, yyyy 'at' HH:mm")}

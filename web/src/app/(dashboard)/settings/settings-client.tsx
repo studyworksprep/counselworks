@@ -35,6 +35,7 @@ import {
 } from "@/lib/actions/agreements";
 import { startStripeOnboarding } from "@/lib/actions/billing";
 import { deriveOnboardingState } from "@/lib/payments/status";
+import { CatalogAutoApprovalCard } from "./catalog-auto-approval-card";
 import { NotificationPrefsCard } from "@/components/notifications/prefs-card";
 import { BookingAvailabilityCard } from "@/components/meetings/booking-availability-card";
 import type { BookingSettingsRow, BookingWindowRow } from "@/lib/db/queries";
@@ -829,6 +830,8 @@ export function SettingsClient({
   stripeStatus = { kind: "unconfigured" },
   booking = null,
   workflowTemplates = [],
+  catalogAutoApprove = null,
+  catalogError = false,
 }: {
   data: FirmData | null;
   agreementTemplates?: AgreementTemplateRow[];
@@ -838,6 +841,9 @@ export function SettingsClient({
   /** The caller's own self-booking rules (fix plan 13.1); null for non-staff. */
   booking?: { settings: BookingSettingsRow | null; windows: BookingWindowRow[] } | null;
   workflowTemplates?: { id: string; name: string }[];
+  /** Null unless this firm operates the shared college catalog. */
+  catalogAutoApprove?: string[] | null;
+  catalogError?: boolean;
 }) {
   if (!data) {
     return (
@@ -889,6 +895,8 @@ export function SettingsClient({
             proposalTemplateId={data.settings?.proposal_agreement_template_id ?? null}
           />
         )}
+        {isAdmin && catalogAutoApprove && <CatalogAutoApprovalCard types={catalogAutoApprove} />}
+        {isAdmin && catalogError && <Alert>Catalog auto-approval settings couldn’t load. Refresh to try again.</Alert>}
         {isAdmin && <StripePaymentsSection status={stripeStatus} />}
         </section>}
         {!isAdmin && (

@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { getDb } from "@/lib/db/client";
 import { hasPermission } from "@/modules/permissions/service";
+import { getCatalogReviewConfig } from "@/lib/db/queries";
+import { CATALOG_TYPE_LABELS } from "@/lib/constants/catalog-review";
 import { DiscrepanciesClient } from "./discrepancies-client";
 
 interface Props {
@@ -11,6 +13,7 @@ interface Props {
     status?: string;
     classification?: string;
     kind?: string;
+    type?: string;
   }>;
 }
 
@@ -48,6 +51,8 @@ export default async function CollegeDiscrepanciesPage({
   const classificationFilter = params.classification ?? "all";
   const kindFilter = params.kind ?? "all";
 
+  const typeFilter = params.type && params.type in CATALOG_TYPE_LABELS ? params.type : null;
+
   const db = getDb();
 
   let query = db
@@ -55,8 +60,8 @@ export default async function CollegeDiscrepanciesPage({
     .select(
       `id, college_id, kind, field_name, current_value, proposed_value,
        proposed_scorecard_id, claude_classification, claude_assessment,
-       status, created_at, applied_at,
-       colleges(id, name, scorecard_id)`,
+       status, created_at, applied_at, auto_approved,
+       colleges(id, name, scorecard_id, city, state_region, website_url, institution_type, locale_type)`,
     )
     .order("created_at", { ascending: false })
     .limit(500);
@@ -73,12 +78,29 @@ export default async function CollegeDiscrepanciesPage({
     query = query.eq("kind", kindFilter);
   }
 
-  const { data: rawFlags } = await query;
+  // Mirrors private.catalog_flag_type (migration 00087).
+  if (typeFilter) {
+    const [field, effect] = typeFilter.split(":");
+    if (!effect) query = query.eq("kind", "potential_duplicate");
+    else {
+      query = query.eq("kind", "field_diff").eq("field_name", field);
+      if (effect === "fill") query = query.or('current_value.is.null,current_value.eq.""');
+      else {
+        query = query.not("current_value", "is", null).neq("current_value", "");
+        query = effect === "formatting"
+          ? query.eq("claude_classification", "cosmetic")
+          : query.or("claude_classification.is.null,claude_classification.eq.meaningful");
+      }
+    }
+  }
+
+  const [{ data: rawFlags }, review] = await Promise.all([query, getCatalogReviewConfig()]);
 
   const flags = (rawFlags ?? []).map((flag) => {
     const college = Array.isArray(flag.colleges)
       ? flag.colleges[0]
-      : (flag.colleges as { id: string; name: string; scorecard_id: number | null } | null);
+      : (flag.colleges as unknown as (Record<string, string | null> & { name: string; scorecard_id: number | null }) | null);
+    const live = flag.field_name ? (college as Record<string, unknown> | null)?.[flag.field_name as string] : null;
     return {
       id: flag.id as string,
       college_id: flag.college_id as string,
@@ -96,6 +118,8 @@ export default async function CollegeDiscrepanciesPage({
       status: flag.status as "pending" | "approved" | "rejected",
       created_at: flag.created_at as string,
       applied_at: flag.applied_at as string | null,
+      auto_approved: flag.auto_approved as boolean,
+      live_value: typeof live === "string" && live.trim() ? live.trim() : null,
     };
   });
 
@@ -121,6 +145,9 @@ export default async function CollegeDiscrepanciesPage({
       activeStatus={statusFilter}
       activeClassification={classificationFilter}
       activeKind={kindFilter}
+      activeType={typeFilter}
+      review={review.config}
+      reviewError={review.error}
     />
   );
 }
