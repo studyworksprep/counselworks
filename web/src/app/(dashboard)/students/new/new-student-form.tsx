@@ -1,33 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
+import { NextStepsCard } from "@/components/cards/next-steps-card";
+import { Alert } from "@/components/ui/alert";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Alert } from "@/components/ui/alert";
 import { createStudent } from "@/lib/actions/students";
 
 export function NewStudentForm({
+  families,
   initialFamilyId,
 }: {
+  families: { id: string; household_name: string }[];
   initialFamilyId?: string | null;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [families, setFamilies] = useState<
-    Array<{ id: string; household_name: string }>
-  >([]);
-
-  useEffect(() => {
-    fetch("/api/families")
-      .then((res) => res.json())
-      .then((data) => setFamilies(data.families ?? []))
-      .catch(() => {});
-  }, []);
 
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 6 }, (_, i) => ({
@@ -53,84 +47,57 @@ export function NewStudentForm({
 
   return (
     <PageShell title="Add Student" description="Create a new student record">
-      <Card className="max-w-2xl">
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {error && (
-              <Alert>{error}</Alert>
+      <ArrowLink back href="/students" className="mb-5">All students</ArrowLink>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <SectionCard title="Student details" icon="students" headingId="student-details">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {error && <Alert>{error}</Alert>}
+            {families.length === 0 && (
+              <p className="callout callout-warning">
+                A student belongs to a family, and there are none yet.{" "}
+                <ArrowLink href="/families/new" icon="families">Add a family first</ArrowLink>
+              </p>
             )}
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="field-label">
-                  First Name *
-                </label>
-                <Input name="first_name" required />
-              </div>
-              <div>
-                <label className="field-label">
-                  Last Name *
-                </label>
-                <Input name="last_name" required />
-              </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input id="first_name" name="first_name" label="First name" required />
+              <Input id="last_name" name="last_name" label="Last name" required />
+              <Select
+                id="graduation_year"
+                name="graduation_year"
+                label="Graduation year"
+                required
+                options={yearOptions}
+                placeholder="Select year"
+              />
+              <Select
+                id="family_id"
+                name="family_id"
+                label="Family"
+                required
+                defaultValue={initialFamilyId ?? ""}
+                options={families.map((f) => ({ value: f.id, label: f.household_name }))}
+                placeholder="Select family"
+              />
             </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label
-                  htmlFor="graduation_year" className="field-label"
-                >
-                  Graduation Year *
-                </label>
-                <Select
-                  id="graduation_year"
-                  name="graduation_year"
-                  options={yearOptions}
-                  placeholder="Select year"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="family_id" className="field-label"
-                >
-                  Family *
-                </label>
-                <Select
-                  id="family_id"
-                  name="family_id"
-                  key={families.length > 0 ? "loaded" : "loading"}
-                  defaultValue={initialFamilyId ?? ""}
-                  options={families.map((f) => ({
-                    value: f.id,
-                    label: f.household_name,
-                  }))}
-                  placeholder="Select family"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="field-label">
-                School Name
-              </label>
-              <Input name="school_name" />
-            </div>
-
+            <Input id="school_name" name="school_name" label="School name" />
             <div className="form-actions">
               <Button icon="add" type="submit" loading={loading}>
                 Create Student
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.back()}
-              >
+              <Button type="button" variant="outline" onClick={() => router.back()}>
                 Cancel
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+        </SectionCard>
+        <NextStepsCard
+          steps={[
+            "Assign a counselor on the student's page. Counselors see only the students assigned to them.",
+            "Invite the student to their portal from the same page.",
+          ]}
+          manyHint="Adding several students?"
+        />
+      </div>
     </PageShell>
   );
 }

@@ -532,7 +532,7 @@
 
   /* Pill tabs and filters */
   .pill-tabs {
-    @apply inline-flex flex-wrap gap-1 rounded-full bg-gray-100 p-1;
+    @apply inline-flex flex-wrap gap-1 rounded-3xl bg-gray-100 p-1;
   }
   .pill-tab {
     @apply rounded-full px-3.5 py-1.5 text-sm font-semibold text-gray-600 transition-colors;

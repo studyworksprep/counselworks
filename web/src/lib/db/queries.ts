@@ -3722,7 +3722,7 @@ export async function getFamilies(filters?: {
   household_name: string;
   city: string | null;
   state_region: string | null;
-  student_count: number;
+  students: { id: string; name: string }[];
   primary_contact: string | null;
 }>> {
   const page = resolvePage(filters?.page);
@@ -3738,10 +3738,12 @@ export async function getFamilies(filters?: {
 
   // Role-scoped users: an inner join on their assigned students filters the
   // households in-DB (so the exact count is right and pagination is correct)
-  // and returns only the assigned children for the count. Owner/admin get a
+  // and returns only the assigned children. Owner/admin get a
   // plain left join over all children.
   const studentsSelect =
-    scopedIds === null ? "students(id)" : "students!inner(id)";
+    scopedIds === null
+      ? "students(id, first_name, last_name)"
+      : "students!inner(id, first_name, last_name)";
 
   let query = db
     .from("families")
@@ -3789,7 +3791,7 @@ export async function getFamilies(filters?: {
     const primary = members?.find((m) => m.is_primary_contact);
     const contact = primary?.users ?? members?.[0]?.users;
     const students = ((f as Record<string, unknown>).students as
-      | Array<{ id: string }>
+      | Array<{ id: string; first_name: string; last_name: string }>
       | undefined) ?? [];
 
     return {
@@ -3797,7 +3799,7 @@ export async function getFamilies(filters?: {
       household_name: f.household_name,
       city: f.city,
       state_region: f.state_region,
-      student_count: students.length,
+      students: students.map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}` })),
       primary_contact: contact
         ? `${contact.first_name} ${contact.last_name}`
         : null,
@@ -3807,7 +3809,7 @@ export async function getFamilies(filters?: {
   return { rows, total: count ?? rows.length, page, pageSize: LIST_PAGE_SIZE };
 }
 
-/** Lightweight full family list for pickers (new-student form, API route). */
+/** Lightweight full family list for pickers (new-student form). */
 export async function getFamiliesForSelect(): Promise<
   Array<{ id: string; household_name: string }>
 > {

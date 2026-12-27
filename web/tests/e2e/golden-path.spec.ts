@@ -316,12 +316,12 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // Firm Alpha's fixture student is assigned to a different counselor —
     // must not leak into this counselor's roster.
     await counselor.goto(`/students?search=${encodeURIComponent("Studentson")}`);
-    await expect(counselor.getByRole("heading", { name: "No students yet", exact: true })).toBeVisible();
+    await expect(counselor.getByRole("heading", { name: "No students match", exact: true })).toBeVisible();
     await expect(counselor.getByText("Sam Studentson")).toHaveCount(0);
     // Creation is owner/admin-only (fix plan 7.1) — no Add Student for a
     // plain counselor, and /students/new 404s.
     await expect(
-      counselor.getByRole("button", { name: "Add Student" })
+      counselor.getByRole("link", { name: "Add Student" })
     ).toHaveCount(0);
 
     // Counselor adds both parents to the household.

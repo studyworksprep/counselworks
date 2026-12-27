@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 export interface Column<T> {
   key: string;
   header: string;
+  /** Drawn in the header cell instead of the text, e.g. a select-all box. */
+  headerCell?: React.ReactNode;
   render?: (item: T) => React.ReactNode;
   className?: string;
   /** Right-align numeric columns (fix plan 8.5). */
@@ -190,7 +192,7 @@ export function DataTable<T>({
                     </span>
                   </button>
                 ) : (
-                  col.header
+                  col.headerCell ?? col.header
                 )}
               </th>
             ))}
