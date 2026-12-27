@@ -22,6 +22,12 @@ In **College Planning → Sources**, select **All rankings** or a particular pub
 
 Students see **University announcements** on profiles and in comparisons. Shared college workspaces provide the same links to authorized staff, students and families. Expand the publisher guide by click, tap or keyboard for an explanation and methodology link. The newest approved edition appears first. Earlier approved announcements stay available while the university pages remain verifiable. The panel disappears when there are no eligible links. Searches, scoring and recommendation cards never request this feed.
 
+### How announcement evidence is checked
+
+The parser keeps the publisher and edition together in one excerpt and each result in its own excerpt. It can separate a public placement from an overall placement, recognize a TIME edition spanning two years, and distinguish a Forbes New Ivies selection from the number of universities on the list. Related-story headlines cannot supply an edition for another article. When punctuation differs only in the style of quotation marks or dashes, the parser restores the original source text if there is a single match. It never joins noncontiguous excerpts.
+
+When multiple pages in one search support the same provider, edition, category, comparison group and program, prefer the announcement that names the provider in its headline. Withhold conflicting results. Page diagnostics distinguish missing result language from missing publisher or edition language without storing rejected model output.
+
 ### Release checklist
 
 1. Apply migrations 00084 through 00086 in order. Verify the ranking and discovery controls SQL suites on a disposable database. Follow the [shared discovery controls guide](./COLLEGE_SOURCES.md#release-and-monitor) for operator assignment and daily limits.

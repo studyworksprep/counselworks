@@ -135,6 +135,32 @@ function assertNoQueryError(error: unknown, queryName: string): void {
   }
 }
 
+/**
+ * Calls a read-only database function with GET. The API gateway retries a GET
+ * when the connection it reused was dropped, but never a POST (the rpc
+ * default), so a page that only reads would otherwise fail now and then.
+ * Arguments go in the URL: pass ids and flags only, never personal text.
+ */
+const READ_ONLY = { get: true } as const;
+
+/**
+ * Pages replace these failures with a generic message, so record the cause
+ * first. `details` can quote row data (student writing), so it is logged only
+ * for connection failures, which carry no database error code.
+ */
+function logQueryErrors(
+  queryName: string,
+  results: Record<string, { error: { code?: string; message: string; details?: string } | null }>,
+): void {
+  for (const [call, { error }] of Object.entries(results)) {
+    if (!error) continue;
+    const cause = error.code
+      ? { code: error.code, message: error.message }
+      : { message: error.message, details: error.details };
+    console.error(`[db:${queryName}:${call}]`, cause);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Dashboard stats
 // ---------------------------------------------------------------------------
@@ -6996,8 +7022,8 @@ export async function getEssayFeedback(
   let feedbackRows=data??[];
   let sources:z.infer<typeof essaySourceSchema>[]=[];
   if(feedbackRows.some(f=>Array.isArray(f.ai_source_refs)&&f.ai_source_refs.length)) {
-    const sourceResult=await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false});
-    if(sourceResult.error)throw new Error("Unable to verify feedback citations");
+    const sourceResult=await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false},READ_ONLY);
+    if(sourceResult.error){logQueryErrors("getEssayFeedback",{sources:sourceResult});throw new Error("Unable to verify feedback citations");}
     sources=essaySourceSchema.array().parse(sourceResult.data);
     if(ctx.role==="student") {
       const allowed=await Promise.all(feedbackRows.map(async f=>{
@@ -7624,9 +7650,12 @@ export async function getEssayPlanningBoard(studentId: string, editingEssayId?: 
  const essayRows: PlanningEssay[] = (essays.data??[]).map(e=>({id:e.id,title:e.title,essay_type:e.essay_type,prompt_text:e.prompt_text,status:e.status,visibility_scope:e.visibility_scope,
   student_college_id:e.student_college_id,application_id:e.application_id,library_prompt_id:e.library_prompt_id,library_prompt_slot:e.library_prompt_slot,library_prompt_snapshot:e.library_prompt_snapshot,
   wordLimit:resolveWordLimit(e),characterLimit:e.character_count_limit,wordCount:e.body?.trim()?e.body.trim().split(/\s+/).length:0,characterCount:e.body?.length??0,current_version_number:e.current_version_number}));
- const sourceResult = await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:studentId,p_family:surface==="family"});
- const familySourceResult = surface === "family" ? sourceResult : await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:studentId,p_family:true});
- if(sourceResult.error || familySourceResult.error) throw new Error("Unable to review cited student context");
+ const sourceResult = await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:studentId,p_family:surface==="family"},READ_ONLY);
+ const familySourceResult = surface === "family" ? sourceResult : await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:studentId,p_family:true},READ_ONLY);
+ if(sourceResult.error || familySourceResult.error) {
+  logQueryErrors("getEssayPlanningBoard",surface==="family"?{familySources:familySourceResult}:{sources:sourceResult,familySources:familySourceResult});
+  throw new Error("Unable to review cited student context");
+ }
  const contextSources = essaySourceSchema.array().parse(sourceResult.data), familySources = essaySourceSchema.array().parse(familySourceResult.data);
  const material = (entries.data??[]) as PlanningEntry[];
  const visibleEntries = surface === "family" ? familyVisibleEntries(material) : material;
@@ -7685,9 +7714,12 @@ export async function getEssayDraftingContext(essayId: string): Promise<EssayDra
  const content = outlineResult.data ? outlineContentSchema.safeParse(outlineResult.data.content) : null;
  const savedContext = outlineResult.data ? outlineContextSchema.safeParse(outlineResult.data.context_versions) : null;
  const candidate = outlineResult.data && content?.success && savedContext?.success ? {...outlineResult.data,content:content.data,context_versions:savedContext.data} as EssayOutline : null;
- const sourceResult = await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:family});
- const familySourceResult = family ? sourceResult : await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:true});
- if(sourceResult.error || familySourceResult.error) throw new Error("Unable to review outline citations");
+ const sourceResult = await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:family},READ_ONLY);
+ const familySourceResult = family ? sourceResult : await db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:true},READ_ONLY);
+ if(sourceResult.error || familySourceResult.error) {
+  logQueryErrors("getEssayDraftingContext",family?{familySources:familySourceResult}:{sources:sourceResult,familySources:familySourceResult});
+  throw new Error("Unable to review outline citations");
+ }
  const provenance = candidate ? reviewEssayProvenance(candidate.ai_source_refs ?? [],essaySourceSchema.array().parse(sourceResult.data),essaySourceSchema.array().parse(familySourceResult.data),essay.student_id,board.surface) : null;
  if(provenance && board.surface==="student" && !provenance.available) {
   const access=await db.rpc("essay_ai_sources_ready",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_refs:provenance.refs,p_family:false,p_current:false});
@@ -8252,12 +8284,15 @@ export async function getEssayAiWorkspace(essayId: string): Promise<EssayAiWorks
  const drafting=await getEssayDraftingContext(essayId); if(!drafting) throw new AuthorizationError("Essay planning is unavailable");
  const [boundaries,sourceResult,stampResult,requestsResult,familyResult]=await Promise.all([
   loadEssayBoundaries(db,ctx,essay.student_id),
-  db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false}),
+  db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false},READ_ONLY),
   db.rpc("essay_ai_task_stamp",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_essay:essayId}),
   db.from("essay_ai_requests").select("id,mode,source_refs,task_stamp,result,created_at").eq("firm_id",ctx.firmId).eq("student_id",essay.student_id).eq("essay_id",essayId).eq("owner_user_id",ctx.dbUserId).eq("status","ready").gte("created_at",new Date(Date.now()-30*86400000).toISOString()).order("created_at",{ascending:false}).limit(20),
-  db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:true}),
+  db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:true},READ_ONLY),
  ]);
- if(sourceResult.error||stampResult.error||requestsResult.error||familyResult.error) throw new Error("Unable to load essay planning assistance");
+ if(sourceResult.error||stampResult.error||requestsResult.error||familyResult.error) {
+  logQueryErrors("getEssayAiWorkspace",{sources:sourceResult,stamp:stampResult,requests:requestsResult,familySources:familyResult});
+  throw new Error("Unable to load essay planning assistance");
+ }
  const sources=essaySourceSchema.array().parse(sourceResult.data), taskStamp=z.string().regex(/^[a-f0-9]{32}$/).parse(stampResult.data);
  const requests:EssayAiRequest[]=[];
  for(const request of requestsResult.data??[]) {
@@ -8280,7 +8315,7 @@ export async function getEssayCoachingWorkspace(essayId: string, versionId: stri
  const [promptResult,versionResult,sourceResult,stampResult,requestResult]=await Promise.all([
   db.from("essay_drafts").select("prompt_text,word_count_limit,word_count_target,character_count_limit").eq("firm_id",ctx.firmId).eq("id",essayId).single(),
   db.from("essay_draft_versions").select("id,version_number,body,essay_drafts!essay_draft_versions_essay_draft_id_fkey!inner(firm_id)").eq("essay_draft_id",essayId).eq("id",versionId).eq("essay_drafts.firm_id",ctx.firmId).single(),
-  db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false}),
+  db.rpc("essay_ai_sources",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_student:essay.student_id,p_family:false},READ_ONLY),
   db.rpc("essay_coach_stamp",{p_firm:ctx.firmId,p_actor:ctx.dbUserId,p_essay:essayId,p_version:versionId}),
   db.from("essay_coach_requests").select("id,source_refs,task_stamp,result,used_indices,created_at").eq("firm_id",ctx.firmId).eq("student_id",essay.student_id).eq("essay_id",essayId).eq("version_id",versionId).eq("owner_user_id",ctx.dbUserId).eq("status","ready").gte("created_at",new Date(Date.now()-30*86400000).toISOString()).order("created_at",{ascending:false}).limit(20),
  ]);

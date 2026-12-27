@@ -234,6 +234,18 @@ jobs:
         run: |
           supabase start
           supabase db reset
+      # PostgREST sometimes resets a connection the gateway is reusing. The
+      # gateway retries a GET when that happens but not a POST, which surfaced
+      # as random failed pages. A shorter idle timeout did not prevent it, so
+      # open a fresh connection for every request instead.
+      - name: Stop the gateway reusing API connections
+        run: |
+          kong=$(docker ps --format '{{.Names}}' | grep '^supabase_kong_')
+          docker exec -e KONG_UPSTREAM_KEEPALIVE_POOL_SIZE=0 "$kong" kong reload
+          docker exec "$kong" grep -E '^upstream_keepalive_pool_size *= *0$' /usr/local/kong/.kong_env
+          eval "$(supabase status -o env)"
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors -o /dev/null \
+            -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" "$API_URL/rest/v1/firms?select=id&limit=1"
       - name: Export local Supabase env
         run: |
           eval "$(supabase status -o env)"
@@ -296,6 +308,15 @@ jobs:
         if: failure()
         run: |
           find test-results -name error-context.md -print -exec sed -E "/^ *- option .*[^]]$/d" {} \; | head -c 60000 || true
+      # The app hides database errors behind a generic page. The local stack's
+      # own logs say which request failed and why (fixture data only).
+      - name: Database and API errors on failure
+        if: failure()
+        run: |
+          for c in $(docker ps -a --format '{{.Names}}' | grep -E '^supabase_(db|rest|kong)_'); do
+            echo "== $c"
+            docker logs --timestamps "$c" 2>&1 | grep -E 'ERROR|FATAL|PANIC|CONTEXT|" 5[0-9]{2} |\[(error|warn|crit)\]|onnection' | tail -150 | cut -c1-600 || true
+          done
       # Playwright writes an ARIA page snapshot (error-context.md) and a trace
       # per failure. Without these, diagnosing a failed step means guessing
       # from the assertion text alone.
