@@ -112,6 +112,11 @@ and `Textarea` set from their `error` prop.
   conversation by day and sender. Clock times use the viewer's own time zone (`useViewerTimezone`).
   A parent of several children picks who a new conversation is about in `PortalMessages`;
   `lib/messages/family-subjects.ts` decides which counselors it reaches.
+- The single-task page, for all three roles: `TaskDetailView` (`components/tasks/task-detail-view.tsx`).
+  `lib/tasks/detail.ts` decides the headline and which actions show; the main action sits in the
+  `SummaryPanel`, except a review, which sits beside the submission.
+- College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
+  List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
   My Tasks and Family Tasks; `buildPortalTaskBoard` (`lib/tasks/portal-board.ts`) groups the
   rows by due date on the firm's calendar.

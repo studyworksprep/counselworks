@@ -67,22 +67,42 @@ export function timingLabel(days: number, overdue: boolean): string {
   return days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
+export interface TaskDue {
+  /** Calendar day the work is due (YYYY-MM-DD). */
+  day: string | null;
+  group: TaskDueGroup;
+  timing: string | null;
+}
+
 /**
+ * When one task is due, for the boards and the task page alike.
  * Date-picker tasks carry a calendar day (`due_on`); recurring and timed work
  * has only the instant `due_at`, whose day is read on the firm's calendar.
  * Overdue compares the instant, the same rule as the dashboard's count.
  */
+export function taskDue(
+  task: { due_on: string | null; due_at: string | null },
+  timezone: string,
+  nowMs: number = Date.now()
+): TaskDue {
+  const dueMs = task.due_at ? Date.parse(task.due_at) : null;
+  const day = task.due_on ?? (dueMs != null ? firmTodayIso(dueMs, timezone) : null);
+  if (!day) return { day: null, group: "undated", timing: null };
+  const days = differenceInCalendarDays(parseISO(day), parseISO(firmTodayIso(nowMs, timezone)));
+  const overdue = dueMs != null ? dueMs < nowMs : days < 0;
+  return {
+    day,
+    group: overdue ? "overdue" : days <= TASK_SOON_DAYS ? "soon" : "later",
+    timing: timingLabel(days, overdue),
+  };
+}
+
 export function buildPortalTaskBoard(
   tasks: PortalTaskSource[],
   timezone: string,
   nowMs: number = Date.now()
 ): PortalTaskBoardData {
-  const today = firmTodayIso(nowMs, timezone);
   const rows = tasks.map((task) => {
-    const dueMs = task.due_at ? Date.parse(task.due_at) : null;
-    const day = task.due_on ?? (dueMs != null ? firmTodayIso(dueMs, timezone) : null);
-    const days = day ? differenceInCalendarDays(parseISO(day), parseISO(today)) : null;
-    const overdue = dueMs != null ? dueMs < nowMs : days != null && days < 0;
     const student = Array.isArray(task.students) ? task.students[0] : task.students;
     const row: PortalTask = {
       id: task.id,
@@ -96,9 +116,7 @@ export function buildPortalTaskBoard(
       ownerRole: task.owner_role,
       studentId: task.student_id ?? null,
       studentName: student?.first_name ?? null,
-      day,
-      group: days == null ? "undated" : overdue ? "overdue" : days <= TASK_SOON_DAYS ? "soon" : "later",
-      timing: days == null ? null : timingLabel(days, overdue),
+      ...taskDue(task, timezone, nowMs),
     };
     return { row, completedAt: task.completed_at ?? "" };
   });

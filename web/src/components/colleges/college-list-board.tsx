@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { TONE_BAR } from "@/components/ui/area-tones";
 import { Button } from "@/components/ui/button";
@@ -33,12 +33,6 @@ function writePrefs(key: string, prefs: CollegeListPrefs) {
   listeners.forEach((listener) => listener());
 }
 
-const sortOptions = [
-  { value: "mine", label: "My order" },
-  { value: "name", label: "College name" },
-  ...COLLEGE_LIST_COLUMNS.map(({ key, label }) => ({ value: key, label })),
-];
-
 const cell = "px-3 py-1.5 align-middle";
 const iconButton = "inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-30";
 
@@ -53,7 +47,7 @@ function Interest({ value }: { value: number | null }) {
   );
 }
 
-function Cell({ row, column }: { row: CollegeListRow; column: CollegeListColumn }) {
+function Cell({ row, column, readOnly }: { row: CollegeListRow; column: CollegeListColumn; readOnly: boolean }) {
   if (column.kind === "category") return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-full", TONE_BAR[categoryTone(row.category)])} />
@@ -61,6 +55,7 @@ function Cell({ row, column }: { row: CollegeListRow; column: CollegeListColumn 
     </span>
   );
   if (column.kind === "interest") return <Interest value={row.interest} />;
+  if (column.kind === "status" && readOnly) return <span className="whitespace-nowrap">{row.status}</span>;
   if (column.kind === "status") return row.application ? (
     <Link prefetch={false} href={row.application.href} onClick={(event) => event.stopPropagation()}
       className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary-700 hover:underline">
@@ -81,14 +76,29 @@ function Cell({ row, column }: { row: CollegeListRow; column: CollegeListColumn 
  * sortable table. The student picks the columns, drags rows into their own
  * order, ticks colleges to compare, and opens any row in a side panel that
  * holds the full college card (rendered on the server and passed in).
+ *
+ * `readOnly` is a parent's view of a child's list: the counselor's order,
+ * no arranging, comparing or starting applications, and no "My interest"
+ * column, which is private to the student.
  */
-export function CollegeListBoard({ rows, details, owner }: {
+export function CollegeListBoard({ rows, details, owner, readOnly = false, label = "My colleges", hrefBase = "/student-applications/college" }: {
   rows: CollegeListRow[];
   /** The full card for each row, keyed by row id. */
   details: Record<string, ReactNode>;
   /** Scopes the saved view settings to this student on a shared browser. */
   owner: string;
+  readOnly?: boolean;
+  label?: string;
+  /** Where a college's name leads; the row id is appended. */
+  hrefBase?: string;
 }) {
+  const sortId = useId();
+  const available = COLLEGE_LIST_COLUMNS.filter((column) => !readOnly || column.key !== "interest");
+  const sortOptions = [
+    { value: "mine", label: readOnly ? "Counselor's order" : "My order" },
+    { value: "name", label: "College name" },
+    ...available.map(({ key, label }) => ({ value: key as string, label: label as string })),
+  ];
   const key = `counselworks:college-list:v1:${owner}`;
   const raw = useSyncExternalStore(subscribe, () => readPrefs(key), () => "");
   const prefs = parseCollegeListPrefs(raw);
@@ -108,8 +118,8 @@ export function CollegeListBoard({ rows, details, owner }: {
     ? [...placed.flatMap((id) => byId.get(id) ?? []), ...rows.filter((row) => !placed.includes(row.id))]
     : sortCollegeList(rows, "mine");
   const sorted = prefs.sort === "mine" ? mine : sortCollegeList(mine, prefs.sort, prefs.descending);
-  const columns = COLLEGE_LIST_COLUMNS.filter((column) => prefs.columns.includes(column.key));
-  const canArrange = prefs.sort === "mine" && !prefs.grouped;
+  const columns = available.filter((column) => prefs.columns.includes(column.key));
+  const canArrange = !readOnly && prefs.sort === "mine" && !prefs.grouped;
   const groups = prefs.grouped
     ? COLLEGE_BALANCE_CATEGORIES.map((category) => ({
         label: category.label as string, value: category.value as string,
@@ -154,10 +164,10 @@ export function CollegeListBoard({ rows, details, owner }: {
   }, [openId]);
 
   return (
-    <section aria-label="My colleges" data-testid="college-list-board" className="surface overflow-hidden">
+    <section aria-label={label} data-testid="college-list-board" className="surface overflow-hidden">
       <div className="toolbar flex flex-wrap items-end gap-x-4 gap-y-3">
         <div className="w-48">
-          <Select id="college-list-sort" label="Sort by" options={sortOptions} value={prefs.sort}
+          <Select id={sortId} label="Sort by" options={sortOptions} value={prefs.sort}
             onChange={(event) => setPrefs({ sort: event.target.value as CollegeListSort })} />
         </div>
         {prefs.sort !== "mine" && (
@@ -165,10 +175,12 @@ export function CollegeListBoard({ rows, details, owner }: {
             <Button variant="outline" size="sm" onClick={() => setPrefs({ descending: !prefs.descending })}>
               {prefs.descending ? "High to low" : "Low to high"}
             </Button>
-            <Button variant="outline" size="sm" disabled={pending}
-              onClick={() => { arrange(sorted); setPrefs({ sort: "mine" }); }}>
-              Make this my order
-            </Button>
+            {!readOnly && (
+              <Button variant="outline" size="sm" disabled={pending}
+                onClick={() => { arrange(sorted); setPrefs({ sort: "mine" }); }}>
+                Make this my order
+              </Button>
+            )}
           </>
         )}
         <label className="check-row min-h-9">
@@ -181,7 +193,7 @@ export function CollegeListBoard({ rows, details, owner }: {
           </summary>
           <fieldset className="absolute right-0 z-30 mt-2 max-h-80 w-60 space-y-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-3 shadow-lift">
             <legend className="sr-only">Columns to show</legend>
-            {COLLEGE_LIST_COLUMNS.map((column) => (
+            {available.map((column) => (
               <label key={column.key} className="check-row">
                 <input type="checkbox" checked={prefs.columns.includes(column.key)}
                   onChange={(event) => setPrefs({
@@ -194,11 +206,12 @@ export function CollegeListBoard({ rows, details, owner }: {
           </fieldset>
         </details>
       </div>
-      <div className="overflow-x-auto">
+      {/* relative: keeps the visually hidden headers inside the scroll area on a phone. */}
+      <div className="relative overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr className="text-xs font-semibold text-gray-600">
-              <th scope="col" className={cn(cell, "w-px")}><span className="sr-only">Arrange and compare</span></th>
+              {!readOnly && <th scope="col" className={cn(cell, "w-px")}><span className="sr-only">Arrange and compare</span></th>}
               <th scope="col" className={cell}>College</th>
               {columns.map((column) => (
                 <th key={column.key} scope="col" className={cn(cell, "whitespace-nowrap")}
@@ -218,7 +231,7 @@ export function CollegeListBoard({ rows, details, owner }: {
             <tbody key={group.value}>
               {group.label && (
                 <tr>
-                  <th scope="colgroup" colSpan={columns.length + 3} className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold text-gray-700">
+                  <th scope="colgroup" colSpan={columns.length + (readOnly ? 2 : 3)} className="bg-canvas px-3 py-1.5 text-left text-xs font-semibold text-gray-700">
                     {group.label} · {group.rows.length}
                   </th>
                 </tr>
@@ -237,7 +250,7 @@ export function CollegeListBoard({ rows, details, owner }: {
                       if ((event.target as HTMLElement).closest("a, button, input, label")) return;
                       show(row.id, event.currentTarget);
                     }}>
-                    <td className={cn(cell, "whitespace-nowrap")}>
+                    {!readOnly && <td className={cn(cell, "whitespace-nowrap")}>
                       <span className="flex items-center gap-0.5">
                         {canArrange && (
                           <>
@@ -250,14 +263,14 @@ export function CollegeListBoard({ rows, details, owner }: {
                         )}
                         <CompareToggle collegeId={row.collegeId} collegeName={row.name} compact />
                       </span>
-                    </td>
+                    </td>}
                     <th scope="row" className={cn(cell, "min-w-44 text-left text-sm font-semibold normal-case tracking-normal text-ink-900")}>
-                      <Link prefetch={false} href={`/student-applications/college/${row.id}`} className="hover:text-primary-700 hover:underline">
+                      <Link prefetch={false} href={`${hrefBase}/${row.id}`} className="hover:text-primary-700 hover:underline">
                         {row.name}
                       </Link>
                     </th>
                     {columns.map((column) => (
-                      <td key={column.key} className={cn(cell, "text-gray-800")}><Cell row={row} column={column} /></td>
+                      <td key={column.key} className={cn(cell, "text-gray-800")}><Cell row={row} column={column} readOnly={readOnly} /></td>
                     ))}
                     <td className={cell}>
                       <button type="button" className={iconButton} aria-label={`Show details for ${row.name}`}
@@ -274,7 +287,9 @@ export function CollegeListBoard({ rows, details, owner }: {
       </div>
       <p className="meta flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-5 py-2.5">
         <span>
-          {canArrange
+          {readOnly
+            ? "Select a row to see the full college card."
+            : canArrange
             ? "Drag a row or use the arrows to set your own order. Only you see it."
             : "Sort by My order, ungrouped, to rearrange your list."}
         </span>

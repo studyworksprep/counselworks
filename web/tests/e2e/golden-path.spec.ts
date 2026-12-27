@@ -1316,12 +1316,12 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await expect(student.getByText("The requested document has been uploaded.")).toBeVisible();
     await expect(student.getByRole("button", { name: "Mark complete", exact: true })).toHaveCount(0);
     await student.getByRole("button", { name: "Submit for review", exact: true }).click();
-    await expect(student.getByText("Submitted for review.", { exact: true })).toBeVisible();
+    await expect(student.getByText("Submitted for review", { exact: true })).toBeVisible();
     await counselor.goto("/tasks/review");
     await counselor.getByRole("link", { name: `Transcript review ${runId}`, exact: true }).click();
     await expect(counselor.getByText(`Submitted document: ${requestTitle}`, { exact: true })).toBeVisible();
     await counselor.getByRole("button", { name: "Approve submission" }).click();
-    await expect(counselor.getByText("Complete.", { exact: true })).toBeVisible();
+    await expect(counselor.getByText("Complete", { exact: true })).toBeVisible();
   });
 
   test("9. counselor and parent exchange messages", async () => {
@@ -1649,7 +1649,7 @@ test.describe.serial("golden path: signed family → final decision", () => {
     await expect(student.getByText("With your counselor")).toBeVisible();
     await counselor.goto(`/tasks/${linkedTaskId}`);
     await counselor.getByRole("button", { name: "Approve submission" }).click();
-    await expect(counselor.getByText("Complete.", { exact: true })).toBeVisible();
+    await expect(counselor.getByText("Complete", { exact: true })).toBeVisible();
     // The counselor can finalize the same accepted version in the existing editor.
     await counselor.goto(`/essays/${essayId}`);
     const statusSelect = counselor.locator(
@@ -1828,9 +1828,9 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // Below the privacy floor no points render; above it the historical
     // points remain anonymous. Both fresh CI and preserved local runs apply.
     for (const [page, path] of [
-      // The student list opens on the compact view; the history is on the cards.
+      // Both lists open on the compact view; the history is on the cards.
       [student, "/student-colleges?tab=list&view=cards"],
-      [parent1, "/family-colleges"],
+      [parent1, "/family-colleges?view=cards"],
     ] as const) {
       await page.goto(path);
       const history = page

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { ButtonSize } from "@/components/ui/button-styles";
 import { TASK_COMPLETION_MODES } from "@/lib/constants/tasks";
 import { updateTaskStatus, linkTaskResource, actOnTaskDeliverable, configureTaskCompletion } from "@/lib/actions/tasks";
+import type { TaskActions } from "@/lib/tasks/detail";
 import type { TaskResourceLink } from "@/lib/constants/task-links";
 
 export function TaskCompleteButton({ id, size }: { id: string; size?: ButtonSize }) {
@@ -15,7 +16,7 @@ export function TaskCompleteButton({ id, size }: { id: string; size?: ButtonSize
     const result = await updateTaskStatus(id, "completed");
     setError(result.error ?? null);
     if (!result.error) commitWrite();
-  })}>Mark complete</Button>{error && <p role="alert" className="mt-2 text-sm text-danger-600">{error}</p>}</div>;
+  })}>Mark complete</Button>{error && <p role="alert" className="mt-2 text-sm text-danger-700">{error}</p>}</div>;
 }
 
 export function TaskResourcePicker({ taskId, choices, selected }: { taskId: string; choices: TaskResourceLink[]; selected: string }) {
@@ -26,22 +27,25 @@ export function TaskResourcePicker({ taskId, choices, selected }: { taskId: stri
     event.preventDefault(); const formData = new FormData(event.currentTarget);
     start(async () => { const result = await linkTaskResource(taskId, formData); setError(result.error ?? null); if (!result.error) commitWrite(); });
   }}>
-    <label className="block text-sm font-medium">Linked work
-      <select name="resource" defaultValue={selected} className="field mt-1 max-w-full">
+    <label className="block"><span className="field-label">Linked work</span>
+      <select name="resource" defaultValue={selected} className="field max-w-full">
         <option value="">No linked work</option>
         {selected && !choices.some(c => `${c.kind}:${c.id}` === selected) && <option value={selected}>Existing link unavailable — choose a replacement</option>}
         {choices.map(c => <option key={`${c.kind}:${c.id}`} value={`${c.kind}:${c.id}`}>{c.kind.replaceAll("_", " ")}: {c.title}</option>)}
       </select>
     </label>
-    <p className="text-xs text-gray-500">Sharing a task does not change access to its linked work.</p>
-    <Button type="submit" loading={pending} size="sm">Save linked work</Button>
-    {error && <p role="alert" className="text-sm text-danger-600">{error}</p>}
+    <p className="field-hint">Sharing a task does not change access to its linked work.</p>
+    <Button type="submit" loading={pending} size="sm" variant="outline">Save linked work</Button>
+    {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
   </form>;
 }
 
-export function TaskDeliverableActions({ id, status, mode, canAct, canReview, blocked, attention, canRetry, expected }: {
-  id: string; status: string; mode: string; canAct: boolean; canReview: boolean;
-  blocked: boolean; attention: boolean; canRetry: boolean; expected: string | null;
+/**
+ * Hand in, review, reopen and retry. The page decides which apply
+ * (taskActions in lib/tasks/detail.ts) and says why when none do.
+ */
+export function TaskDeliverableActions({ id, mode, actions, expected }: {
+  id: string; mode: string; actions: TaskActions; expected: string | null;
 }) {
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -55,20 +59,22 @@ export function TaskDeliverableActions({ id, status, mode, canAct, canReview, bl
     });
   }
   return <div className="space-y-3">
-    {blocked && <p role="status">Waiting for a prerequisite. Your saved work is preserved.</p>}
-    {attention && <p role="status">A prerequisite was reopened. Your counselor must check and reopen this affected work.</p>}
-    {canAct && !blocked && !attention && mode !== "simple" && ["pending", "in_progress", "changes_requested"].includes(status) &&
-      <Button icon="send" loading={pending} onClick={() => act("submit")}>{mode === "review_required" ? "Submit for review" : "Submit evidence"}</Button>}
-    {canReview && status === "submitted" && !blocked && !attention && <div className="space-y-2">
-      <label className="block text-sm">Review feedback (required for changes)
-        <textarea value={feedback} onChange={e => setFeedback(e.target.value)} className="mt-1 block w-full rounded border p-2" />
+    {actions.review && <>
+      <label className="block">
+        <span className="field-label">Review feedback (required for changes)</span>
+        <textarea rows={4} value={feedback} onChange={e => setFeedback(e.target.value)} className="field" />
       </label>
-      <div className="flex flex-wrap gap-2"><Button icon="approve" loading={pending} onClick={() => act("approved")}>Approve submission</Button>
-        <Button icon="edit" loading={pending} variant="outline" onClick={() => act("changes_requested")}>Request changes</Button></div>
+      <div className="flex flex-wrap gap-3">
+        <Button icon="approve" loading={pending} onClick={() => act("approved")}>Approve submission</Button>
+        <Button icon="edit" loading={pending} variant="outline" onClick={() => act("changes_requested")}>Request changes</Button>
+      </div>
+    </>}
+    {(actions.submit || actions.reopen || actions.retry) && <div className="flex flex-wrap gap-3">
+      {actions.submit && <Button icon="send" loading={pending} onClick={() => act("submit")}>{mode === "review_required" ? "Submit for review" : "Submit evidence"}</Button>}
+      {actions.reopen && <Button icon="undo" variant="outline" loading={pending} onClick={() => act("reopen")}>Reopen task</Button>}
+      {actions.retry && <Button icon="refresh" variant="outline" loading={pending} onClick={() => act("retry")}>Retry workflow</Button>}
     </div>}
-    {canAct && (status === "completed" || attention) && <Button icon="undo" variant="outline" loading={pending} onClick={() => act("reopen")}>Reopen task</Button>}
-    {canRetry && <Button icon="refresh" variant="outline" size="sm" loading={pending} onClick={() => act("retry")}>Retry workflow</Button>}
-    {error && <p role="alert" className="text-sm text-danger-600">{error}</p>}
+    {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
   </div>;
 }
 
@@ -78,21 +84,21 @@ export function TaskCompletionSettings({ id, mode, reviewer, reviewers, started 
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const commitWrite = useWriteRefresh();
-  return <form className="mt-6 space-y-3" onSubmit={e => {
+  return <form className="space-y-3" onSubmit={e => {
     e.preventDefault(); const form = new FormData(e.currentTarget);
     start(async () => { const result = await configureTaskCompletion(id, form); setError(result.error ?? null); if (!result.error) commitWrite(); });
   }}>
-    <label className="block text-sm font-medium">Completion requirement
+    <label className="block"><span className="field-label">Completion requirement</span>
       {started && <input type="hidden" name="completion_mode" value={mode} />}
-      <select name="completion_mode" disabled={started} defaultValue={mode} className="field mt-1">
+      <select name="completion_mode" disabled={started} defaultValue={mode} className="field">
         {TASK_COMPLETION_MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
       </select>
     </label>
-    <label htmlFor={`task-reviewer-${id}`} className="block text-sm font-medium">Reviewer</label>
-      <select id={`task-reviewer-${id}`} name="reviewer_user_id" defaultValue={reviewer || ""} className="field mt-1">
+    <label htmlFor={`task-reviewer-${id}`} className="field-label">Reviewer</label>
+      <select id={`task-reviewer-${id}`} name="reviewer_user_id" defaultValue={reviewer || ""} className="field">
         <option value="">Choose reviewer</option>{reviewers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
-    <Button loading={pending} size="sm">Save completion requirement</Button>
-    {error && <p role="alert" className="text-sm text-danger-600">{error}</p>}
+    <Button type="submit" loading={pending} size="sm" variant="outline">Save completion requirement</Button>
+    {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
   </form>;
 }
