@@ -1,17 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { DiscoveryConfig } from "./schedule";
+import { effectiveLimit, type DiscoveryConfig } from "./schedule";
 import type { DiscoveryFeed } from "./types";
 import { runDiscovery } from "./worker";
 
 type Request = { id: string; feed: DiscoveryFeed; scorecard_id: number; slot: number; run_day: string };
 
-// Both cron and manual work use the same serialized dispatcher. A clock tick
-// without a due search performs only two small reads and no model calls.
+// Check at the configured minute, then every five minutes and at the end
+// of the UTC day. A delayed invocation must use the day it actually runs.
 export async function discoveryTick(db: SupabaseClient, timestamp: number) {
-  const minute = new Date(timestamp).toISOString().slice(11, 16);
+  const now = new Date(timestamp);
+  const minute = now.toISOString().slice(11, 16);
+  const today = now.toISOString().slice(0, 10);
+  const catchUp = now.getUTCMinutes() % 5 === 0 || minute === "23:59";
+  const schedules = db.from("college_discovery_settings").select("feed,daily_limit,schedule_utc");
   const [settings, pending] = await Promise.all([
-    db.from("college_discovery_settings").select("feed,daily_limit,schedule_utc")
-      .eq("schedule_utc", minute).returns<DiscoveryConfig[]>(),
+    (catchUp ? schedules.lte("schedule_utc", minute) : schedules.eq("schedule_utc", minute))
+      .returns<DiscoveryConfig[]>(),
     db.from("college_discovery_requests").select("id,feed,scorecard_id,run_day,slot")
       .eq("status", "pending").order("requested_at").limit(6).returns<Request[]>(),
   ]);
@@ -29,7 +33,19 @@ export async function discoveryTick(db: SupabaseClient, timestamp: number) {
       if (stale.error) throw new Error("Unable to reconcile stale discovery");
     }
   }
-  return { due: settings.data, requests: pending.data };
+  // Avoid scanning campus history on every catch-up tick. Even failed or
+  // in-flight reservations spend a slot. The worker still reserves atomically.
+  const due: DiscoveryConfig[] = [];
+  for (const config of settings.data) {
+    const limit = effectiveLimit(config.feed, config);
+    if (!limit) continue;
+    const table = config.feed === "rankings" ? "college_ranking_runs" : "college_discovery_runs";
+    const used = await db.from(table).select("slot").eq("run_day", today)
+      .neq("origin", "manual").limit(limit);
+    if (used.error) throw new Error("Unable to read discovery reservations");
+    if (used.data.length < limit) due.push(config);
+  }
+  return { due, requests: pending.data, plannedAt: timestamp };
 }
 
 export async function runRequestedDiscovery(db: SupabaseClient, request: Request) {

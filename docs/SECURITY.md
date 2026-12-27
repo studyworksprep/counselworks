@@ -170,10 +170,12 @@ only means "Clerk does not gate this":
 | `/sign/[token]` | Secret 48-hex per-agreement signing link (fix plan 12.7): sign & pay with no account. Revoked on void, rotated on resend; unknown/voided tokens are a plain 404. Exposes only that agreement's text, schedule, and invoices to the link holder — the e-signature trust model. |
 | `/proposal/[token]` | Secret 48-hex per-proposal link (migration 00051): a prospective client reviews and approves with no account. Minted on first send, kept stable on resend, revoked on withdraw; unknown, draft, and withdrawn tokens are a plain 404. Exposes only that proposal's own content to the link holder. The staff pages live under `/proposals` (plural) and stay Clerk-gated — the matcher is `/proposal/(.*)`, slash included. |
 
-**`INNGEST_SIGNING_KEY` is required in every deployed environment.** It is the
-only thing standing in front of `/api/inngest`. Missing it fails closed —
-`validateSignature` throws when the handler is in cloud mode — so the endpoint
-rejects work rather than running it unsigned.
+**Scope `INNGEST_SIGNING_KEY` to production only in Vercel.** In production,
+`/api/inngest` requires signed requests and fails closed without the key.
+Vercel previews return 404 for GET, PUT and POST before the SDK can sync or
+execute jobs. Registering a preview under the same app ID can divert cron
+traffic from production. After deploying, check that the active Inngest sync
+points at the production build and that subsequent POSTs reach production.
 
 **Never set `INNGEST_DEV` in a deployed environment.** It puts the handler in
 dev mode, where `validateSignature` returns success *without checking
