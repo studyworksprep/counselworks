@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { resolveUserAndFirm } from "../auth/resolve";
-import { createServerClient } from "../db/client";
+import { z } from "zod";
+import { createServerClient, getDb } from "../db/client";
+import { canManageCollegeDiscovery } from "../auth/authorize";
+import { AUTO_APPROVE_TYPES, CATALOG_TYPES } from "../constants/catalog-review";
 import { hasPermission } from "@/modules/permissions/service";
 import { inngest } from "../queue/inngest";
 
@@ -114,6 +117,64 @@ export async function approveDiscrepancyFlag(
     })
     .eq("id", flagId);
 
+  revalidatePath("/colleges/discrepancies");
+  return { success: true as const };
+}
+
+const bulkApproval = z.strictObject({
+  types: z.array(z.enum(CATALOG_TYPES)).min(1),
+  asOf: z.string().min(1).max(64),
+});
+
+const NOT_OPERATOR = "Only owners and admins of the firm that manages the college catalog can do this.";
+
+/**
+ * Approves every pending suggestion of the chosen types, up to the moment the
+ * reviewer's counts were read. The database applies them in one transaction
+ * and leaves any whose college was edited since.
+ */
+export async function approveDiscrepancyTypes(
+  input: z.infer<typeof bulkApproval>,
+): Promise<{ error: string } | { applied: number; current: number; changed: number }> {
+  const parsed = bulkApproval.safeParse(input);
+  if (!parsed.success) return { error: "Choose at least one type of change." };
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !canManageCollegeDiscovery(ctx.role)) return { error: NOT_OPERATOR };
+
+  const { data, error } = await getDb().rpc("approve_catalog_types", {
+    p_firm: ctx.firmId,
+    p_actor: ctx.dbUserId,
+    p_types: parsed.data.types,
+    p_as_of: parsed.data.asOf,
+  });
+  if (error || !data) {
+    console.error("Bulk catalog approval failed:", error);
+    return { error: error?.code === "42501" ? NOT_OPERATOR : "Couldn’t approve these changes. Nothing was applied." };
+  }
+  revalidatePath("/colleges/discrepancies");
+  revalidatePath("/college-planning");
+  return data as { applied: number; current: number; changed: number };
+}
+
+const autoApproval = z.array(z.enum(AUTO_APPROVE_TYPES));
+
+/** Replaces the list of types the Scorecard ingest applies without review. */
+export async function updateCatalogAutoApproval(types: string[]): Promise<ActionResult> {
+  const parsed = autoApproval.safeParse(types);
+  if (!parsed.success) return { error: "Choose from the listed types of change." };
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !canManageCollegeDiscovery(ctx.role)) return { error: NOT_OPERATOR };
+
+  const { error } = await getDb().rpc("save_catalog_auto_approval", {
+    p_firm: ctx.firmId,
+    p_actor: ctx.dbUserId,
+    p_types: [...new Set(parsed.data)],
+  });
+  if (error) {
+    console.error("Saving catalog auto-approval failed:", error);
+    return { error: error.code === "42501" ? NOT_OPERATOR : "Couldn’t save. Your previous choices still apply." };
+  }
+  revalidatePath("/settings");
   revalidatePath("/colleges/discrepancies");
   return { success: true as const };
 }

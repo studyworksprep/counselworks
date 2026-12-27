@@ -443,8 +443,8 @@ export const workflowAutoAdvanceJob = inngest.createFunction(
 );
 
 // ── Bulk Scorecard Ingest ───────────────────────────────────────────
-// Adds new colleges to the catalog from the Scorecard API. NEVER mutates
-// existing rows — for any Scorecard institution that already matches a
+// Adds new colleges to the catalog from the Scorecard API. Mutates existing
+// rows only for suggestion types auto-approved in Settings — for any Scorecard institution that already matches a
 // stored college (by IPEDS / scorecard_id), field differences are written
 // to college_discrepancy_flags for an admin to approve or reject.
 //
@@ -471,6 +471,7 @@ interface ProcessOneOutcome {
   matched: boolean;
   potential_duplicate: boolean;
   flagsCreated: number;
+  autoApproved?: number;
   usage: AiUsage;
 }
 
@@ -492,7 +493,7 @@ async function processOneScorecardResult(
     .maybeSingle();
 
   if (byId) {
-    const { flagsCreated, usage: flagUsage } = await writeFieldDiffs(
+    const { flagsCreated, autoApproved, usage: flagUsage } = await writeFieldDiffs(
       db,
       byId,
       proposed,
@@ -502,7 +503,7 @@ async function processOneScorecardResult(
       .from("colleges")
       .update({ last_scorecard_check_at: checkedAt })
       .eq("id", byId.id);
-    return { inserted: false, matched: true, potential_duplicate: false, flagsCreated, usage };
+    return { inserted: false, matched: true, potential_duplicate: false, flagsCreated, autoApproved, usage };
   }
 
   // 2. No IPEDS match — but a row may exist with the same name and a
@@ -517,6 +518,18 @@ async function processOneScorecardResult(
     .maybeSingle();
 
   if (byName) {
+    // One open question per pair, and a rejected link stays rejected.
+    const { data: asked } = await db
+      .from("college_discrepancy_flags")
+      .select("id")
+      .eq("college_id", byName.id)
+      .eq("kind", "potential_duplicate")
+      .eq("proposed_scorecard_id", result.id)
+      .in("status", ["pending", "rejected"])
+      .limit(1);
+    if (asked?.length) {
+      return { inserted: false, matched: false, potential_duplicate: true, flagsCreated: 0, usage };
+    }
     await db.from("college_discrepancy_flags").insert({
       college_id: byName.id,
       kind: "potential_duplicate",
@@ -632,16 +645,21 @@ async function writeFieldDiffs(
   db: ReturnType<typeof createServerClient>,
   existing: Record<string, unknown>,
   proposed: ReturnType<typeof scorecardToFullColumns>,
-): Promise<{ flagsCreated: number; usage: AiUsage }> {
+): Promise<{ flagsCreated: number; autoApproved: number; usage: AiUsage }> {
   let written = 0;
+  let autoApproved = 0;
   let usage = ZERO_USAGE;
   const collegeName = (existing.name as string) ?? "Unknown";
 
   for (const field of INGEST_COMPARE_FIELDS) {
     const currentRaw = existing[field];
     const proposedRaw = (proposed as Record<string, unknown>)[field];
-    const current = currentRaw == null ? null : String(currentRaw).trim();
-    const next = proposedRaw == null ? null : String(proposedRaw).trim();
+    // Scorecard sometimes doubles a space ("West  Point"). That is never a
+    // difference worth proposing.
+    const clean = (value: unknown) =>
+      value == null ? null : String(value).trim().replace(/\s+/g, " ");
+    const current = clean(currentRaw);
+    const next = clean(proposedRaw);
     if (current === next) continue;
     if (!next) continue;
 
@@ -654,6 +672,18 @@ async function writeFieldDiffs(
       .eq("status", "pending")
       .maybeSingle();
     if (existingFlag) continue;
+
+    // A rejected value stays rejected. Raising it again would let
+    // auto-approval overturn the reviewer's decision on the next ingest.
+    const { data: rejected } = await db
+      .from("college_discrepancy_flags")
+      .select("id")
+      .eq("college_id", existing.id as string)
+      .eq("field_name", field)
+      .eq("proposed_value", next)
+      .eq("status", "rejected")
+      .limit(1);
+    if (rejected?.length) continue;
 
     const { data: inserted, error } = await db
       .from("college_discrepancy_flags")
@@ -696,8 +726,20 @@ async function writeFieldDiffs(
         e,
       );
     }
+
+    // After classification, because the type depends on it. The database
+    // reads the firm's settings; any failure leaves the flag for a person.
+    const { data: approved, error: approveError } = await db.rpc(
+      "auto_approve_catalog_flag",
+      { p_flag: inserted.id as string },
+    );
+    if (approveError) {
+      console.error(`Auto-approval failed for ${collegeName}.${field}:`, approveError);
+    } else if (approved) {
+      autoApproved++;
+    }
   }
-  return { flagsCreated: written, usage };
+  return { flagsCreated: written, autoApproved, usage };
 }
 
 export const bulkIngestScorecardJob = inngest.createFunction(
@@ -714,6 +756,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
     let totalMatched = 0;
     let totalPotentialDuplicates = 0;
     let totalFlags = 0;
+    let totalAutoApproved = 0;
     let totalProcessed = 0;
     let pageIndex = 0;
     let totalUsage = ZERO_USAGE;
@@ -725,6 +768,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
         let matched = 0;
         let duplicates = 0;
         let flags = 0;
+        let autoApproved = 0;
         let usage = ZERO_USAGE;
         for (const result of page.results) {
           if (!result["school.name"] || !result.id) continue;
@@ -733,6 +777,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
           if (outcome.matched) matched++;
           if (outcome.potential_duplicate) duplicates++;
           flags += outcome.flagsCreated;
+          autoApproved += outcome.autoApproved ?? 0;
           usage = addUsage(usage, outcome.usage);
         }
         return {
@@ -742,6 +787,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
           matched,
           potential_duplicates: duplicates,
           flags_created: flags,
+          auto_approved: autoApproved,
           total: page.total,
           usage,
         };
@@ -752,6 +798,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
       totalMatched += summary.matched;
       totalPotentialDuplicates += summary.potential_duplicates;
       totalFlags += summary.flags_created;
+      totalAutoApproved += summary.auto_approved;
       totalUsage = addUsage(totalUsage, summary.usage);
       pageIndex = summary.page;
 
@@ -776,6 +823,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
           matched: totalMatched,
           potential_duplicates: totalPotentialDuplicates,
           flags_created: totalFlags,
+          auto_approved: totalAutoApproved,
           ai_usage: totalUsage,
           completed_at: new Date().toISOString(),
         },
@@ -790,6 +838,7 @@ export const bulkIngestScorecardJob = inngest.createFunction(
       matched: totalMatched,
       potential_duplicates: totalPotentialDuplicates,
       flags_created: totalFlags,
+      auto_approved: totalAutoApproved,
       ai_usage: totalUsage,
     };
   },

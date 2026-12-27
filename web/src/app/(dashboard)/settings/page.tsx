@@ -3,6 +3,7 @@ import {
   getAgreementTemplates,
   getWorkflowTemplates,
 } from "@/lib/db/queries";
+import { getCatalogReviewConfig } from "@/lib/db/queries";
 import { getMyNotificationPrefs } from "@/lib/actions/notifications";
 import { getMyCalendarFeedToken } from "@/lib/actions/calendar-feed";
 import { getMyBookingSettings } from "@/lib/db/queries";
@@ -39,6 +40,7 @@ export default async function SettingsPage() {
     calendarFeedToken,
     workflowTemplates,
     booking,
+    catalogReview,
   ] = await Promise.all([
     getFirmSettings(),
     getAgreementTemplates(),
@@ -46,6 +48,7 @@ export default async function SettingsPage() {
     getMyCalendarFeedToken(),
     getWorkflowTemplates({ activeOnly: true }),
     getMyBookingSettings(),
+    getCatalogReviewConfig(),
   ]);
   const stripeStatus = await getStripeSectionStatus(
     (data?.settings ?? null) as { stripe_account_id?: string | null } | null
@@ -58,6 +61,8 @@ export default async function SettingsPage() {
       calendarFeedToken={calendarFeedToken}
       stripeStatus={stripeStatus}
       booking={booking}
+      catalogAutoApprove={catalogReview.config?.autoApproveTypes ?? null}
+      catalogError={catalogReview.error}
       workflowTemplates={workflowTemplates
         .filter((t) => t.instantiation_scope === "student")
         .map((t) => ({ id: t.id, name: t.name }))}

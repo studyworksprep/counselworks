@@ -91,6 +91,10 @@ app layer because those rules evolve with the product (see fix plan Phases
   - College Scorecard catalog sync (global `colleges` table has no client
     write policies: `actions/colleges.ts#syncCollegeScorecard`,
     `api/colleges/bulk-sync`, `actions/college-discrepancies.ts`)
+    Bulk approval and auto-approval settings in `college-discrepancies.ts`
+    do **not** use the service role. They call `approve_catalog_types` and
+    `save_catalog_auto_approval` (00087) as the user, and the database checks
+    that the caller is an owner or admin of the designated operator firm.
   - ICS calendar feed (`api/calendar-feed/[token]`): external calendar apps
     authenticate with only the secret per-counselor token — no Clerk session
     exists to scope a user client. The token is unguessable (48 hex chars),
