@@ -22,6 +22,28 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const devSessionPages = new WeakSet<Page>();
 
+/** Report when the app sends a signed-in page back to /sign-in. The page then
+ * just looks empty to the test that was using it. Logs Clerk's own reason and
+ * which cookies were sent, by name only: their values are credentials.
+ */
+function reportLostSessions(page: Page) {
+  page.on("response", async (response) => {
+    const request = response.request();
+    if (response.status() < 300 || response.status() > 399) return;
+    const location = response.headers()["location"];
+    if (!location || new URL(location, response.url()).pathname !== "/sign-in") return;
+    const headers = await request.allHeaders().catch(() => ({}) as Record<string, string>);
+    const cookies = (headers.cookie ?? "").split(";").map((cookie) => cookie.split("=")[0].trim())
+      .filter((name) => name.startsWith("__")).sort().join(", ");
+    const { "x-clerk-auth-status": status, "x-clerk-auth-reason": reason } = response.headers();
+    console.log(
+      `[e2e] signed-in page sent to /sign-in from ${new URL(response.url()).pathname} ` +
+        `(${request.isNavigationRequest() ? "page load" : "background request"}): ` +
+        `status=${status ?? "none"} reason=${reason ?? "none"} cookies=[${cookies}]`
+    );
+  });
+}
+
 /** Clerk's development cookie rewrite can briefly make authenticated RSC
  * requests appear signed out (clerk/javascript#10411). Use the signed-in
  * browser's own session JWT for requests to this local app only. Production
@@ -34,6 +56,7 @@ async function stabilizeLocalDevSession(page: Page) {
   const origin = new URL(page.url()).origin;
   if (!key?.startsWith("pk_test_") || !["localhost", "127.0.0.1"].includes(new URL(origin).hostname) || devSessionPages.has(page)) return;
   devSessionPages.add(page);
+  reportLostSessions(page);
   await page.route(url => url.origin === origin && !url.pathname.startsWith("/_next/static/"), async route => {
     // Clerk handles normal document handshakes. Read the existing request
     // cookie directly: evaluating browser JS here can stall a navigation.
