@@ -1505,26 +1505,17 @@ test.describe.serial("golden path: signed family → final decision", () => {
     // Row actions → Create application on the HARVARD row specifically —
     // the board link clicked below is /Harvard/i, and "first row" depends on
     // the list's category grouping/sort, which this test must not assume.
-    await counselor
-      .locator("tr")
-      .filter({ hasText: /Harvard/i })
-      .getByRole("button", { name: "Row actions" })
-      .click();
-    // The success signal here is the action POST completing — the component
-    // only router.refresh()es on success, with no distinct UI marker — so
-    // await the response before navigating: a goto would abort the in-flight
-    // action POST and destroy the write (the step-3 reload() lesson).
-    const createApplicationResponse = counselor.waitForResponse(
-      (r) =>
-        r.request().method() === "POST" &&
-        r.url().includes(`/students/${studentId}/colleges`)
-    );
+    const harvardRow = counselor.locator("tr").filter({ hasText: /Harvard/i });
+    await harvardRow.getByRole("button", { name: "Row actions" }).click();
     await counselor
       .getByRole("button", { name: "Create application" })
       .click();
-    await createApplicationResponse;
-    // The row now links to an application; open the board scoped by the
-    // new student filter (fix plan 8.6) and follow the card link.
+    // Leaving early cancels the save, so wait for the row to link to the new
+    // application. Waiting for "a POST from this page" is not enough: the
+    // notification bell sends one on every load, and actions run one at a time.
+    await expect(harvardRow.locator('a[href^="/applications/"]')).toBeVisible({ timeout: 30_000 });
+    // Open the board scoped by the student filter (fix plan 8.6) and follow
+    // the card link.
     await counselor.goto("/applications");
     await counselor
       .locator("select")
