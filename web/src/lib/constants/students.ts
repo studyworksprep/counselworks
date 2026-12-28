@@ -1,3 +1,5 @@
+import type { StatusTone } from "./tones";
+
 /**
  * Single source of truth for the student status enum (CLAUDE.md rule 4).
  * Historical bug: the roster filter and badges used "paused" while the edit
@@ -30,6 +32,14 @@ export const STUDENT_STATUS_LABELS: Record<string, string> =
 
 export const STUDENT_STATUS_BADGES: Record<string, BadgeVariant> =
   Object.fromEntries(STUDENT_STATUSES.map((s) => [s.value, s.badge]));
+
+/** Tone and glyph for the status chip on the roster. */
+export const STUDENT_STATUS_CHIPS: Record<StudentStatus, { tone: StatusTone; icon?: "clock" | "check" }> = {
+  active: { tone: "done" },
+  paused: { tone: "attention", icon: "clock" },
+  graduated: { tone: "active", icon: "check" },
+  archived: { tone: "muted" },
+};
 
 /** students.school_type — written by the staff edit form, shown in the portal profile. */
 export const SCHOOL_TYPE_OPTIONS = [

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { hasPermission } from "@/modules/permissions/service";
+import { getFamiliesForSelect } from "@/lib/db/queries";
 import { NewStudentForm } from "./new-student-form";
 
 // Client intake is owner/admin-only (see requireClientIntake): a scoped
@@ -27,5 +28,5 @@ export default async function NewStudentPage({ searchParams }: Props) {
     );
   if (!canCreate) return notFound();
 
-  return <NewStudentForm initialFamilyId={params.family_id ?? null} />;
+  return <NewStudentForm families={await getFamiliesForSelect()} initialFamilyId={params.family_id ?? null} />;
 }

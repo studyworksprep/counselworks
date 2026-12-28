@@ -1,13 +1,14 @@
 "use client";
+
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { LinkButton } from "@/components/ui/link-button";
-
 import { useMemo, useState, useTransition } from "react";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
+import type { StatusTone } from "@/lib/constants/tones";
 import {
   previewClientImport,
   runClientImport,
@@ -17,21 +18,21 @@ import {
 } from "@/lib/actions/import";
 import { IMPORT_COLUMNS, IMPORT_MAX_ROWS } from "@/lib/import/csv";
 
-const ACTION_LABEL: Record<string, { text: string; variant: "success" | "default" | "warning" | "danger" }> = {
-  create: { text: "Create", variant: "success" },
-  existing: { text: "Existing", variant: "default" },
-  skip_existing: { text: "Already exists", variant: "default" },
-  link_existing: { text: "Link", variant: "success" },
-  skip_member: { text: "Already a member", variant: "default" },
-  assign: { text: "Assign", variant: "success" },
-  skip_assigned: { text: "Already assigned", variant: "default" },
-  unknown: { text: "Unknown staff", variant: "danger" },
+const ACTION_LABEL: Record<string, { text: string; tone: StatusTone }> = {
+  create: { text: "Create", tone: "done" },
+  existing: { text: "Existing", tone: "muted" },
+  skip_existing: { text: "Already exists", tone: "muted" },
+  link_existing: { text: "Link", tone: "done" },
+  skip_member: { text: "Already a member", tone: "muted" },
+  assign: { text: "Assign", tone: "done" },
+  skip_assigned: { text: "Already assigned", tone: "muted" },
+  unknown: { text: "Unknown staff", tone: "problem" },
 };
 
 function ActionBadge({ action }: { action: string | null }) {
   if (!action) return <span className="text-gray-500">—</span>;
-  const a = ACTION_LABEL[action] ?? { text: action, variant: "default" as const };
-  return <Badge variant={a.variant}>{a.text}</Badge>;
+  const a = ACTION_LABEL[action] ?? { text: action, tone: "neutral" as const };
+  return <StatusChip tone={a.tone} className="mt-1">{a.text}</StatusChip>;
 }
 
 /**
@@ -86,33 +87,41 @@ export function ImportClient({ template }: { template: string }) {
       title="Import Clients"
       description="Add households, students, parents, and counselor assignments from a spreadsheet"
     >
+      <ArrowLink back href="/students" className="mb-5">All students</ArrowLink>
       <div className="max-w-5xl space-y-6">
-        <Card>
-          <CardHeader icon="upload">
-            <h3>1. Prepare the file</h3>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-gray-600">
+        <SectionCard title="1. Prepare the file" icon="upload" tone="teal" headingId="import-prepare">
+          <div className="space-y-3 text-sm text-gray-600">
             <p>
-              One row per student. Required columns: household name, student
-              first and last name, graduation year. Optional: school, address,
-              one parent (first name, last name, email, relationship), and the
-              email of the staff member to assign. Households are matched by
-              name, students by household + name + class year, parents by
-              email — so re-importing the same file creates nothing.
+              Use one row per student. Matching rows are reused, so importing
+              the same file twice creates nothing new.
             </p>
-            <p className="font-mono text-xs text-gray-500">{IMPORT_COLUMNS.join(", ")}</p>
+            <dl className="detail-grid">
+              <div>
+                <dt>Required</dt>
+                <dd>Household name, student first and last name, graduation year</dd>
+              </div>
+              <div>
+                <dt>Optional</dt>
+                <dd>School, address, one parent (name, email, relationship) and the assigned staff member&apos;s email</dd>
+              </div>
+            </dl>
+            <details>
+              <summary className="cursor-pointer">Column names and matching rules</summary>
+              <p className="mt-2 font-mono text-xs text-gray-600 [overflow-wrap:anywhere]">{IMPORT_COLUMNS.join(", ")}</p>
+              <p className="mt-2">
+                Households match by name, students by household, name and class
+                year, and parents by email.
+              </p>
+            </details>
             <LinkButton size="sm" variant="outline" icon="download" href={templateHref} download="counselworks-import-template.csv">
               Download the template
             </LinkButton>
-            <p className="text-xs text-gray-500">Up to {IMPORT_MAX_ROWS} rows per file.</p>
-          </CardContent>
-        </Card>
+            <p className="field-hint">Up to {IMPORT_MAX_ROWS} rows per file.</p>
+          </div>
+        </SectionCard>
 
-        <Card>
-          <CardHeader icon="preview">
-            <h3>2. Preview</h3>
-          </CardHeader>
-          <CardContent>
+        <SectionCard title="2. Preview" icon="preview" tone="teal" headingId="import-preview">
+          <div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -131,7 +140,7 @@ export function ImportClient({ template }: { template: string }) {
                   setResult(null);
                   setError(null);
                 }}
-                className="text-sm"
+                className="field max-w-md"
               />
               <Button icon="preview" type="submit" variant="outline" loading={isPending} disabled={!file}>
                 Preview
@@ -149,60 +158,60 @@ export function ImportClient({ template }: { template: string }) {
                   <Alert key={h}>{h}</Alert>
                 ))}
                 {plan.unknownHeaders.length > 0 && (
-                  <p className="text-xs text-warning-700">
+                  <p className="callout callout-warning">
                     Ignored columns: {plan.unknownHeaders.join(", ")}
                   </p>
                 )}
                 {plan.rows.length > 0 && (
                   <>
-                    <p className="text-sm text-gray-700" data-testid="import-summary">
+                    <p className="inset text-sm font-medium text-gray-900" data-testid="import-summary">
                       {plan.toCreate.families} household{plan.toCreate.families === 1 ? "" : "s"},{" "}
                       {plan.toCreate.students} student{plan.toCreate.students === 1 ? "" : "s"},{" "}
                       {plan.toCreate.parents} parent{plan.toCreate.parents === 1 ? "" : "s"}, and{" "}
                       {plan.toCreate.assignments} assignment{plan.toCreate.assignments === 1 ? "" : "s"}{" "}
                       to create
                       {plan.invalidRows > 0 && (
-                        <span className="text-danger-600">
-                          {" "}· {plan.invalidRows} row{plan.invalidRows === 1 ? "" : "s"} need fixing
+                        <span className="font-semibold text-danger-700">
+                          {" "}· {plan.invalidRows} row{plan.invalidRows === 1 ? " needs" : "s need"} fixing
                         </span>
                       )}
                     </p>
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full text-sm">
+                    <div className="relative overflow-x-auto">
+                      <table className="data-table min-w-[44rem]">
                         <thead>
-                          <tr className="border-b border-gray-200 text-left eyebrow">
-                            <th className="py-2 pr-3">Line</th>
-                            <th className="py-2 pr-3">Household</th>
-                            <th className="py-2 pr-3">Student</th>
-                            <th className="py-2 pr-3">Parent</th>
-                            <th className="py-2 pr-3">Counselor</th>
+                          <tr>
+                            <th className="py-2.5 pr-4">Line</th>
+                            <th className="py-2.5 pr-4">Household</th>
+                            <th className="py-2.5 pr-4">Student</th>
+                            <th className="py-2.5 pr-4">Parent</th>
+                            <th className="py-2.5 pr-4">Counselor</th>
                           </tr>
                         </thead>
                         <tbody>
                           {plan.rows.map((r: RowPlan) => (
-                            <tr key={r.line} className="border-b border-gray-100 align-top">
-                              <td className="py-2 pr-3 text-gray-500">{r.line}</td>
-                              <td className="py-2 pr-3">
-                                <div className="text-gray-900">{r.household || "—"}</div>
+                            <tr key={r.line} className="align-top">
+                              <td className="py-2.5 pr-4 tabular-nums text-gray-500">{r.line}</td>
+                              <td className="py-2.5 pr-4">
+                                <div className="font-medium text-gray-900">{r.household || "—"}</div>
                                 <ActionBadge action={r.familyAction} />
                               </td>
-                              <td className="py-2 pr-3">
-                                <div className="text-gray-900">{r.student}</div>
+                              <td className="py-2.5 pr-4">
+                                <div className="font-medium text-gray-900">{r.student}</div>
                                 <ActionBadge action={r.studentAction} />
                                 {r.errors.length > 0 && (
-                                  <ul className="mt-1 list-disc pl-4 text-xs text-danger-600">
+                                  <ul className="mt-1 list-disc pl-4 text-xs text-danger-700">
                                     {r.errors.map((e) => (
                                       <li key={e}>{e}</li>
                                     ))}
                                   </ul>
                                 )}
                               </td>
-                              <td className="py-2 pr-3">
-                                {r.parent && <div className="text-gray-900">{r.parent}</div>}
+                              <td className="py-2.5 pr-4">
+                                {r.parent && <div className="font-medium text-gray-900">{r.parent}</div>}
                                 <ActionBadge action={r.parentAction} />
                               </td>
-                              <td className="py-2 pr-3">
-                                {r.counselor && <div className="text-gray-900">{r.counselor}</div>}
+                              <td className="py-2.5 pr-4">
+                                {r.counselor && <div className="font-medium text-gray-900">{r.counselor}</div>}
                                 <ActionBadge action={r.counselorAction} />
                               </td>
                             </tr>
@@ -214,17 +223,14 @@ export function ImportClient({ template }: { template: string }) {
                 )}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </SectionCard>
 
-        <Card>
-          <CardHeader icon="check">
-            <h3>3. Import</h3>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <SectionCard title="3. Import" icon="check" tone="teal" headingId="import-import">
+          <div className="space-y-3">
             {result ? (
               <div className="space-y-2 text-sm text-gray-700">
-                <p data-testid="import-result">
+                <p className="callout callout-success" data-testid="import-result">
                   Imported: {result.families} household{result.families === 1 ? "" : "s"},{" "}
                   {result.students} student{result.students === 1 ? "" : "s"},{" "}
                   {result.parents} parent{result.parents === 1 ? "" : "s"},{" "}
@@ -232,7 +238,7 @@ export function ImportClient({ template }: { template: string }) {
                   {result.skippedStudents > 0 &&
                     ` · ${result.skippedStudents} student${result.skippedStudents === 1 ? "" : "s"} already existed`}
                 </p>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                   <ArrowLink icon="students" href="/students">
                     Open the student roster
                   </ArrowLink>
@@ -257,8 +263,8 @@ export function ImportClient({ template }: { template: string }) {
                 </Button>
               </>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </SectionCard>
       </div>
     </PageShell>
   );

@@ -106,7 +106,11 @@ and `Textarea` set from their `error` prop.
 - Dates: `DateTile` (`components/ui/date-tile.tsx`) draws the `date-tile` entry.
 - Actions: `Button`, `LinkButton`, `ArrowLink`, `QuickLinks`.
 - Status: `StatusChip`, `Badge`.
-- Lists: `DataTable`, `EmptyState`.
+- Lists: `DataTable`, `EmptyState`. Link the name in each row with `RowLink`. In a narrow list, hide the
+  lesser columns (`hidden @2xl:table-cell` inside an `@container`) and repeat their facts under the name,
+  as the Students and Families lists do. Separate "nothing yet" from "nothing matches" in the empty state.
+- Add forms: a `SectionCard` holding labeled `Input`/`Select` fields, beside `NextStepsCard`
+  (`components/cards/next-steps-card.tsx`).
 - Messages pages: `MessageCenter` (`components/messages/message-center.tsx`) with
   `useConversation`, shared by staff, students and families; `lib/messages/threads.ts` groups a
   conversation by day and sender. Clock times use the viewer's own time zone (`useViewerTimezone`).
