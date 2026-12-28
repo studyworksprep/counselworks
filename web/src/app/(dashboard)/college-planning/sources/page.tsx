@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { getCollegeSourceReview } from "@/lib/db/queries";
 import { RefreshDiscovery } from "./discovery-controls";
 import { DiscoveryProgress } from "./discovery-progress";
+import { withGuideComparison } from "./guide-comparison";
 import { SourceReview } from "./source-review";
 
 export default async function CollegeSourcesPage() {
@@ -29,7 +30,7 @@ export default async function CollegeSourcesPage() {
           {review.rankingDiscovery
             ? <DiscoveryProgress discovery={review.rankingDiscovery} controlsError={review.controlsError} rankings />
             : <Alert variant="info">Ranking discovery is temporarily unavailable. Other sources are still available.</Alert>}
-          <SourceReview rows={review.rows} />
+          <SourceReview rows={review.rows.map(withGuideComparison)} />
         </>
       ) : (
         <Alert variant="info">Only counselors, firm owners and admins can review college sources.</Alert>

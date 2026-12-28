@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>U.S. News 2027 · Counselworks ranking review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f8;color:#172c42;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#132c41;color:white;border-bottom:4px solid #66bfab}
+.wrap{width:min(1160px,94%);margin:auto}
+header .wrap,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header .wrap{padding:18px 0;flex-wrap:wrap}
+.brand,h1,h2{font-family:Georgia,serif;font-weight:normal}
+.brand{font-size:23px}header span{color:#c3eee2;font-size:13px}
+main.wrap{display:grid;grid-template-columns:300px 1fr;gap:24px;margin:28px auto 40px;align-items:start}
+aside,article{background:white;border:1px solid #dce4ec;border-radius:14px;box-shadow:0 4px 14px #25395a05}
+aside{padding:17px 12px 9px}article{padding:clamp(16px,2.4vw,34px);min-width:0}
+h1{margin:9px 0 2px;line-height:1.17;font-size:clamp(26px,3vw,39px)}
+h2{font-size:23px;margin:24px 0 12px}
+p{margin:6px 0}a{color:#1351a1;text-decoration-thickness:1px;text-underline-offset:3px}
+small,.muted,.row span{color:#53677a;font-size:13px}
+.kicker{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.25px;color:#156d63}
+input{font:inherit;padding:10px 12px;width:100%;border:1px solid #bacbd9;border-radius:7px}
+#count{margin:12px 5px 8px}#list{max-height:calc(100vh - 261px);overflow-y:auto}
+button{background:white;border:0;border-radius:6px;margin:2px 0;color:inherit;cursor:pointer;width:100%;text-align:left;padding:10px;font:inherit}
+button:hover{background:#f1f5fa}button[aria-current]{color:#124f49;background:#e2f4ef;font-weight:650}
+:focus-visible{outline:3px solid #2a6ecc;outline-offset:-2px}
+.primary{background:#ecf6f4;border-radius:10px;padding:20px 22px;margin:20px 0;display:flex;align-items:center;gap:24px}
+.primary .number{font: bold 39px Georgia;color:#135b55;white-space:nowrap;text-align:center}
+.primary .number small{display:block;font:13px system-ui;color:#276257}
+.primary b{font-size:17px}.primary a{font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;table-layout:fixed}
+th,td{border-bottom:1px solid #dee6ed;padding:11px 8px;text-align:left;overflow-wrap:anywhere}
+th{text-transform:uppercase;font-size:11px;letter-spacing:1px;color:#576b7e}
+td:first-child,th:first-child{padding-left:0}
+td:nth-child(2),th:nth-child(2){width:112px}
+td:nth-child(3),th:nth-child(3){width:80px;text-align:right;padding-right:0}
+td b{font-size:16px}td small{margin-left:4px}
+footer{font-size:13px;color:#50647a;line-height:1.58;margin-top:20px}
+@media(max-width:760px){main.wrap{grid-template-columns:1fr;gap:15px;margin-top:16px}#list{max-height:132px}button{padding:6px 10px}.primary{padding:16px;gap:16px;flex-wrap:wrap}.primary .number{font-size:31px}td:nth-child(2),th:nth-child(2){width:75px}td:nth-child(3),th:nth-child(3){width:55px}td small{display:block;margin:0}.row{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand">Counselworks <span> &nbsp; / &nbsp; College research</span></div><span>Private review · Local copy</span></div></header>
+<main class="wrap">
+<aside><input id="search" aria-label="Filter colleges" type="search" placeholder="Search by name, state or ID">
+<p class="muted" id="count" aria-live="polite"></p><nav aria-label="Colleges" id="list"></nav></aside>
+<article>
+<div class="row"><div class="kicker">U.S. News · Best Colleges 2027</div><a id="methods" target="_blank" rel="noopener">Methodology ↗</a></div>
+<section id="detail" aria-live="polite"></section>
+<footer>Compare ranks within the same category and edition. The main rank agrees with the directory. Additional results come from individual tables, some of which print only the leading schools. An omission does not establish that a school is unranked. Page links open the companion PDF.</footer>
+</article></main>
+<script>
+const {source,rows}=/*PILOT*/;
+const el=(tag,value,cls)=>{const node=document.createElement(tag);if(value!==undefined)node.textContent=value;if(cls)node.className=cls;return node};
+const byCampus=new Map();
+for(const r of rows){if(!byCampus.has(r.unitid))byCampus.set(r.unitid,[]);byCampus.get(r.unitid).push(r)}
+const schools=[...byCampus.values()].map(list=>list.find(r=>r.directory_pdf_page)).sort((a,b)=>a.campus.localeCompare(b.campus));
+let active=schools.find(r=>r.unitid===134097)||schools[0];
+const link=(p,label)=>{const a=el('a',label);a.href=source+'#page='+p;a.target='_blank';a.rel='noopener';return a};
+document.querySelector('#methods').href=source+'#page=36';
+const search=document.querySelector('#search'),nav=document.querySelector('#list'),detail=document.querySelector('#detail');
+function show(r){
+ active=r;
+ const extra=byCampus.get(r.unitid).filter(x=>!x.directory_pdf_page);
+ const block=el('div',undefined,'primary'),number=el('div','#'+r.rank,'number'),notes=el('div');
+ if(r.tied)number.append(el('small','Tied'));
+ notes.append(el('b',r.category),el('p','Same rank in both entries','muted'),link(r.pdf_page,'Table · PDF '+r.pdf_page),'  ·  ',link(r.directory_pdf_page,'Directory · PDF '+r.directory_pdf_page));
+ block.append(number,notes);
+ detail.replaceChildren(el('h1',r.campus),el('p',r.state+'  ·  IPEDS UNITID '+r.unitid,'muted'),block,el('h2','Additional rankings'));
+ if(extra.length){
+   const t=el('table'),h=t.createTHead().insertRow(),body=t.createTBody();
+   for(const col of ['Category','Rank','PDF'])h.append(el('th',col));
+   for(const item of extra){
+     const tr=body.insertRow();
+     tr.insertCell().textContent=item.category;
+     const value=tr.insertCell();value.append(el('b','#'+item.rank));if(item.tied)value.append(el('small','tied'));
+     tr.insertCell().append(link(item.pdf_page,item.pdf_page+' ↗'));
+   }
+   detail.append(t);
+ }else detail.append(el('p','No additional results matched this campus in the reviewed tables.','muted'));
+ for(const b of nav.children)b.toggleAttribute('aria-current',Number(b.dataset.id)===r.unitid);
+ const current=nav.querySelector('[aria-current]');if(current)current.setAttribute('aria-current','true');
+}
+const clean=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'');
+function filter(){
+ const q=clean(search.value);
+ const list=schools.filter(r=>[r.campus,r.directory_label,r.table_label,r.state,String(r.unitid),r.campus.split(/\s+/).filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join('')].some(t=>clean(t).includes(q)));
+ document.querySelector('#count').textContent=list.length+' of '+schools.length+' campuses';
+ nav.replaceChildren();
+ for(const r of list){
+   const b=el('button',r.campus);b.dataset.id=r.unitid;b.onclick=()=>show(r);nav.append(b);
+ }
+ if(!list.length){detail.replaceChildren(el('h2','No matches'),el('p','Try another name or a six-digit campus ID.'));return}
+ show(list.includes(active)?active:list[0]);
+ nav.querySelector('[aria-current]').scrollIntoView({block:'nearest'});
+}
+search.oninput=filter;filter();
+</script></body></html>

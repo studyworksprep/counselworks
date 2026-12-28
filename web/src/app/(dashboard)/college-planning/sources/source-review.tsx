@@ -10,13 +10,16 @@ import { Select } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
 import { reviewCollegeSource } from "@/lib/actions/college-sources";
 import { rankingProviders } from "@/lib/colleges/rankings/publishers";
-import { categoryLabels, type SourceReviewRow } from "@/lib/colleges/official/types";
+import { categoryLabels } from "@/lib/colleges/official/types";
+import type { StaffSource } from "./guide-comparison";
 
+const conflicts = { label: "Ranking conflicts", matches: (row: StaffSource) => !!row.guide?.conflict };
 const filters = [
-  { label: "Needs review", matches: (row: SourceReviewRow) => row.needsReview },
-  { label: "Published", matches: (row: SourceReviewRow) => row.published },
-  { label: "Hidden", matches: (row: SourceReviewRow) => row.decision === "hidden" },
+  { label: "Needs review", matches: (row: StaffSource) => row.needsReview },
+  { label: "Published", matches: (row: StaffSource) => row.published },
+  { label: "Hidden", matches: (row: StaffSource) => row.decision === "hidden" },
   { label: "All sources", matches: () => true },
+  conflicts,
 ] as const;
 const pageSize = 10;
 
@@ -24,16 +27,16 @@ const dates = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
 
-function SourceStatus({ row }: { row: SourceReviewRow }) {
+function SourceStatus({ row }: { row: StaffSource }) {
   if (row.status === "pending") return <StatusChip tone="neutral" icon="clock">Awaiting first check</StatusChip>;
   if (row.published) return <StatusChip tone="done">Published</StatusChip>;
   if (row.decision === "hidden" && !row.needsReview) return <StatusChip tone="muted">Hidden</StatusChip>;
   return <StatusChip tone="attention">{row.discovered ? "Needs counselor review" : "Needs review"}</StatusChip>;
 }
 
-type Decision = NonNullable<SourceReviewRow["decision"]>;
+type Decision = NonNullable<StaffSource["decision"]>;
 
-function SourceItem({ row, onSuccess }: { row: SourceReviewRow; onSuccess: (message: string) => void }) {
+function SourceItem({ row, onSuccess }: { row: StaffSource; onSuccess: (message: string) => void }) {
   const [pending, startTransition] = useTransition();
   const [choice, setChoice] = useState<Decision>();
   const [error, setError] = useState<string>();
@@ -77,7 +80,14 @@ function SourceItem({ row, onSuccess }: { row: SourceReviewRow; onSuccess: (mess
       <p className="text-sm text-gray-800">{row.summary}</p>
       {publisher && (
         <div className="space-y-1 text-sm text-gray-700">
-          <p>Students and families see the university link, publisher, edition and eligible topics. The result stays here.</p>
+          {row.guide && (
+            <p className={row.guide.conflict ? "callout callout-warning" : "font-medium text-ink-900"}>
+              <strong>{row.guide.conflict ? "Ranking conflict." : "Rank matches the guide."}</strong>{" "}
+              U.S. News Best Colleges {row.ranking?.edition} · {row.guide.title} · {row.guide.position}
+              {row.guide.conflict && " · Check the campus, comparison group and result before sharing this link."}
+            </p>
+          )}
+          <p>Approval shares the university link, publisher, edition and eligible topics. It leaves the published rankings unchanged.</p>
           <details>
             <summary className="cursor-pointer font-semibold">How {publisher.name} evaluates colleges</summary>
             <p className="mt-1">{publisher.method}</p>
@@ -86,7 +96,7 @@ function SourceItem({ row, onSuccess }: { row: SourceReviewRow; onSuccess: (mess
         </div>
       )}
       {row.matchingField && <p className="text-sm font-medium text-ink-900">{row.category === "major" ? "Matching field" : "Matching preference"} · {row.matchingField}</p>}
-      {row.issue && !row.published && <p className="callout callout-warning">{row.issue}</p>}
+      {row.issue && !row.published && !row.guide?.conflict && <p className="callout callout-warning">{row.issue}</p>}
       {row.evidence && (
         <div className="inset">
           <p className="meta mb-1 font-semibold">{matched ? "Source passage" : "Passage to check"}</p>
@@ -120,7 +130,7 @@ function SourceItem({ row, onSuccess }: { row: SourceReviewRow; onSuccess: (mess
   );
 }
 
-export function SourceReview({ rows }: { rows: SourceReviewRow[] }) {
+export function SourceReview({ rows }: { rows: StaffSource[] }) {
   const [publisher, setPublisher] = useState("");
   const [campus, setCampus] = useState("");
   const [discoveredOnly, setDiscoveredOnly] = useState(false);
@@ -129,6 +139,7 @@ export function SourceReview({ rows }: { rows: SourceReviewRow[] }) {
   const [page, setPage] = useState(1);
   const results = useRef<HTMLDivElement>(null);
   const colleges = new Map(rows.map((row) => [String(row.unitId), row.college]));
+  const hasConflicts = rows.some(conflicts.matches);
   const scoped = rows.filter((row) => (!campus || String(row.unitId) === campus) && (!discoveredOnly || row.discovered) &&
     (!publisher || (publisher === "all" ? !!row.ranking : row.ranking?.provider === publisher)));
   const visible = scoped.filter(filter.matches);
@@ -153,7 +164,7 @@ export function SourceReview({ rows }: { rows: SourceReviewRow[] }) {
     <Card>
       <div className="toolbar flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Filter sources" className="flex flex-wrap gap-1.5">
-          {filters.map((option, index) => (
+          {filters.map((option, index) => (option !== conflicts || hasConflicts || filter === option) && (
             <Button key={option.label} variant={filter === option ? "primary" : "secondary"}
               size="sm" aria-pressed={filter === option} aria-describedby={`count-${index}`}
               onClick={() => { setFilter(option); resetPage(); }}>

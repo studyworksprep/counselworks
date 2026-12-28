@@ -11,6 +11,8 @@ import { e2eEnv } from "./helpers/env";
 import { ensureClerkUser,signInAs } from "./helpers/clerk";
 
 const env=e2eEnv();
+const nationalSeries = '[data-ranking-series="usnews-national-universities"]';
+const publicSeries = '[data-ranking-series="usnews-public-national-universities"]';
 test.describe.serial("Student interview and narrative bank",()=>{
  test.use({actionTimeout:20_000});
  test.skip(!env,"Requires configured Clerk development test identities");
@@ -354,19 +356,21 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await cds.getByText("Aid details and source", { exact: true }).click();
    await expect(cds.getByRole("link", { name: /Financial aid source/ })).toHaveAttribute("href", /^https:\/\/provost\.emory\.edu\//);
    const rankings = page.getByRole("region", { name: "Rankings and methods" });
-   await expect(rankings).toContainText("#30 of 934");
-   await expect(rankings.getByText("Research spending alone doesn’t measure undergraduate teaching quality.")).toBeVisible();
+   const herd = rankings.locator('[data-ranking-series="herd"]');
+   await expect(herd).toContainText("#30 of 934");
+   await expect(herd.getByText("Research spending alone doesn’t measure undergraduate teaching quality.")).toBeVisible();
    const publishers = rankings.getByRole("list", { name: "Publisher ranking lists" }).getByRole("link");
    await expect(publishers).toHaveCount(5);
    for (const link of await publishers.all()) await expect(link).toBeVisible();
    await expect(publishers.filter({ hasText: "Niche · Computer science" })).toHaveAttribute("href", /best-colleges-for-computer-science/);
-   await expect(rankings.getByText(/which labs hire/)).toBeHidden();
-   await rankings.getByText("How to read this rank", { exact: true }).press("Enter");
-   await expect(rankings.getByText(/which labs hire/)).toBeVisible();
-   await rankings.getByText("Earlier editions", { exact: true }).click();
-   await expect(rankings.getByText("#29 of 925")).toBeVisible();
-   await rankings.getByText("Compare ranking methods", { exact: true }).click();
-   const csMethod = rankings.locator("summary").filter({ hasText: "Computer science" }).locator("..");
+   await expect(herd.getByText(/which labs hire/)).toBeHidden();
+   await herd.getByText("How to read this rank", { exact: true }).press("Enter");
+   await expect(herd.getByText(/which labs hire/)).toBeVisible();
+   await herd.getByText("Earlier editions", { exact: true }).click();
+   await expect(herd.getByText("#29 of 925")).toBeVisible();
+   const methods = rankings.getByText("Compare ranking methods", { exact: true });
+   await methods.click();
+   const csMethod = methods.locator("..").locator("summary").filter({ hasText: "Computer science" }).locator("..");
    await csMethod.locator("summary").click();
    await expect(csMethod.getByText("36.8%")).toBeVisible();
    await expect(csMethod.getByRole("link", { name: /How it’s calculated/ })).toHaveAttribute("href", /best-colleges-for-computer-science/);
@@ -386,6 +390,28 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await searchEmory();
    await expect(card).toBeVisible();
    await expect(card.locator("summary").filter({ hasText: /requirements? to check/i })).toHaveCount(0);
+   if (process.env.USNEWS_BEST_COLLEGES_2027) {
+    const { data: fsu, error } = await db.from("colleges").select("id").eq("scorecard_id", 134097).single();
+    expect(error).toBeNull();
+    if (!fsu) throw new Error("Missing seeded Florida State campus");
+    await page.goto(`/student-explore/${fsu.id}`);
+    const national = rankings.locator(nationalSeries);
+    const publicList = rankings.locator(publicSeries);
+    const tied = /^#\d+ \(tie\)/;
+    await expect(national.getByText(tied)).toBeVisible();
+    await expect(publicList.getByText(tied)).toBeVisible();
+    await expect(national).toContainText(/U\.S\. News.*2027/);
+    await national.getByText("How to read this rank", { exact: true }).press("Enter");
+    await expect(national.getByRole("link", { name: /How it’s calculated/ })).toBeVisible();
+    const overallRank = await national.getByText(tied).innerText();
+    const publicRank = await publicList.getByText(tied).innerText();
+    await page.goto(`/student-explore/compare?ids=${fsu.id},${emory.id}`);
+    const table = page.getByRole("region", { name: "College comparison table" });
+    await expect(table.locator(nationalSeries)).toHaveCount(2);
+    await expect(table.locator(nationalSeries).first()).toContainText(overallRank);
+    await expect(table.locator(publicSeries)).toHaveCount(1);
+    await expect(table.locator(publicSeries)).toContainText(publicRank);
+   }
   } finally {
    await done(await db.from("student_interview_checkpoints").delete().match({ ...respondent, stage: 1 }));
    await done(await db.from("student_interview_answers").delete().match(respondent).in("id", answers.map((a) => a.id)));
@@ -577,6 +603,19 @@ test.describe.serial("Student interview and narrative bank",()=>{
     }).eq("source_id", observation.source_id).select("source_id").single());
     await expectUnpublished();
    });
+   if (process.env.USNEWS_BEST_COLLEGES_2027) {
+    await Promise.all([
+     page.goto(`/students/${student}/colleges/${school}`),
+     portal.goto(`/student-applications/college/${school}`),
+     parent.goto(`/family-applications/college/${school}`),
+    ]);
+    for (const viewer of [page, portal, parent]) {
+     const workspace = viewer.getByTestId("college-workspace");
+     await workspace.getByText("College rankings and methods", { exact: true }).click();
+     await expect(workspace.locator(nationalSeries).getByText(/^#\d+/)).toBeVisible();
+     await expect(workspace.locator(publicSeries).getByText(/^#\d+/)).toBeVisible();
+    }
+   }
   } finally {
    await studentContext.close();
    await parentContext.close();

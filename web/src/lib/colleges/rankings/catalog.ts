@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-// The repository can only hold public snapshots or editorial guides. Even a
-// signed subscription does not automatically allow redistribution in Git.
+// Public snapshots live in Git. Licensed rows are supplied only on the server.
 const https = z.url({ protocol: /^https$/ });
 const label = z.string().trim().min(1);
 const positive = z.int().positive();
@@ -32,6 +31,13 @@ const edition = z.strictObject({
   data: z.discriminatedUnion("rights", [
     z.strictObject({ rights: z.literal("link-only") }),
     z.strictObject({
+      rights: z.literal("licensed"),
+      attribution: label,
+      fieldSize: positive.optional(),
+      entries: z.array(result.pick({ unitId: true, rank: true, tied: true })
+        .extend({ printedPage: positive })).nonempty(),
+    }),
+    z.strictObject({
       rights: z.literal("public"),
       permission: https,
       attribution: label,
@@ -43,8 +49,8 @@ const edition = z.strictObject({
 });
 
 export type Edition = z.infer<typeof edition>;
-type Result = z.infer<typeof result>;
-export type Ranking = { method: Omit<Edition, "data">; result: Result; fieldSize: number;
+type Result = z.infer<typeof result> & { printedPage?: number };
+export type Ranking = { method: Omit<Edition, "data">; result: Result; fieldSize?: number;
   attribution: string; valueUnit?: "USD" };
 
 type Identity = Pick<Edition, "provider" | "series" | "program" | "edition">;
@@ -80,13 +86,14 @@ export function buildCatalog(input: unknown, campuses: Record<string, string[]>)
 
     const rows = new Map<number, Result>();
     const positions = new Map<number, Result>();
-    for (const row of data.entries) {
+    const entries: Result[] = data.entries;
+    for (const row of entries) {
       const { unitId, rank, rangeEnd, tied } = row;
       if (!Object.hasOwn(campuses, unitId) || rows.has(unitId)) throw new Error("Unknown or duplicate UNITID");
-      if ((rangeEnd ?? rank) > data.fieldSize || (rangeEnd && (rangeEnd <= rank || tied))) {
+      if ((data.fieldSize && (rangeEnd ?? rank) > data.fieldSize) || (rangeEnd && (rangeEnd <= rank || tied))) {
         throw new Error("Invalid ranking position");
       }
-      if ((row.value !== undefined) !== Boolean(data.valueUnit) || (row.estimated && row.value === undefined)) {
+      if ((row.value !== undefined) !== (data.rights === "public" && Boolean(data.valueUnit)) || (row.estimated && row.value === undefined)) {
         throw new Error("Missing ranking value or unit");
       }
       // A tied peer can fall outside the catalog. Never infer ties from this subset.
@@ -101,7 +108,7 @@ export function buildCatalog(input: unknown, campuses: Record<string, string[]>)
     for (let i = 1; i < ordered.length; i++) {
       if ((ordered[i - 1].rangeEnd ?? 0) >= ordered[i].rank) throw new Error("Overlapping ranking ranges");
     }
-    if (rows.size > data.fieldSize) throw new Error("Too many colleges");
+    if (data.fieldSize && rows.size > data.fieldSize) throw new Error("Too many colleges");
     byEdition.set(item, rows);
   }
 
@@ -127,9 +134,9 @@ export function buildCatalog(input: unknown, campuses: Record<string, string[]>)
       for (const item of available) {
         const row = byEdition.get(item)?.get(unitId);
         const { data, ...method } = item;
-        if (data.rights !== "public" || !row) continue;
+        if (data.rights === "link-only" || !row) continue;
         results.push({ method, result: row, fieldSize: data.fieldSize,
-          attribution: data.attribution, valueUnit: data.valueUnit });
+          attribution: data.attribution, valueUnit: data.rights === "public" ? data.valueUnit : undefined });
       }
       rankings.push({ current: results[0], history: results.slice(1) });
     }
@@ -141,5 +148,6 @@ export function buildCatalog(input: unknown, campuses: Record<string, string[]>)
 
 export function position({ result, fieldSize }: Ranking) {
   const { rank, tied, rangeEnd } = result;
-  return `#${rank}${rangeEnd ? "–" + rangeEnd : ""}${tied ? " (tie)" : ""} of ${fieldSize.toLocaleString("en-US")}`;
+  const size = fieldSize ? " of " + fieldSize.toLocaleString("en-US") : "";
+  return `#${rank}${rangeEnd ? "–" + rangeEnd : ""}${tied ? " (tie)" : ""}${size}`;
 }
