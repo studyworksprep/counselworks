@@ -44,12 +44,59 @@ function reportLostSessions(page: Page) {
   });
 }
 
+/** Make page loads finish when their content is showing, not just received.
+ * React holds streamed content in a hidden element for a moment before it
+ * reveals it (at most about 2.3 seconds after loading starts). If the page
+ * re-renders in that window, the same text exists twice, one copy hidden, and
+ * strict locators fail on a page that looks right. Nothing is skipped: a page
+ * that never reveals its content is logged and its assertions still fail.
+ * "Not found" pages keep an empty hidden element for good, so those are ignored.
+ */
+function waitForStreamedContent(page: Page) {
+  const revealed = async () => {
+    // Timed polling, because a stalled browser also stops animation frames.
+    await page
+      .waitForFunction(() => [...document.querySelectorAll('div[hidden][id^="S:"]')].every((held) => !held.textContent?.trim()), undefined, { polling: 50, timeout: 5_000 })
+      .catch(() => {
+        if (!page.isClosed()) console.log(`[e2e] streamed content still hidden after 5s at ${new URL(page.url()).pathname}`);
+      });
+  };
+  const goto = page.goto.bind(page), reload = page.reload.bind(page);
+  page.goto = async (...args) => {
+    const response = await goto(...args);
+    await revealed();
+    return response;
+  };
+  page.reload = async (...args) => {
+    const response = await reload(...args);
+    await revealed();
+    return response;
+  };
+}
+
+/** Whether a session JWT still has a few seconds left. Reads the expiry only;
+ * the app verifies the token itself. */
+function isUnexpired(token: string): boolean {
+  try {
+    const { exp } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()) as { exp?: number };
+    return typeof exp === "number" && exp * 1000 > Date.now() + 5_000;
+  } catch {
+    return false;
+  }
+}
+
 /** Clerk's development cookie rewrite can briefly make authenticated RSC
  * requests appear signed out (clerk/javascript#10411). Use the signed-in
  * browser's own session JWT for requests to this local app only. Production
  * keys, external destinations (including Stripe), and signed-out requests
  * never receive an injected header. This exercises the same Clerk identity
  * and application authorization without depending on the dev-cookie rewrite.
+ *
+ * Page loads need this too. Mid-rewrite a browser can hold a valid __session
+ * while its __client_uat cookies already read 0, which Clerk treats as signed
+ * out ("session-token-and-uat-missing") and the app answers with /sign-in.
+ * Two kinds of page load keep Clerk's normal cookie handling: the auth pages,
+ * and /api/ downloads, whose redirects would carry the header elsewhere.
  */
 async function stabilizeLocalDevSession(page: Page) {
   const key = process.env.CLERK_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -57,10 +104,18 @@ async function stabilizeLocalDevSession(page: Page) {
   if (!key?.startsWith("pk_test_") || !["localhost", "127.0.0.1"].includes(new URL(origin).hostname) || devSessionPages.has(page)) return;
   devSessionPages.add(page);
   reportLostSessions(page);
+  waitForStreamedContent(page);
   await page.route(url => url.origin === origin && !url.pathname.startsWith("/_next/static/"), async route => {
-    // Clerk handles normal document handshakes. Read the existing request
-    // cookie directly: evaluating browser JS here can stall a navigation.
-    if (route.request().isNavigationRequest()) { await route.continue(); return; }
+    // Read the existing cookies directly: evaluating browser JS here can stall
+    // a navigation. An expired token is left for Clerk's normal handshake.
+    if (route.request().isNavigationRequest()) {
+      const { pathname } = new URL(route.request().url());
+      const session = /^\/(sign-in|sign-up|api)(\/|$)/.test(pathname) ? undefined
+        : (await page.context().cookies(origin)).find(cookie => cookie.name === "__session")?.value;
+      if (!session || !isUnexpired(session)) { await route.continue(); return; }
+      await route.continue({ headers: { ...route.request().headers(), authorization: `Bearer ${session}` } });
+      return;
+    }
     const headers = await route.request().allHeaders();
     const token = headers.cookie?.split(";").map(cookie => cookie.trim())
       .find(cookie => cookie.startsWith("__session="))?.slice("__session=".length);
