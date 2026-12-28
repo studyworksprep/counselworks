@@ -6,7 +6,7 @@ Phase 8B introduced versioned public snapshots on the server, following the [IPE
 
 **Rankings and methods** lists the current published results for the campus. **How to read this rank** explains the measure and links to the source table. **Earlier editions** preserves each year’s comparison group. **Look up rankings on publisher sites** surfaces direct links above **Compare ranking methods**, where each publisher’s guide expands separately. The compact workspace shows the same links inside **College rankings and methods**. Side-by-side comparisons show campus results and their methods.
 
-For example, Emory University (UNITID 139658) has one current numeric result in the snapshot. NSF reports $1,283,202,000 in research spending for FY 2025, placing Emory 30th of 934. Its FY 2024 result, 29th of 925, appears in history. Research spending alone cannot establish undergraduate teaching quality. Emory also has five publisher links covering Washington Monthly, U.S. News, Money and two Niche guides, including computer science. Those editions are configured for links and methods only.
+The annual U.S. News edition supplies overall results first. Public National Universities is a separate comparison group. **More U.S. News rankings** opens program, specialty and social mobility results. **How to read this rank** shows the method, applicable weights and print citation. The NSF research-spending series retains its own dollar totals, denominators and history. Only the server reads the licensed edition after deployment. Only results for authorized campuses reach the viewer.
 
 Rankings and reputation contribute no [personal fit points](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11), even when the student ranks reputation first. The separate legacy U.S. News fields lack a confirmed edition and tie information. They supply neither a result in this panel nor a score bonus in the earlier staff fallback.
 
@@ -21,6 +21,8 @@ In **College Planning → Sources**, select **All rankings** or a particular pub
 **Approve link** shares the official university URL, publisher, edition, check date and an eligible topic label with the firm. The numeric value, unreviewed labels and excerpts stay in the staff review queue. A decision does not confer rights to display ranking numbers. See the reuse requirements below before changing the public projection. **Hide** removes that claim. If other approved claims use the same link, the link remains with their topics. A new revision requires fresh approval. A hold persists until explicitly reversed.
 
 Students see **University announcements** on profiles and in comparisons. Shared college workspaces provide the same links to authorized staff, students and families. Expand the publisher guide by click, tap or keyboard for an explanation and methodology link. The newest approved edition appears first. Earlier approved announcements stay available while the university pages remain verifiable. The panel disappears when there are no eligible links. Searches, scoring and recommendation cards never request this feed.
+
+The staff **Ranking conflicts** filter appears when a reviewable announcement disagrees with the annual guide on a comparable numeric rank or explicit tie. The comparison requires the same campus, provider, edition and an unambiguous category and program. An absent tie or missing claim is inconclusive. Check the official source before sharing its link. Approval and withdrawal of announcements never change the annual guide.
 
 ### How announcement evidence is checked
 
@@ -42,6 +44,7 @@ When multiple pages in one search support the same provider, edition, category, 
 [Editions](../web/src/lib/colleges/rankings/editions.json) separates the provider, series, optional six-digit CIP, edition, dates, sources, factor weights and interpretation. Preserve all four identity fields when loading and comparing data.
 
 - **Public** requires a reuse source, attribution, a verified field size and approved data. Include only exact IPEDS UNITIDs. Preserve the original ranks, ties, ranges, estimates and field sizes even when the campus roster is smaller. Results are shown only when a current entry exists. Individual earlier editions can be expanded with their own methods.
+- **Licensed** results come from the private server snapshot described in [the guide import instructions](../tools/rankings/README.md). The 2027 edition displays verified ties and print page references. Only the two overall groups have a confirmed field size. An omitted campus or program conveys no ranking information.
 - **Link only** supports an editorial explanation and links to a publisher's list and method. It cannot include rank rows. The Niche computer science guide appears only for schools reporting CIP 11.0701. Guide availability makes no claim that a publisher ranked the college.
 - Never commit proprietary data files, credentials or contracts. Before adding licensed results, establish permitted audiences, storage, historical retention, display terms, corrections and deletion at expiry. A limited license needs separate restricted storage and access checks. The current public snapshot path only supports data approved for indefinite redistribution. No source contributes to an aggregate rank.
 
@@ -49,7 +52,7 @@ When multiple pages in one search support the same provider, edition, category, 
 
 The [third-party scraper](https://github.com/kaijchang/USNews-College-Scraper) illustrates search response fields, including a display rank and ties. The sample lacks a verified edition and exact campus IDs. Keep it out of the import path. A business reputation score cannot substitute for an undergraduate business rank.
 
-Request an edition-specific export or supported feed from the publisher and confirm display rights for students, families and staff. Record the category, program when applicable, display rank or band, ties, cohort size, source and methodology. Resolve campuses to verified UNITIDs before publication. Quarantine ambiguous campuses and missing editions for review. Check corrections during the year and keep expired results out of the current view.
+The owner confirmed permission for the 2027 guide. Keep the book, review exports and deployment data out of Git. For future editions confirm the source, storage, display and retention terms for students, families and staff. Record the category, program when applicable, display rank or band, ties, cohort size, source and methodology. Resolve campuses to verified UNITIDs before publication. Quarantine ambiguous campuses and missing editions for review. Check corrections during the year and keep expired results out of the current view.
 
 ## Current coverage
 
@@ -58,7 +61,8 @@ Request an edition-specific export or supported feed from the publisher and conf
 | [NSF NCSES FY 2025](https://ncses.nsf.gov/surveys/higher-education-research-development/2025) | NSF 27-308, Table 4. 777 of 1,400 catalog colleges, 934 ranked institutions, 33 imputed amounts, 62 ties in the catalog. Measures total research expenditures across disciplines. |
 | [NSF NCSES FY 2024](https://ncses.nsf.gov/surveys/higher-education-research-development/2024) | NSF 26-304, Table 4 as originally published. 648 verified catalog colleges, 925 ranked institutions. Original figures only. See [NCSES reuse guidance](https://ncses.nsf.gov/about/contact). |
 | [Washington Monthly 2026](https://washingtonmonthly.com/2026-college-guide/) | Dry run of the public workbook matched 1,309 catalog campuses among 1,504 nationally. Five measures across six sheets. Only the methodology guide and publisher links are displayed. |
-| U.S. News 2027, Niche 2027 and Money 2026 | Method guides and source links. The U.S. News overview describes the outcome emphasis and category changes. Do not infer unpublished weights. Money uses stars. |
+| U.S. News 2027 | 250 discovery campuses with exact agreement between the main table and directory. An additional 758 results across 218 schools are drawn from individual tables. The 48 categories are separate series. The editorial guide remains available without a licensed result. |
+| Niche 2027 and Money 2026 | Method guides and source links. Money uses stars. |
 
 For FY 2025, the original table has no UNITIDs. Validate its entire distribution of dollars and imputation flags against the standard and short survey files. Equal dollar amounts must have the same published rank. Use the survey files for exact campus IDs and skip missing or duplicated IDs. Never assign a system total to a member campus.
 

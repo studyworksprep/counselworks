@@ -24,11 +24,11 @@ function Method({ method, ranking }: { method: Ranking["method"]; ranking?: Rank
         </dl>
       )}
       <p>{method.takeaway}</p>
-      {ranking && <p className="meta">{ranking.attribution}</p>}
+      {ranking && <p className="meta">{ranking.attribution}{ranking.result.printedPage && `, p. ${ranking.result.printedPage}.`}</p>}
       <p className="meta">Published {formatCalendarDate(method.published)} · Checked {formatCalendarDate(method.verified)}</p>
       <div className="flex flex-wrap gap-2">
         <ArrowLink external href={method.source}>
-          {ranking ? "Source table (Excel)" : "View publisher’s list"}
+          {ranking?.method.series === "herd" ? "Source table (Excel)" : "View publisher’s list"}
         </ArrowLink>
         <ArrowLink external href={method.methodology}>How it’s calculated</ArrowLink>
       </div>
@@ -58,7 +58,7 @@ function Result({ item, comparison }: { item: Ranking; comparison?: boolean }) {
 
 export function RankingDetails({ current, history, comparison }: RankingSeries & { comparison?: boolean }) {
   return (
-    <div className="text-sm">
+    <div className="text-sm" data-ranking-series={current.method.series}>
       <Result item={current} comparison={comparison} />
       {current.method.series === "herd" && (
         <p className="mt-1 text-gray-700">Research spending alone doesn’t measure undergraduate teaching quality.</p>
@@ -82,7 +82,12 @@ export function RankingDetails({ current, history, comparison }: RankingSeries &
   );
 }
 
-// All three roles see the same public campus facts in an authorized workspace.
+function additional({ current }: RankingSeries) {
+  return current.method.series.startsWith("usnews-undergraduate-") ||
+    current.method.series.startsWith("usnews-social-mobility-");
+}
+
+// All three roles see the same campus facts in an authorized workspace.
 // Publisher guides describe an edition and imply no result for this campus.
 export function CollegeRankings({ unitId, compact = false, links = [] }: {
   unitId: number | null; compact?: boolean; links?: readonly UniversityRankingLink[];
@@ -90,14 +95,22 @@ export function CollegeRankings({ unitId, compact = false, links = [] }: {
   const announcements = links.filter((link) => link.unitId === unitId);
   const { rankings, guides } = rankingsFor(unitId);
   if (!rankings.length && !guides.length && !announcements.length) return null;
+  const more = rankings.filter(additional);
+  const display = (item: RankingSeries) => (
+    <div className="py-2 first:pt-0" key={editionKey(item.current.method)}>
+      <RankingDetails {...item} />
+    </div>
+  );
   const body = (
     <div className="divide-y divide-gray-200 text-sm [overflow-wrap:anywhere]">
+      {rankings.filter((item) => !additional(item)).map(display)}
+      {more.length > 0 && (
+        <details className="py-1">
+          <summary className={summary}>More U.S. News rankings ({more.length})</summary>
+          <div className="divide-y divide-gray-200 pt-2">{more.map(display)}</div>
+        </details>
+      )}
       <UniversityRankings links={announcements} compact={compact} />
-      {rankings.map(({ current, history }) => (
-        <div className="py-2 first:pt-0" key={editionKey(current.method)}>
-          <RankingDetails current={current} history={history} />
-        </div>
-      ))}
       {guides.length > 0 && (
         <div className="pt-3 first:pt-0">
           <p className="font-semibold text-ink-900">Look up rankings on publisher sites</p>
