@@ -122,6 +122,8 @@ and `Textarea` set from their `error` prop.
 - Staff task list: `TasksClient` (`app/(dashboard)/tasks`), shared with the student and family workspaces;
   `lib/tasks/staff-list.ts` decides due timing, counts and order (finished work last, never "overdue").
   The review queue and counselor caseload are `review-queue-view.tsx` and `caseload-view.tsx`.
+- The staff application page opens with a `SummaryPanel` (stage or decision, deadline, aid, deposit). A deadline
+  is late only from the day after it, on the firm's calendar.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by

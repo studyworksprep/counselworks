@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { SummaryPanel } from "@/components/cards/summary-panel";
+import { stageIcon } from "@/components/applications/stage-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -17,7 +18,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { ESSAY_STATUS_LABELS, ESSAY_STATUS_TONES } from "@/lib/constants/essays";
 import { WORKFLOW_STATUS_LABELS, WORKFLOW_STATUS_TONES } from "@/lib/constants/tasks";
 import { COLLEGE_LIST_CATEGORY_LABELS } from "@/lib/constants/colleges";
-import { formatCalendarDate, formatDate, humanizeToken, isOverdue } from "@/lib/utils";
+import { formatCalendarDate, formatDate, humanizeToken } from "@/lib/utils";
 import {
   updateApplicationDetails,
   previewApplicationSchedule,
@@ -34,8 +35,10 @@ import {
   DEPOSIT_STATUS_LABELS,
   DEPOSIT_STATUS_OPTIONS,
   STAGE_LABELS,
+  STAGE_TONES,
   buildDefaultChecklist,
   parseChecklist,
+  submissionState,
   type ChecklistItem,
 } from "@/lib/constants/applications";
 import {
@@ -195,46 +198,106 @@ export function ApplicationDetailClient({
   function handleLinkEssay(essayId: string) {
     if (!essayId) return;
     startTransition(async () => {
-      await updateEssayLink(essayId, application.student_college_id);
+      const result = await updateEssayLink(essayId, application.student_college_id);
+      if (result && "error" in result && result.error) {
+        setError(result.error);
+        return;
+      }
       commitWrite();
     });
   }
 
+  // Deadlines are calendar dates: the due day itself is not late yet.
   const overdue =
-    application.deadline_at &&
-    !application.submitted_at &&
-    isOverdue(application.deadline_at);
+    !!application.deadline_at &&
+    submissionState(application) === "open" &&
+    application.deadline_at.slice(0, 10) < application.today;
+  const decision = application.decision_result;
+
+  function openEdit() {
+    setError(null);
+    setShowEdit(true);
+  }
+
+  function openDecision() {
+    setError(null);
+    setDecisionResult(decision ?? "accepted");
+    setShowDecision(true);
+  }
 
   return (
     <PageShell
-      title={`${college?.name ?? "Application"} — ${
-        ROUND_FULL_LABELS[application.application_type] ??
-        application.application_type
-      }`}
-      description={
-        student
-          ? `${student.first_name} ${student.last_name} · Class of ${student.graduation_year}`
-          : ""
-      }
+      title={college?.name ?? "Application"}
+      description={[
+        student && `${student.first_name} ${student.last_name}`,
+        student && `Class of ${student.graduation_year}`,
+        ROUND_FULL_LABELS[application.application_type] ?? application.application_type,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       actions={
-        <div className="flex flex-wrap gap-2">
-          <Button icon="back" variant="outline" onClick={() => router.push("/applications")}>
-            All Applications
-          </Button>
-          <Button icon="edit" variant="outline" onClick={() => setShowEdit(true)}>
-            Edit Details
-          </Button>
-          {!application.decision_result && (
-            <Button icon="stageDecision" onClick={() => { setDecisionResult(application.decision_result ?? "accepted"); setShowDecision(true); }}>
-              Record Decision
-            </Button>
-          )}
-        </div>
+        <Button icon="edit" variant="outline" onClick={openEdit}>
+          Edit Details
+        </Button>
       }
     >
+      <ArrowLink back href="/applications" className="mb-5">All applications</ArrowLink>
+      {error && !showEdit && !showDecision && <Alert className="mb-5">{error}</Alert>}
+      <SummaryPanel
+        headingId="application-status"
+        icon={stageIcon(application.stage)}
+        tone={
+          decision
+            ? DECISION_TONES[decision] ?? "neutral"
+            : overdue
+              ? "problem"
+              : STAGE_TONES[application.stage] ?? "neutral"
+        }
+        tinted={!!decision || overdue || application.stage !== "not_started"}
+        label={decision ? "Decision" : "Stage"}
+        title={
+          decision
+            ? DECISION_LABELS[decision] ?? humanizeToken(decision)
+            : STAGE_LABELS[application.stage] ?? humanizeToken(application.stage)
+        }
+        detail={
+          decision
+            ? application.decision_at && `Received ${formatCalendarDate(application.decision_at)}`
+            : overdue && "The deadline has passed and no submission is recorded."
+        }
+        action={
+          <Button
+            icon={decision ? "edit" : "stageDecision"}
+            variant={!decision && submissionState(application) === "closed" ? "primary" : "outline"}
+            onClick={openDecision}
+          >
+            {decision ? "Update decision" : "Record Decision"}
+          </Button>
+        }
+        facts={[
+          {
+            label: "Deadline",
+            value: application.deadline_at ? formatCalendarDate(application.deadline_at) : "Not set",
+          },
+          {
+            label: "Submitted",
+            value: application.submitted_at ? formatDate(application.submitted_at) : "Not yet",
+          },
+          {
+            label: "Financial aid forms",
+            value: application.financial_aid_required ? "Required" : "Not required",
+          },
+          ...(listRow?.deposit_status
+            ? [{
+                label: "Deposit",
+                value: DEPOSIT_STATUS_LABELS[listRow.deposit_status] ?? humanizeToken(listRow.deposit_status),
+              }]
+            : []),
+        ]}
+      />
       {/* The application's workspaces, as icon-led buttons (design refresh). */}
       <QuickLinks
-        className="mb-6"
+        className="my-6"
         label="Application workspaces"
         links={[
           { href: `/applications/${application.id}/review`, label: "Final review & handoff", icon: "finalReview", prefetch: false },
@@ -245,118 +308,97 @@ export function ApplicationDetailClient({
             : []),
         ]}
       />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          {/* Requirements checklist */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <h3>
-                  Requirements Checklist
-                </h3>
-                <span className="text-sm text-gray-500">
-                  {doneCount}/{checklist.length} complete
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-                <div
-                  className="h-full rounded-full bg-primary-500 transition-all"
-                  style={{
-                    width: `${(doneCount / Math.max(checklist.length, 1)) * 100}%`,
-                  }}
-                />
-              </div>
-              <ul className="divide-y divide-gray-50">
-                {checklist.map((item) => (
-                  <li key={item.key} className="py-2">
-                    <label className="flex cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={item.done}
-                        disabled={isPending}
-                        onChange={(e) => handleToggle(item.key, e.target.checked)}
-                      />
-                      <span
-                        className={`text-sm ${
-                          item.done
-                            ? "text-gray-500 line-through"
-                            : "text-gray-800"
-                        }`}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <SectionCard
+            title="Requirements checklist"
+            icon="tasks"
+            headingId="requirements"
+            action={
+              <span className="meta tabular-nums">
+                {doneCount}/{checklist.length} complete
+              </span>
+            }
+          >
+            <div className="meter mb-4" aria-hidden="true">
+              <div
+                className="bg-primary-600"
+                style={{ width: `${(doneCount / Math.max(checklist.length, 1)) * 100}%` }}
+              />
+            </div>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {checklist.map((item) => (
+                <li key={item.key}>
+                  <label className="option-card h-full">
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      disabled={isPending}
+                      onChange={(e) => handleToggle(item.key, e.target.checked)}
+                    />
+                    {item.label}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+
+          <SectionCard
+            title="Essays"
+            icon="essays"
+            headingId="application-essays"
+            count={application.essays.length || undefined}
+          >
+            {application.essays.length === 0 ? (
+              <SectionEmpty>No essays linked to this application yet.</SectionEmpty>
+            ) : (
+              <ul className="row-list">
+                {application.essays.map((essay) => (
+                  <li
+                    key={essay.id}
+                    className="list-row group relative py-3 transition-colors hover:border-primary-300"
+                  >
+                    <div className="min-w-0 flex-1 basis-48">
+                      <Link
+                        href={`/essays/${essay.id}`}
+                        className="font-semibold text-gray-900 after:absolute after:inset-0 after:rounded-xl [overflow-wrap:anywhere] group-hover:text-primary-700"
                       >
-                        {item.label}
-                      </span>
-                    </label>
+                        {essay.title}
+                      </Link>
+                      <p className="meta">
+                        Version {essay.current_version_number} · updated {formatDate(essay.updated_at)}
+                      </p>
+                    </div>
+                    <StatusChip tone={ESSAY_STATUS_TONES[essay.status] ?? "neutral"}>
+                      {ESSAY_STATUS_LABELS[essay.status] ?? humanizeToken(essay.status)}
+                    </StatusChip>
                   </li>
                 ))}
               </ul>
-            </CardContent>
-          </Card>
-
-          {/* Linked essays */}
-          <Card>
-            <CardHeader icon="essays">
-              <h3>Essays</h3>
-            </CardHeader>
-            <CardContent>
-              {application.essays.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  No essays linked to this application yet.
-                </p>
-              ) : (
-                <ul className="divide-y divide-gray-50">
-                  {application.essays.map((essay) => (
-                    <li
-                      key={essay.id}
-                      className="flex items-center justify-between py-2"
-                    >
-                      <div>
-                        <Link
-                          href={`/essays/${essay.id}`}
-                          className="text-sm link"
-                        >
-                          {essay.title}
-                        </Link>
-                        <p className="text-xs text-gray-500">
-                          v{essay.current_version_number} ·{" "}
-                          {formatDate(essay.updated_at)}
-                        </p>
-                      </div>
-                      <StatusChip tone={ESSAY_STATUS_TONES[essay.status] ?? "neutral"}>
-                        {ESSAY_STATUS_LABELS[essay.status] ??
-                          humanizeToken(essay.status)}
-                      </StatusChip>
-                    </li>
+            )}
+            {application.unlinkedEssays.length > 0 && (
+              <div className="mt-5">
+                <label htmlFor="link-essay-select" className="field-label">
+                  Link an existing essay
+                </label>
+                <select
+                  id="link-essay-select"
+                  key={application.unlinkedEssays.length}
+                  onChange={(e) => handleLinkEssay(e.target.value)}
+                  disabled={isPending}
+                  defaultValue=""
+                  className="field"
+                >
+                  <option value="">Select an essay…</option>
+                  {application.unlinkedEssays.map((essay) => (
+                    <option key={essay.id} value={essay.id}>
+                      {essay.title}
+                    </option>
                   ))}
-                </ul>
-              )}
-              {application.unlinkedEssays.length > 0 && (
-                <div className="mt-3 border-t border-gray-100 pt-3">
-                  <label
-                    htmlFor="link-essay-select"
-                    className="field-label"
-                  >
-                    Link an existing essay
-                  </label>
-                  <select
-                    id="link-essay-select"
-                    onChange={(e) => handleLinkEssay(e.target.value)}
-                    disabled={isPending}
-                    defaultValue=""
-                    className="control"
-                  >
-                    <option value="">Select an essay…</option>
-                    {application.unlinkedEssays.map((essay) => (
-                      <option key={essay.id} value={essay.id}>
-                        {essay.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                </select>
+              </div>
+            )}
+          </SectionCard>
 
           {/* Financial aid (fix plan 10.6; in-state basis 11.4) */}
           <AidAwardsCard
@@ -367,163 +409,54 @@ export function ApplicationDetailClient({
           />
         </div>
 
-        <div className="space-y-6">
-          {/* Status */}
-          <Card>
-            <CardHeader icon="stageInProgress">
-              <h3>Status</h3>
-            </CardHeader>
-            <CardContent>
-              <dl className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <dt className="text-gray-500">Stage</dt>
-                  <dd>
-                    <Badge variant="primary">
-                      {STAGE_LABELS[application.stage] ?? application.stage}
-                    </Badge>
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-gray-500">Deadline</dt>
-                  <dd
-                    className={`font-medium ${
-                      overdue ? "text-danger-600" : "text-gray-900"
-                    }`}
-                  >
-                    {application.deadline_at
-                      ? formatCalendarDate(application.deadline_at)
-                      : "—"}
-                  </dd>
-                </div>
-                {application.submitted_at && (
-                  <div className="flex items-center justify-between">
-                    <dt className="text-gray-500">Submitted</dt>
-                    <dd className="font-medium text-gray-900">
-                      {formatDate(application.submitted_at)}
-                    </dd>
-                  </div>
-                )}
-                {application.decision_result && (
-                  <div className="flex items-center justify-between">
-                    <dt className="text-gray-500">Decision</dt>
-                    <dd className="flex items-center gap-2">
-                      <StatusChip
-                        tone={
-                          DECISION_TONES[application.decision_result] ??
-                          "neutral"
-                        }
-                      >
-                        {DECISION_LABELS[application.decision_result] ??
-                          humanizeToken(application.decision_result)}
-                      </StatusChip>
-                      {application.decision_at && (
-                        <span className="text-xs text-gray-500">
-                          {formatCalendarDate(application.decision_at)}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                )}
-                {listRow?.deposit_status && (
-                  <div className="flex items-center justify-between">
-                    <dt className="text-gray-500">Deposit</dt>
-                    <dd className="font-medium text-gray-900">
-                      {DEPOSIT_STATUS_LABELS[listRow.deposit_status] ??
-                        humanizeToken(listRow.deposit_status)}
-                    </dd>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <dt className="text-gray-500">Financial aid</dt>
-                  <dd className="font-medium text-gray-900">
-                    {application.financial_aid_required ? "Required" : "—"}
-                  </dd>
-                </div>
-              </dl>
-              {application.decision_result && (
-                <div className="mt-3 border-t border-gray-100 pt-3">
-                  <Button icon="edit"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => { setDecisionResult(application.decision_result ?? "accepted"); setShowDecision(true); }}
-                  >
-                    Update decision
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* College */}
-          <Card>
-            <CardHeader icon="colleges">
-              <h3>College</h3>
-            </CardHeader>
-            <CardContent>
-              <Link
-                href={`/college-planning/${college?.id ?? ""}`}
-                className="text-sm link"
-              >
-                {college?.name}
-              </Link>
-              <p className="text-xs text-gray-500">
-                {[college?.city, college?.state_region]
-                  .filter(Boolean)
-                  .join(", ")}
-                {college?.application_platform &&
-                  ` · via ${college.application_platform}`}
+        <div className="min-w-0 space-y-6">
+          <SectionCard title="College" icon="colleges" headingId="application-college">
+            <p className="font-semibold text-gray-900">{college?.name}</p>
+            <p className="meta mt-0.5">
+              {[
+                [college?.city, college?.state_region].filter(Boolean).join(", "),
+                college?.application_platform && `via ${college.application_platform}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {listRow && (
+              <p className="meta">
+                On the college list as{" "}
+                {(COLLEGE_LIST_CATEGORY_LABELS[listRow.category] ?? humanizeToken(listRow.category)).toLowerCase()}
               </p>
-              {listRow && (
-                <p className="mt-2 text-xs text-gray-500">
-                  List category:{" "}
-                  <span className="font-medium">
-                    {COLLEGE_LIST_CATEGORY_LABELS[listRow.category] ??
-                      humanizeToken(listRow.category)}
-                  </span>
-                </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {college && (
+                <ArrowLink icon="colleges" href={`/college-planning/${college.id}`}>College profile</ArrowLink>
               )}
               {student && (
-                <ArrowLink
-                  href={`/students/${student.id}/colleges`}
-                  className="mt-2 text-xs"
-                >
-                  View full college list
-                </ArrowLink>
+                <ArrowLink href={`/students/${student.id}/colleges`}>Full college list</ArrowLink>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </SectionCard>
 
-          {/* Supplement workflows */}
-          <Card>
-            <CardHeader>
-              <h3>
-                Supplement Workflow
-              </h3>
-            </CardHeader>
-            <CardContent>
-              {application.supplementWorkflows.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  None yet — add one from the student&apos;s college list to
-                  scaffold supplement drafting against this deadline.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {application.supplementWorkflows.map((wf) => (
-                    <li key={wf.id} className="text-sm text-gray-800">
+          <SectionCard title="Supplement plan" icon="workflows" headingId="application-supplements">
+            {application.supplementWorkflows.length === 0 ? (
+              <SectionEmpty>
+                None yet. Add one from the student&apos;s college list to plan
+                supplement drafts against this deadline.
+              </SectionEmpty>
+            ) : (
+              <ul className="row-list">
+                {application.supplementWorkflows.map((wf) => (
+                  <li key={wf.id} className="list-row">
+                    <span className="min-w-0 flex-1 basis-32 text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">
                       {wf.name}
-                      <StatusChip
-                        tone={WORKFLOW_STATUS_TONES[wf.status] ?? "neutral"}
-                        className="ml-2"
-                      >
-                        {WORKFLOW_STATUS_LABELS[wf.status] ??
-                          humanizeToken(wf.status)}
-                      </StatusChip>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                    </span>
+                    <StatusChip tone={WORKFLOW_STATUS_TONES[wf.status] ?? "neutral"}>
+                      {WORKFLOW_STATUS_LABELS[wf.status] ?? humanizeToken(wf.status)}
+                    </StatusChip>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
         </div>
       </div>
 
@@ -538,6 +471,7 @@ export function ApplicationDetailClient({
             <Alert>{error}</Alert>
           )}
           <Select
+            id="application_type"
             name="application_type"
             label="Application round"
             defaultValue={application.application_type}
@@ -547,6 +481,7 @@ export function ApplicationDetailClient({
             }))}
           />
           <Input
+            id="deadline_at"
             name="deadline_at"
             label="Deadline"
             type="date"
@@ -565,7 +500,7 @@ export function ApplicationDetailClient({
             Financial aid application required (adds FAFSA/CSS to new
             checklists)
           </label>
-          {schedulePreview && <div className="space-y-2 rounded border p-3 text-sm">
+          {schedulePreview && <div className="inset space-y-2 text-sm text-gray-700">
             <p>Confirm the deadline with the college. Accepting saves the application and these open plan dates together. Completed work and manual dates are preserved.</p>
             {!schedulePreview.deadline && <p>No confirmed deadline. Linked dates will be cleared until a deadline is entered.</p>}
             {schedulePreview.changes.length===0 && <p>No linked open dates need updating.</p>}
@@ -598,6 +533,7 @@ export function ApplicationDetailClient({
             <Alert>{error}</Alert>
           )}
           <Select
+            id="decision_result"
             name="decision_result"
             label="Decision"
             defaultValue={application.decision_result ?? "accepted"}
@@ -608,6 +544,7 @@ export function ApplicationDetailClient({
             }))}
           />
           <Input
+            id="decision_at"
             name="decision_at"
             label="Decision date"
             type="date"
@@ -621,7 +558,8 @@ export function ApplicationDetailClient({
           />
           {decisionResult === "accepted" && (
             <Select
-              name="deposit_status"
+              id="deposit_status"
+            name="deposit_status"
               label="Deposit / enrollment"
               defaultValue={listRow?.deposit_status ?? ""}
               options={[...DEPOSIT_STATUS_OPTIONS]}
