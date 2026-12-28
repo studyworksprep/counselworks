@@ -43,10 +43,10 @@ function SectionEditor({ data, sectionKey, entry, onClose, onDirty }: {
         <div className="mt-3 max-h-72 space-y-3 overflow-y-auto">
           {choices.map(source => <label key={strategySourceKey(source)} className="flex items-start gap-3 text-sm">
             <input type="checkbox" name="source_key" value={strategySourceKey(source)} defaultChecked={entry?.evidence.some(ref => strategySourceKey(ref) === strategySourceKey(source)) ?? false} className="mt-1" />
-            <span className="min-w-0"><span className="block font-medium">{source.label}</span><span className="mt-1 block text-xs text-gray-500">{source.sharing}</span><span className="mt-1 block whitespace-pre-wrap text-gray-600">{source.text.slice(0, 240)}{source.text.length > 240 ? "…" : ""}</span></span>
+            <span className="min-w-0"><span className="block font-medium">{source.label}</span><span className="mt-1 block text-xs text-gray-600">{source.sharing}</span><span className="mt-1 block whitespace-pre-wrap text-gray-600">{source.text.slice(0, 240)}{source.text.length > 240 ? "…" : ""}</span></span>
           </label>)}
           {missing.map(ref => <label key={strategySourceKey(ref)} className="flex items-start gap-3 text-sm"><input type="checkbox" name="source_key" value={strategySourceKey(ref)} defaultChecked /><span>Source no longer available — remove this link before saving.</span></label>)}
-          {!choices.length && <p className="text-sm text-gray-500">Saved responses and stories will appear here. You can start with your own notes.</p>}
+          {!choices.length && <p className="text-sm text-gray-600">Saved responses and stories will appear here. You can start with your own notes.</p>}
         </div>
       </details>
       {entry && sectionKey !== "counselor_notes" ? <Select id={`${id}-sharing`} label="Share this section with" name="publication_state" defaultValue={entry.publication_state} options={[{ value: "draft", label: "Counseling team only — draft" }, { value: "shared", label: "Student and counseling team" }]} /> : <>
@@ -94,10 +94,10 @@ export function StrategyBrief({ data, onSource, onDirty, hasUnsaved }: { data: I
           {entry.evidence.length > 0 && <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold text-primary-700">Supporting sources ({entry.evidence.length})</summary><ul className="mt-3 space-y-3">{entry.evidence.map(ref => {
             const source = choices.find(c => strategySourceKey(c) === strategySourceKey(ref));
             return <li key={strategySourceKey(ref)} className="inset text-sm">{source ? <>
-              <Button size="sm" variant="ghost" disabled={hasUnsaved} className="max-w-full whitespace-normal text-left" onClick={() => onSource(ref)}>{source.label}</Button><p className="mt-1 text-xs text-gray-500">{source.sharing}{source.revision !== ref.revision ? " · Updated since linked" : ""}</p>
-            </> : <p className="text-gray-500">Source is no longer available.</p>}</li>;
+              <Button size="sm" variant="ghost" disabled={hasUnsaved} className="max-w-full whitespace-normal text-left" onClick={() => onSource(ref)}>{source.label}</Button><p className="mt-1 text-xs text-gray-600">{source.sharing}{source.revision !== ref.revision ? " · Updated since linked" : ""}</p>
+            </> : <p className="text-gray-600">Source is no longer available.</p>}</li>;
           })}</ul></details>}
-          {entry.publication_state === "shared" && <p className="mt-4 text-xs text-gray-500">Student review: {!current && entry.student_review === "accurate" ? "Review needed after source changes" : entry.student_review === "accurate" ? "Feels accurate" : entry.student_review === "discuss" ? "Discussion requested" : "Awaiting review"}{entry.reviewed_at ? ` · ${new Date(entry.reviewed_at).toLocaleDateString()}` : ""}</p>}
+          {entry.publication_state === "shared" && <p className="mt-4 text-xs text-gray-600">Student review: {!current && entry.student_review === "accurate" ? "Review needed after source changes" : entry.student_review === "accurate" ? "Feels accurate" : entry.student_review === "discuss" ? "Discussion requested" : "Awaiting review"}{entry.reviewed_at ? ` · ${new Date(entry.reviewed_at).toLocaleDateString()}` : ""}</p>}
           {entry.student_note && <div className="mt-3 callout callout-info"><p className="text-xs font-medium text-primary-900">{entry.student_review === "pending" ? "Earlier student feedback" : "Student review note"}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{entry.student_note}</p></div>}
           {data.kind === "student" && <StudentReview key={`${entry.id}:${entry.revision}`} data={data} entry={entry} onDirty={dirty => onDirty(`strategy:${entry.id}`, dirty)} />}
         </>}

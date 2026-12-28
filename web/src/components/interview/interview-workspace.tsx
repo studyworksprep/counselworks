@@ -51,15 +51,15 @@ function BankEditor({data,entry,kind,source,onClose}:{data:InterviewWorkspace;en
    <Textarea id={`${id}-reflection`} label="Why it matters / what changed" name="reflection" maxLength={6000} defaultValue={entry?.reflection??""}/>
    <Input id={`${id}-tags`} label="Themes or interests (separate with commas)" name="tags" maxLength={490} defaultValue={entry?.tags.join(", ")??""}/>
    {kind==="narrative"&&<fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">Supporting stories</legend>
-    <p className="text-xs text-gray-500">Confirm at least one supporting story before confirming a narrative. Share every supporting story before sharing the narrative with family.</p>
+    <p className="text-xs text-gray-600">Confirm at least one supporting story before confirming a narrative. Share every supporting story before sharing the narrative with family.</p>
     {data.entries.filter(e=>e.kind==="story").map(s=><label key={s.id} className="flex items-start gap-2 text-sm"><input type="checkbox" name="story_id" value={s.id} defaultChecked={entry?.story_ids.includes(s.id)??false} className="mt-1"/><span>{s.title} · {REVIEW_LABELS[s.review_state]}</span></label>)}
-    {!data.entries.some(e=>e.kind==="story")&&<p className="text-sm text-gray-500">Add a story first, or save this as an early draft.</p>}
+    {!data.entries.some(e=>e.kind==="story")&&<p className="text-sm text-gray-600">Add a story first, or save this as an early draft.</p>}
    </fieldset>}
    {student?<div className="grid gap-3 sm:grid-cols-2">
     <Select id={`${id}-review`} label="Does this feel accurate?" name="review_state" defaultValue={entry?.review_state??"draft"} options={[{value:"draft",label:"Still a draft"},{value:"confirmed",label:"Yes, this sounds like me"},{value:"revisit",label:"I want to revisit this"}]}/>
     <Select id={`${id}-audience`} label="Who can see this item" name="audience" defaultValue={entry?.audience??"counselor"} options={audienceOptions()}/>
    </div>:<><Hidden name="review_state" value="draft"/><Hidden name="audience" value={entry?.audience??"counselor"}/><p className="callout callout-info">Saved as a draft for the student to review. The student controls confirmation and family sharing. Editing confirmed material asks the student to review it again.</p></>}
-   {(source||entry?.source_excerpt)&&<p className="text-xs text-gray-500">The original response is kept for the student and counseling team. Family sharing includes the story you write here, not that private source text. Later interview edits will not overwrite the saved original.</p>}
+   {(source||entry?.source_excerpt)&&<p className="text-xs text-gray-600">The original response is kept for the student and counseling team. Family sharing includes the story you write here, not that private source text. Later interview edits will not overwrite the saved original.</p>}
   </ActionForm>
  </Modal>;
 }
@@ -73,13 +73,13 @@ function Followups({data,source,onCloseSource}:{data:InterviewWorkspace;source?:
     {source?<><Hidden name="recipient_id" value={source.respondent_user_id}/><p className="text-sm">About {source.question_key} · {data.respondents.find(r=>r.id===source.respondent_user_id)?.name}</p></>:
      <Select id={`${id}-recipient`} label="Who should respond?" name="recipient_id" required options={data.respondents.map(r=>({value:r.id,label:`${r.name} (${r.kind})`}))}/>}
     <Textarea id={`${id}-question`} label="Follow-up question" name="question" required maxLength={3000} placeholder="What happened next? What did you do? Which detail do you remember?"/>
-    <p className="text-xs text-gray-500">Visible to the recipient and counseling team. The recipient chooses whether to share their reply with family.</p>
+    <p className="text-xs text-gray-600">Visible to the recipient and counseling team. The recipient chooses whether to share their reply with family.</p>
    </ActionForm>
   </details>}
   {!data.followups.length&&<SectionEmpty>{data.kind==="staff"?"No follow-up questions yet.":"Questions from your counselor and replies will appear here."}</SectionEmpty>}
   {data.followups.map(f=><details id={`interview-followup-${f.id}`} key={`${f.id}:${f.revision}`} className="list-row block"><summary className="cursor-pointer text-sm font-semibold text-ink-900">{f.question}<StatusChip tone={FOLLOWUP_TONES[f.status]} className="ml-2 align-middle">{FOLLOWUP_LABELS[f.status]}</StatusChip><span className="meta ml-2">{data.respondents.find(r=>r.id===f.recipient_user_id)?.name??"Respondent"}</span></summary>
    <div className="mt-4 space-y-3">
-    <p className="text-xs text-gray-500">{audienceLabel(f.audience)}</p>
+    <p className="text-xs text-gray-600">{audienceLabel(f.audience)}</p>
     {f.source_answer_id&&data.answers.find(a=>a.id===f.source_answer_id)&&<p className="text-xs text-primary-700">About interview response {data.answers.find(a=>a.id===f.source_answer_id)?.question_key}</p>}
     {f.reply&&<p className="whitespace-pre-wrap text-sm text-gray-700">{f.reply}</p>}
     {f.recipient_user_id===data.actorId&&f.status!=="closed"&&<ActionForm action={updateInterviewFollowup} label={f.reply?"Update reply":"Send reply"}>
@@ -108,9 +108,9 @@ function StoryBank({data,onEdit}:{data:InterviewWorkspace;onEdit:(kind:"story"|"
    <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="eyebrow">{entry.kind}</p><h3 className="subsection-title mt-1">{entry.title}</h3><p className="mt-2 flex flex-wrap items-center gap-2"><StatusChip tone={REVIEW_TONES[entry.review_state]}>{REVIEW_LABELS[entry.review_state]}</StatusChip><span className="meta">{entry.audience==="family"?"Family sharing selected":"Student and counseling team"}</span></p></div>{editable&&<Button icon="edit" size="sm" variant="outline" onClick={()=>onEdit(entry.kind,entry)}>Edit {entry.kind}</Button>}</div>
    <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">{entry.body}</p>
    {entry.reflection&&<p className="whitespace-pre-wrap border-l-2 border-primary-200 pl-3 text-sm text-gray-700">{entry.reflection}</p>}
-   {!!entry.tags.length&&<p className="text-xs text-gray-500">Themes: {entry.tags.join(" · ")}</p>}
+   {!!entry.tags.length&&<p className="text-xs text-gray-600">Themes: {entry.tags.join(" · ")}</p>}
    {entry.audience==="family"&&entry.review_state!=="confirmed"&&<p className="callout callout-warning">Hidden from family until the student confirms this version.</p>}
-   {entry.source_excerpt&&<details className="text-sm"><summary className="cursor-pointer text-gray-500">Original response · student and counseling team</summary><p className="mt-2 whitespace-pre-wrap text-gray-600">{entry.source_excerpt}</p></details>}
+   {entry.source_excerpt&&<details className="text-sm"><summary className="cursor-pointer text-gray-600">Original response · student and counseling team</summary><p className="mt-2 whitespace-pre-wrap text-gray-600">{entry.source_excerpt}</p></details>}
    {entry.kind==="narrative"&&<div><p className="meta font-semibold">Supporting stories</p><ul className="mt-1 list-inside list-disc text-sm">{entry.story_ids.map(story=><li key={story}>{data.entries.find(s=>s.id===story)?.title??"Story no longer shared"}</li>)}</ul></div>}
    {entry.kind==="narrative"&&entry.audience==="family"&&entry.story_ids.some(id=>{const s=data.entries.find(s=>s.id===id);return s?.audience!=="family"||s?.review_state!=="confirmed";})&&<p className="callout callout-warning">Hidden from family while a supporting story is not shared and confirmed. Review and share every supporting story to make this narrative visible again.</p>}
    <div className="space-y-3 border-t border-gray-100 pt-3">
@@ -122,8 +122,8 @@ function StoryBank({data,onEdit}:{data:InterviewWorkspace;onEdit:(kind:"story"|"
     {editable&&(data.essays.some(e=>!data.links.some(l=>l.entry_id===entry.id&&l.essay_id===e.id))?<ActionForm action={linkStoryToEssay} label="Link to essay">
      <Hidden name="student_id" value={data.student.id}/><Hidden name="entry_id" value={entry.id}/>
      <Select id={`essay-${entry.id}`} name="essay_id" label="Essay to connect" required options={data.essays.filter(e=>!data.links.some(l=>l.entry_id===entry.id&&l.essay_id===e.id)).map(e=>({value:e.id,label:e.title}))}/>
-     <p className="text-xs text-gray-500">This records reuse without copying writing or changing either audience.</p>
-    </ActionForm>:<p className="text-xs text-gray-500">New essay assignments will be available here to connect.</p>)}
+     <p className="text-xs text-gray-600">This records reuse without copying writing or changing either audience.</p>
+    </ActionForm>:<p className="text-xs text-gray-600">New essay assignments will be available here to connect.</p>)}
    </div>
   </article>)}
  </section>;
@@ -190,12 +190,12 @@ export function InterviewWorkspaceClient({data,initialView="interview"}:{data:In
         follow-up list would only add noise there. */}
     {data.followups.length>0&&followups}
     {fitSummary}
-    {data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-500">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
+    {data.answers.some(a=>a.respondent_user_id!==data.actorId)&&<details className="surface p-5"><summary className="cursor-pointer font-medium">Interview responses shared with your family</summary><div className="mt-4 space-y-5">{data.answers.filter(a=>a.respondent_user_id!==data.actorId).map(a=><div key={a.id} id={`interview-shared-${a.id}`} tabIndex={-1}><p className="text-xs text-gray-600">{data.respondents.find(r=>r.id===a.respondent_user_id)?.name??a.respondent_kind} · {a.question_key}</p><p className="mt-1 text-sm font-medium">{questionFor(a.question_key,a.respondent_kind,a.template_version??1)?.text}</p><p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.answer||ANSWER_LABELS[a.state]}</p></div>)}</div></details>}
    </Conversation>:<>
    <div className="max-w-md"><Select id="interview-respondent" label="Whose interview?" value={respondent} disabled={dirty} onChange={e=>setRespondent(e.target.value)} options={data.respondents.map(r=>({value:r.id,label:`${r.name} — ${r.kind==="student"?"Student interview":"Parent interview"}`}))}/></div>
    {stageNavigation}
    <section className="space-y-4" aria-labelledby="interview-stage-title">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="interview-stage-title" className="section-title">{STAGES[stage-1].title}</h2><p className="mt-1 text-sm text-gray-500">{ownAnswers.filter(a=>stageQuestions.some(q=>q.key===a.question_key)).length} of {stageQuestions.length} questions answered or visited</p></div>{checkpoint&&<p className="text-xs text-gray-500">{reviewed?"Reviewed":"Updated since this review"} · {new Date(checkpoint.reviewed_at).toLocaleDateString()}</p>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="interview-stage-title" className="section-title">{STAGES[stage-1].title}</h2><p className="mt-1 text-sm text-gray-600">{ownAnswers.filter(a=>stageQuestions.some(q=>q.key===a.question_key)).length} of {stageQuestions.length} questions answered or visited</p></div>{checkpoint&&<p className="text-xs text-gray-600">{reviewed?"Reviewed":"Updated since this review"} · {new Date(checkpoint.reviewed_at).toLocaleDateString()}</p>}</div>
     {stage===2&&<Select id="interview-section" label="Explore a section" value={currentSection} disabled={dirty} onChange={e=>setSection(e.target.value)} options={sections.map(s=>({value:s,label:SECTION_LABELS[s]??"Your observations"}))}/>}
     {stage===3&&selectedKind==="student"&&<div className="surface p-5"><h3 className="subsection-title mb-3">Priorities so far</h3><dl className="grid gap-4 sm:grid-cols-2">{[["LIST_PRIORITIES","Top priorities"],["LIST_FIELDS","Fields of study"],["LIST_COST","Cost"],["LIST_DEALBREAKERS","Deal-breakers"]].map(([key,label])=><div key={key}><dt className="field-label">{label}</dt><dd className="mt-1 whitespace-pre-wrap text-sm">{ownAnswers.find(a=>a.question_key===key)?.answer||"Still exploring"}</dd></div>)}</dl><p className="meta mt-4">These are the student’s saved words.</p></div>}
     {shownQuestions.map(q=><AnswerCard key={`${respondent}:${q.key}`} question={q} answer={ownAnswers.find(a=>a.question_key===q.key)} data={data} onStory={a=>setEditor({kind:"story",source:a})} onFollowup={a=>setFollowupSource(a)} hasUnsaved={dirtyKeys.includes(q.key)}/>)}

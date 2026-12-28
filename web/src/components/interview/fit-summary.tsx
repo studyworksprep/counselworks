@@ -42,7 +42,7 @@ export function FitSummary({
       </summary>
       {list.hasAny ? (
         <>
-          <p className="mt-3 text-sm text-gray-500">
+          <p className="mt-3 text-sm text-gray-600">
             The student’s college-list answers and how each one is used.
             Student choices and parent perspectives stay separate; profile fields
             stay as entered.
@@ -55,7 +55,7 @@ export function FitSummary({
                 <li key={key} className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_1fr_auto] sm:gap-4">
                   <span className="font-medium">{questionFor(key, "student")?.text}</span>
                   <span className="whitespace-pre-wrap">{a.answer || answerStatus(a)}</span>
-                  <span className="text-xs text-gray-500 sm:max-w-48">
+                  <span className="text-xs text-gray-600 sm:max-w-48">
                     {a.template_version === 3 ? LIST_USES[key] : "Earlier wording"}
                     <Button variant="ghost" size="sm" onClick={() => onQuestion(a)}>Open</Button>
                   </span>
@@ -66,7 +66,7 @@ export function FitSummary({
         </>
       ) : (
       <>
-      <p className="mt-3 text-sm text-gray-500">
+      <p className="mt-3 text-sm text-gray-600">
         Student choices and parent perspectives stay separate. Profile fields
         stay as entered. Only direct size, setting, state and institution-type
         preferences can affect catalog matching; scenarios never supply a
@@ -98,7 +98,7 @@ export function FitSummary({
               {questionFor(p.questionKey, "student", p.version)?.text}
             </p>
             <p className="mt-1 whitespace-pre-wrap">{p.text}</p>
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs text-gray-600">
               {p.status} · {IMPORTANCE_LABELS[p.importance]} · Source{" "}
               {p.questionKey}, v{p.version}, revision {p.revision}
             </p>
@@ -160,13 +160,13 @@ export function FitSummary({
       {parents.length > 0 && (
         <div className="mt-6">
           <h3 className="subsection-title">Parent perspectives</h3>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-gray-600">
             Compare these in conversation; they do not override student
             preferences or change rankings.
           </p>
           {parents.map((a) => (
             <div key={a.id} className="mt-3 text-sm">
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-600">
                 {
                   data.respondents.find((r) => r.id === a.respondent_user_id)
                     ?.name
@@ -182,7 +182,7 @@ export function FitSummary({
         <h3 className="subsection-title">
           Requested counselor discussions
         </h3>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-gray-600">
           These requests are separate from answer completeness. One discussion
           follow-up is kept for each response.
         </p>
