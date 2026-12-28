@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatCard } from "@/components/cards/stat-card";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
@@ -24,7 +24,7 @@ import {
 } from "@/lib/constants/students";
 import { BADGE_VARIANT_TONES, type StatusTone } from "@/lib/constants/tones";
 import { TONE_FILL } from "@/components/ui/tones";
-import { formatCalendarDate, humanizeToken } from "@/lib/utils";
+import { cn, formatCalendarDate, humanizeToken } from "@/lib/utils";
 import { AGING_BUCKETS } from "@/lib/constants/billing";
 import { formatCents } from "@/lib/agreements/schedule";
 import type {
@@ -122,42 +122,82 @@ interface ReportData {
 }
 
 // ---------------------------------------------------------------------------
-// Simple bar chart component
+// Bars, one per value, longest first
 // ---------------------------------------------------------------------------
 function BarChart({
   data,
   labels,
   colorFn,
+  empty,
 }: {
   data: Record<string, number>;
   labels?: Record<string, string>;
   colorFn?: (key: string) => string;
+  empty: string;
 }) {
   const entries = Object.entries(data).sort((a, b) => b[1] - a[1]);
   const max = Math.max(...entries.map(([, v]) => v), 1);
 
-  if (entries.length === 0) {
-    return <p className="text-sm text-gray-500">No data yet</p>;
-  }
+  if (entries.every(([, value]) => value === 0)) return <SectionEmpty>{empty}</SectionEmpty>;
 
   return (
-    <div className="space-y-2">
+    <ul className="space-y-3">
       {entries.map(([label, value]) => (
-        <div key={label}>
-          <div className="flex items-center justify-between text-xs mb-0.5">
-            <span className="text-gray-700">
-              {labels?.[label] ?? humanizeToken(label)}
-            </span>
-            <span className="font-medium text-gray-900">{value}</span>
+        <li key={label}>
+          <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-gray-700">{labels?.[label] ?? humanizeToken(label)}</span>
+            <span className="font-semibold tabular-nums text-gray-900">{value}</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-gray-100">
-            <div
-              className={`h-2 rounded-full ${colorFn?.(label) ?? "bg-primary-500"}`}
-              style={{ width: `${(value / max) * 100}%` }}
-            />
-          </div>
-        </div>
+          <span className="meter" aria-hidden="true">
+            <span className={colorFn?.(label) ?? "bg-primary-500"} style={{ width: `${(value / max) * 100}%` }} />
+          </span>
+        </li>
       ))}
+    </ul>
+  );
+}
+
+/** One table cell with its column name, which leads the value on a phone. */
+function Cell({
+  label,
+  numeric,
+  title,
+  className,
+  children,
+}: {
+  label: string;
+  numeric?: boolean;
+  /** The row's name: spans the card on a phone. */
+  title?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <td
+      data-label={label}
+      data-column={title ? "title" : undefined}
+      className={cn("py-3 pr-4 text-gray-700", numeric && "text-right tabular-nums", title && "font-semibold text-gray-900", className)}
+    >
+      {children}
+    </td>
+  );
+}
+
+function ReportTable({ columns, children }: { columns: { label: string; numeric?: boolean }[]; children: React.ReactNode }) {
+  return (
+    <div className="phone-table-container relative overflow-x-auto">
+      <table className="data-table task-responsive-table">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column.label} className={cn("whitespace-nowrap pr-4", column.numeric && "text-right")}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
     </div>
   );
 }
@@ -219,8 +259,8 @@ export function ReportsClient({
 
   if (!data) {
     return (
-      <PageShell title="Reports" description="Firm analytics and reporting">
-        <p className="text-gray-500">Unable to load report data.</p>
+      <PageShell title="Reports" description="Where students, applications, decisions and payments stand">
+        <Alert>Reports couldn’t load. Refresh the page to try again.</Alert>
       </PageShell>
     );
   }
@@ -237,22 +277,19 @@ export function ReportsClient({
     (a, b) => a + b,
     0
   );
-  const totalDecisions = Object.values(data.decisionOutcomes).reduce(
-    (a, b) => a + b,
-    0
-  );
+  const filtered = !!(searchParams.get("class_year") || searchParams.get("counselor_id"));
 
   return (
-    <PageShell title="Reports" description="Firm analytics and reporting">
+    <PageShell title="Reports" description="Where students, applications, decisions and payments stand">
       {/* Scoping (fix plan 10.2) */}
-      <div className="mb-6 flex flex-wrap items-center gap-4">
+      <div className="surface mb-6 flex flex-wrap items-center gap-3 px-5 py-3.5 sm:px-6">
         <Select
           aria-label="Filter by class year"
           placeholder="All class years"
           value={searchParams.get("class_year") ?? ""}
           onChange={(e) => setParam("class_year", e.target.value)}
           options={yearOptions}
-          className="w-44"
+          className="w-full sm:w-44"
         />
         <Select
           aria-label="Filter by counselor"
@@ -260,435 +297,283 @@ export function ReportsClient({
           value={searchParams.get("counselor_id") ?? ""}
           onChange={(e) => setParam("counselor_id", e.target.value)}
           options={staff.map((s) => ({ value: s.id, label: s.name }))}
-          className="w-52"
+          className="w-full sm:w-52"
         />
       </div>
 
-      {/* Summary stats */}
-      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard title="Total Students" value={totalStudents} />
-        <StatCard title="Total Applications" value={totalApps} />
-        <StatCard title="Total Tasks" value={totalTasks} />
-        <StatCard title="Conversations" value={data.totalConversations} />
+      <div className="mb-6 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard title="Students" icon="students" value={totalStudents} />
+        <StatCard title="Applications" icon="applications" value={totalApps} />
+        <StatCard title="Tasks" icon="tasks" value={totalTasks} />
+        <StatCard title="Conversations" icon="messages" value={data.totalConversations} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Caseload */}
-        <Card>
-          <CardHeader icon="caseload">
-            <h3>Caseload Summary</h3>
-          </CardHeader>
-          <CardContent>
-            {data.caseload.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                No counselor assignments yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {data.caseload.map((c) => (
-                  <div
-                    key={c.name}
-                    className="flex items-center justify-between"
-                  >
-                    <span className="text-sm text-gray-700">{c.name}</span>
-                    <Badge variant="primary">
-                      {c.count} {c.count === 1 ? "student" : "students"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Applications by Stage */}
-        <Card>
-          <CardHeader>
-            <h3>
-              Application Pipeline
-            </h3>
-          </CardHeader>
-          <CardContent>
-            <BarChart
-              data={data.applicationsByStage}
-              labels={STAGE_LABELS}
-              colorFn={toneFill(STAGE_TONES)}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Decision Outcomes */}
-        <Card>
-          <CardHeader icon="decisions">
-            <h3>Decision Outcomes</h3>
-          </CardHeader>
-          <CardContent>
-            {totalDecisions === 0 ? (
-              <p className="text-sm text-gray-500">
-                No decisions recorded yet.
-              </p>
-            ) : (
-              <BarChart
-                data={data.decisionOutcomes}
-                labels={DECISION_LABELS}
-                colorFn={toneFill(DECISION_TONES)}
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Students by Status */}
-        <Card>
-          <CardHeader icon="students">
-            <h3>Students by Status</h3>
-          </CardHeader>
-          <CardContent>
-            <BarChart
-              data={data.studentsByStatus}
-              labels={STUDENT_STATUS_LABELS}
-              colorFn={toneFill(STUDENT_STATUS_TONES)}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Task Completion */}
-        <Card>
-          <CardHeader icon="tasks">
-            <h3>Task Completion</h3>
-          </CardHeader>
-          <CardContent>
-            <BarChart
-              data={data.tasksByStatus}
-              labels={TASK_STATUS_LABELS}
-              colorFn={toneFill(TASK_STATUS_TONES)}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Communication Activity */}
-        <Card>
-          <CardHeader>
-            <h3>
-              Communication Activity
-            </h3>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col items-center py-4">
-              <p className="text-4xl font-bold text-primary-600">
-                {data.totalConversations}
-              </p>
-              <p className="text-sm text-gray-500 mt-1">
-                total conversation{data.totalConversations !== 1 && "s"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-      {/* Decision roster (fix plan 10.2): where everyone stands */}
-      <Card className="mt-6">
-        <CardHeader icon="decisions">
-          <div className="flex items-center justify-between">
-            <h3>Decision Roster</h3>
-            {roster.length > 0 && (
-              <Button icon="download"
-                size="sm"
-                variant="outline"
-                onClick={() => exportRosterCsv(roster)}
-              >
-                Export CSV
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {roster.length === 0 ? (
-            <p className="text-sm text-gray-500">
-              No decisions recorded in this scope yet.
-            </p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <SectionCard title="Application pipeline" icon="applications" headingId="report-pipeline" className="xl:row-span-2">
+          <BarChart
+            data={data.applicationsByStage}
+            labels={STAGE_LABELS}
+            colorFn={toneFill(STAGE_TONES)}
+            empty="No applications yet."
+          />
+        </SectionCard>
+        <SectionCard title="Caseload" icon="caseload" headingId="report-caseload">
+          {data.caseload.length === 0 ? (
+            <SectionEmpty>No counselor assignments yet.</SectionEmpty>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="data-table">
-                <thead>
-                  <tr className="border-b border-gray-200 eyebrow">
-                    <th className="py-2 pr-3">Student</th>
-                    <th className="py-2 pr-3">Class</th>
-                    <th className="py-2 pr-3">College</th>
-                    <th className="py-2 pr-3">Round</th>
-                    <th className="py-2 pr-3">Decision</th>
-                    <th className="py-2 pr-3">Date</th>
-                    <th className="py-2">Deposit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {roster.map((r, i) => (
-                    <tr key={i} className="border-b border-gray-100">
-                      <td className="py-2 pr-3 font-medium text-gray-900">
-                        {r.student_name}
-                      </td>
-                      <td className="py-2 pr-3 text-gray-600">
-                        {r.graduation_year}
-                      </td>
-                      <td className="py-2 pr-3 text-gray-600">
-                        {r.college_id ? (
-                          <Link
-                            href={`/college-planning/${r.college_id}#admissions-history`}
-                            className="link"
-                            title="Open this college's admission outcomes"
-                          >
-                            {r.college_name}
-                          </Link>
-                        ) : (
-                          r.college_name
-                        )}
-                      </td>
-                      <td className="py-2 pr-3 text-gray-600">
-                        {ROUND_SHORT_LABELS[r.application_type] ??
-                          r.application_type}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <StatusChip
-                          tone={DECISION_TONES[r.decision_result] ?? "neutral"}
-                        >
-                          {DECISION_LABELS[r.decision_result] ??
-                            humanizeToken(r.decision_result)}
-                        </StatusChip>
-                      </td>
-                      <td className="whitespace-nowrap py-2 pr-3 text-gray-600">
-                        {r.decision_at ? formatCalendarDate(r.decision_at) : "—"}
-                      </td>
-                      <td className="py-2 text-gray-600">
-                        {r.deposit_status
-                          ? (DEPOSIT_STATUS_LABELS[r.deposit_status] ??
-                            humanizeToken(r.deposit_status))
-                          : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="row-list">
+              {data.caseload.map((c) => (
+                <li key={c.name} className="list-row">
+                  <span className="text-sm font-semibold text-gray-900">{c.name}</span>
+                  <span className="text-sm tabular-nums text-gray-700">
+                    {c.count} {c.count === 1 ? "student" : "students"}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-        </CardContent>
-      </Card>
+        </SectionCard>
+        <SectionCard title="Decision outcomes" icon="decisions" headingId="report-decisions">
+          <BarChart
+            data={data.decisionOutcomes}
+            labels={DECISION_LABELS}
+            colorFn={toneFill(DECISION_TONES)}
+            empty="No decisions recorded yet."
+          />
+        </SectionCard>
+        <SectionCard title="Students by status" icon="students" headingId="report-students">
+          <BarChart
+            data={data.studentsByStatus}
+            labels={STUDENT_STATUS_LABELS}
+            colorFn={toneFill(STUDENT_STATUS_TONES)}
+            empty="No students yet."
+          />
+        </SectionCard>
+        <SectionCard title="Tasks by status" icon="tasks" headingId="report-tasks">
+          <BarChart
+            data={data.tasksByStatus}
+            labels={TASK_STATUS_LABELS}
+            colorFn={toneFill(TASK_STATUS_TONES)}
+            empty="No tasks yet."
+          />
+        </SectionCard>
+      </div>
+
+      {/* Decision roster (fix plan 10.2): where everyone stands */}
+      <SectionCard
+        title="Decision roster"
+        icon="decisions"
+        headingId="decision-roster"
+        className="mt-6"
+        count={roster.length || undefined}
+        action={
+          roster.length > 0 && (
+            <Button icon="download" size="sm" variant="outline" onClick={() => exportRosterCsv(roster)}>
+              Export CSV
+            </Button>
+          )
+        }
+      >
+        {roster.length === 0 ? (
+          <SectionEmpty>{filtered ? "No decisions for these filters." : "No decisions recorded yet."}</SectionEmpty>
+        ) : (
+          <ReportTable
+            columns={["Student", "Class", "College", "Round", "Decision", "Date", "Deposit"].map((label) => ({ label }))}
+          >
+            {roster.map((r, i) => (
+              <tr key={i}>
+                <Cell label="Student" title>
+                  <Link href={`/students/${r.student_id}`} className="hover:text-primary-700 hover:underline">
+                    {r.student_name}
+                  </Link>
+                </Cell>
+                <Cell label="Class">{r.graduation_year}</Cell>
+                <Cell label="College">
+                  {r.college_id ? (
+                    <Link
+                      href={`/college-planning/${r.college_id}#admissions-history`}
+                      className="link"
+                      title="Open this college's admission outcomes"
+                    >
+                      {r.college_name}
+                    </Link>
+                  ) : (
+                    r.college_name
+                  )}
+                </Cell>
+                <Cell label="Round">{ROUND_SHORT_LABELS[r.application_type] ?? humanizeToken(r.application_type)}</Cell>
+                <Cell label="Decision">
+                  <StatusChip tone={DECISION_TONES[r.decision_result] ?? "neutral"}>
+                    {DECISION_LABELS[r.decision_result] ?? humanizeToken(r.decision_result)}
+                  </StatusChip>
+                </Cell>
+                <Cell label="Date" className="whitespace-nowrap">
+                  {r.decision_at ? formatCalendarDate(r.decision_at) : "—"}
+                </Cell>
+                <Cell label="Deposit">
+                  {r.deposit_status ? (DEPOSIT_STATUS_LABELS[r.deposit_status] ?? humanizeToken(r.deposit_status)) : "—"}
+                </Cell>
+              </tr>
+            ))}
+          </ReportTable>
+        )}
+      </SectionCard>
 
       {/* List balance (fix plan 10.8): reach/target/likely across students */}
-      <Card className="mt-6">
-        <CardHeader icon="colleges">
-          <h3>College List Balance</h3>
-          <p className="mt-0.5 text-sm text-gray-500">
-            Reach / target / likely mix per active student, classified from
-            acceptance rates and test-score position.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {listBalance.length === 0 ? (
-            <p className="text-sm text-gray-500">No active students.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="data-table">
-                <thead>
-                  <tr className="border-b border-gray-200 eyebrow">
-                    <th className="py-2 pr-3">Student</th>
-                    <th className="py-2 pr-3">Class</th>
-                    <th className="py-2 pr-3 text-right">List</th>
-                    <th className="py-2 pr-3 text-right">Reach</th>
-                    <th className="py-2 pr-3 text-right">Target</th>
-                    <th className="py-2 pr-3 text-right">Likely</th>
-                    <th className="py-2">Flags</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {listBalance.map((r) => (
-                    <tr key={r.student_id} className="border-b border-gray-100">
-                      <td className="py-2 pr-3 font-medium text-gray-900">
-                        {r.student_name}
-                      </td>
-                      <td className="py-2 pr-3 text-gray-600">
-                        {r.graduation_year}
-                      </td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-gray-600">
-                        {r.list_size}
-                      </td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-danger-600">
-                        {r.balance.reach}
-                      </td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-primary-600">
-                        {r.balance.target}
-                      </td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-success-700">
-                        {r.balance.likely}
-                      </td>
-                      <td className="py-2">
-                        {r.list_size === 0 ? (
-                          <Badge variant="warning">Empty list</Badge>
-                        ) : r.balance.warnings.length > 0 ? (
-                          <span className="flex flex-wrap gap-1">
-                            {r.balance.warnings.map((w) => (
-                              <Badge key={w} variant="warning">
-                                {w}
-                              </Badge>
-                            ))}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-gray-500">
-                            Balanced
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <SectionCard title="College list balance" icon="colleges" headingId="list-balance" className="mt-6">
+        <p className="mb-4 text-sm text-gray-600">
+          Each active student&apos;s mix of reach, target and likely colleges, judged from acceptance rates and test scores.
+        </p>
+        {listBalance.length === 0 ? (
+          <SectionEmpty>{filtered ? "No active students for these filters." : "No active students yet."}</SectionEmpty>
+        ) : (
+          <ReportTable
+            columns={[
+              { label: "Student" },
+              { label: "Class" },
+              { label: "On the list", numeric: true },
+              { label: "Reach", numeric: true },
+              { label: "Target", numeric: true },
+              { label: "Likely", numeric: true },
+              { label: "Balance" },
+            ]}
+          >
+            {listBalance.map((r) => (
+              <tr key={r.student_id}>
+                <Cell label="Student" title>
+                  <Link href={`/students/${r.student_id}/colleges`} className="hover:text-primary-700 hover:underline">
+                    {r.student_name}
+                  </Link>
+                </Cell>
+                <Cell label="Class">{r.graduation_year}</Cell>
+                <Cell label="On the list" numeric>{r.list_size}</Cell>
+                <Cell label="Reach" numeric>{r.balance.reach}</Cell>
+                <Cell label="Target" numeric>{r.balance.target}</Cell>
+                <Cell label="Likely" numeric>{r.balance.likely}</Cell>
+                <Cell label="Balance">
+                  {r.list_size === 0 ? (
+                    <StatusChip tone="neutral">Empty list</StatusChip>
+                  ) : r.balance.warnings.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {r.balance.warnings.map((w) => (
+                        <StatusChip key={w} tone="attention">
+                          {w}
+                        </StatusChip>
+                      ))}
+                    </span>
+                  ) : (
+                    <StatusChip tone="done">Balanced</StatusChip>
+                  )}
+                </Cell>
+              </tr>
+            ))}
+          </ReportTable>
+        )}
+      </SectionCard>
 
       {/* Accounts receivable (fix plan 12.6): who owes what, aged */}
       {receivables && (
-        <Card className="mt-6">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3>
-                  Accounts Receivable
-                </h3>
-                <p className="mt-0.5 text-sm text-gray-500">
-                  Open engagement invoices per household, aged by days past
-                  due as of {receivables.as_of}. Overdue households are
-                  reminded automatically.
-                </p>
+        <SectionCard
+          title="Accounts receivable"
+          icon="billing"
+          headingId="receivables"
+          className="mt-6"
+          action={
+            receivables.families.length > 0 && (
+              <Button
+                icon="download"
+                size="sm"
+                variant="outline"
+                onClick={() => exportReceivablesCsv(receivables.families, receivables.as_of)}
+              >
+                Export CSV
+              </Button>
+            )
+          }
+        >
+          <p className="mb-4 text-sm text-gray-600">
+            Open invoices per family, grouped by days past due as of {formatCalendarDate(receivables.as_of)}. Overdue
+            families are reminded automatically.
+          </p>
+          {receivables.families.length === 0 ? (
+            <SectionEmpty>
+              {filtered
+                ? "No invoices for these filters."
+                : "No invoices yet. They are created when an agreement with fee terms is fully executed."}
+            </SectionEmpty>
+          ) : (
+            <>
+              <div className="mb-6 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                <StatCard
+                  title="Open balance"
+                  icon="billing"
+                  value={formatCents(receivables.totals.open_cents)}
+                  subtitle={`${receivables.totals.open_count} open invoice${receivables.totals.open_count === 1 ? "" : "s"}`}
+                />
+                <StatCard
+                  title="Overdue"
+                  icon="due"
+                  tone={receivables.totals.overdue_cents > 0 ? "rose" : "slate"}
+                  value={formatCents(receivables.totals.overdue_cents)}
+                  subtitle={`${receivables.totals.overdue_count} overdue invoice${receivables.totals.overdue_count === 1 ? "" : "s"}`}
+                />
+                <StatCard
+                  title="Collected"
+                  icon="check"
+                  tone="emerald"
+                  value={formatCents(receivables.totals.paid_cents)}
+                  subtitle="Paid to date"
+                />
+                <StatCard
+                  title="Families billed"
+                  icon="families"
+                  value={receivables.families.length}
+                  subtitle={`${receivables.families.filter((f) => f.overdue_count > 0).length} overdue`}
+                />
               </div>
-              {receivables.families.length > 0 && (
-                <Button icon="download"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    exportReceivablesCsv(
-                      receivables.families,
-                      receivables.as_of
-                    )
-                  }
-                >
-                  Export CSV
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {receivables.families.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                No invoices in this scope yet. Invoices are generated when an
-                agreement with fee terms is fully executed.
-              </p>
-            ) : (
-              <>
-                <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-                  <StatCard
-                    title="Open balance"
-                    value={formatCents(receivables.totals.open_cents)}
-                    subtitle={`${receivables.totals.open_count} open invoice${
-                      receivables.totals.open_count === 1 ? "" : "s"
-                    }`}
-                  />
-                  <StatCard
-                    title="Overdue"
-                    value={formatCents(receivables.totals.overdue_cents)}
-                    subtitle={`${receivables.totals.overdue_count} overdue invoice${
-                      receivables.totals.overdue_count === 1 ? "" : "s"
-                    }`}
-                    className={
-                      receivables.totals.overdue_cents > 0
-                        ? "border-danger-200"
-                        : undefined
-                    }
-                  />
-                  <StatCard
-                    title="Collected"
-                    value={formatCents(receivables.totals.paid_cents)}
-                    subtitle="paid to date"
-                  />
-                  <StatCard
-                    title="Households billed"
-                    value={receivables.families.length}
-                    subtitle={`${
-                      receivables.families.filter((f) => f.overdue_count > 0)
-                        .length
-                    } overdue`}
-                  />
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="data-table">
-                    <thead>
-                      <tr className="border-b border-gray-200 eyebrow">
-                        <th className="py-2 pr-3">Family</th>
-                        <th className="py-2 pr-3 text-right">Open</th>
-                        <th className="py-2 pr-3 text-right">Overdue</th>
-                        {AGING_BUCKETS.map((b) => (
-                          <th key={b.value} className="py-2 pr-3 text-right">
-                            {b.label}
-                          </th>
-                        ))}
-                        <th className="py-2 pr-3 text-right">Paid</th>
-                        <th className="py-2">Last payment</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {receivables.families.map((r) => (
-                        <tr
-                          key={r.family_id}
-                          className="border-b border-gray-100"
-                        >
-                          <td className="py-2 pr-3 font-medium text-gray-900">
-                            <Link
-                              href={`/families/${r.family_id}/billing`}
-                              className="hover:text-primary-600"
-                            >
-                              {r.household_name}
-                            </Link>
-                            {r.oldest_overdue_days > 0 && (
-                              <Badge variant="danger" className="ml-2">
-                                {r.oldest_overdue_days}d past due
-                              </Badge>
-                            )}
-                          </td>
-                          <td className="py-2 pr-3 text-right tabular-nums text-gray-900">
-                            {formatCents(r.open_cents)}
-                          </td>
-                          <td
-                            className={`py-2 pr-3 text-right tabular-nums ${
-                              r.overdue_cents > 0
-                                ? "font-semibold text-danger-600"
-                                : "text-gray-500"
-                            }`}
-                          >
-                            {formatCents(r.overdue_cents)}
-                          </td>
-                          {AGING_BUCKETS.map((b) => (
-                            <td
-                              key={b.value}
-                              className="py-2 pr-3 text-right tabular-nums text-gray-600"
-                            >
-                              {r.aging[b.value] > 0
-                                ? formatCents(r.aging[b.value])
-                                : "—"}
-                            </td>
-                          ))}
-                          <td className="py-2 pr-3 text-right tabular-nums text-success-700">
-                            {formatCents(r.paid_cents)}
-                          </td>
-                          <td className="py-2 text-gray-600">
-                            {r.last_paid_at ? r.last_paid_at.slice(0, 10) : "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+              <ReportTable
+                columns={[
+                  { label: "Family" },
+                  { label: "Open", numeric: true },
+                  { label: "Overdue", numeric: true },
+                  ...AGING_BUCKETS.map((b) => ({ label: b.label, numeric: true })),
+                  { label: "Paid", numeric: true },
+                  { label: "Last payment" },
+                ]}
+              >
+                {receivables.families.map((r) => (
+                  <tr key={r.family_id}>
+                    <Cell label="Family" title>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <Link href={`/families/${r.family_id}/billing`} className="hover:text-primary-700 hover:underline">
+                          {r.household_name}
+                        </Link>
+                        {r.oldest_overdue_days > 0 && (
+                          <StatusChip tone="problem">
+                            {r.oldest_overdue_days} day{r.oldest_overdue_days === 1 ? "" : "s"} past due
+                          </StatusChip>
+                        )}
+                      </span>
+                    </Cell>
+                    <Cell label="Open" numeric>{formatCents(r.open_cents)}</Cell>
+                    <Cell label="Overdue" numeric className={r.overdue_cents > 0 ? "font-semibold text-danger-700" : undefined}>
+                      {formatCents(r.overdue_cents)}
+                    </Cell>
+                    {AGING_BUCKETS.map((b) => (
+                      <Cell key={b.value} label={b.label} numeric>
+                        {r.aging[b.value] > 0 ? formatCents(r.aging[b.value]) : "—"}
+                      </Cell>
+                    ))}
+                    <Cell label="Paid" numeric>{formatCents(r.paid_cents)}</Cell>
+                    <Cell label="Last payment" className="whitespace-nowrap">
+                      {r.last_paid_at ? formatCalendarDate(r.last_paid_at.slice(0, 10)) : "—"}
+                    </Cell>
+                  </tr>
+                ))}
+              </ReportTable>
+            </>
+          )}
+        </SectionCard>
       )}
     </PageShell>
   );

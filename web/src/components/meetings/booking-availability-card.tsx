@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { updateBookingSettings } from "@/lib/actions/booking";
@@ -85,21 +85,17 @@ export function BookingAvailabilityCard({
   }
 
   return (
-    <Card>
-      <CardHeader icon="schedule">
-        <h3>Booking Availability</h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Booking availability" icon="schedule" headingId="booking-availability">
+        <p className="mb-4 text-sm text-gray-600">
           Let the families of your assigned students book time with you from
           their portal. Slots come from the weekly hours below minus your
           existing meetings, and each booking lands on your calendar as a
           family-visible meeting.
         </p>
-      </CardHeader>
-      <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <Alert>{error}</Alert>}
 
-          <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+          <label className="option-card font-medium">
             <input
               type="checkbox"
               name="enabled"
@@ -183,8 +179,8 @@ export function BookingAvailabilityCard({
           </div>
 
           <fieldset>
-            <legend className="mb-2 text-xs font-medium text-gray-500">Weekly hours</legend>
-            <div className="space-y-2">
+            <legend className="field-label">Weekly hours</legend>
+            <div className="divide-y divide-gray-100">
               {WEEKDAY_LABELS.map((label, d) => (
                 <WeekdayRow key={d} weekday={d} label={label} window={byWeekday.get(d) ?? null} />
               ))}
@@ -195,11 +191,10 @@ export function BookingAvailabilityCard({
             <Button type="submit" loading={isPending}>
               Save Availability
             </Button>
-            {saved && <span className="text-sm text-success-700">Saved</span>}
+            {saved && <span role="status" className="text-sm font-medium text-success-700">Saved</span>}
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -214,8 +209,8 @@ function WeekdayRow({
 }) {
   const [on, setOn] = useState(window !== null);
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label className="flex w-32 items-center gap-2 text-gray-700">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-sm">
+      <label className="flex w-full items-center gap-2 text-gray-700 sm:w-32">
         <input
           type="checkbox"
           name={`weekday_${weekday}_enabled`}
@@ -230,16 +225,16 @@ function WeekdayRow({
         aria-label={`${label} start`}
         defaultValue={window ? minutesToTime(window.start_minute) : DEFAULT_WINDOW.start}
         disabled={!on}
-        className="control px-2 py-1"
+        className="control disabled:opacity-60"
       />
-      <span className="text-gray-500">to</span>
+      <span className="text-gray-600">to</span>
       <input
         type="time"
         name={`weekday_${weekday}_end`}
         aria-label={`${label} end`}
         defaultValue={window ? minutesToTime(window.end_minute) : DEFAULT_WINDOW.end}
         disabled={!on}
-        className="control px-2 py-1"
+        className="control disabled:opacity-60"
       />
     </div>
   );

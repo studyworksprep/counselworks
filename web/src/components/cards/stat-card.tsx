@@ -61,9 +61,9 @@ export function StatCard({
       </div>
       <p
         className={cn(
-          "mt-2 font-bold leading-none tracking-tight",
+          "mt-2 font-bold tracking-tight",
           // A date or an amount of money would break mid-figure on a phone.
-          String(value).length > 7 ? "text-2xl leading-none sm:text-[2rem] sm:leading-none" : "text-[2rem]",
+          String(value).length > 7 ? "text-xl leading-none sm:text-[2rem] sm:leading-none" : "text-[2rem] leading-none",
           resolved ? TONE_TEXT[resolved] : "text-ink-900"
         )}
       >

@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { updateCatalogAutoApproval } from "@/lib/actions/college-discrepancies";
 import { CATALOG_EFFECTS, CATALOG_FIELDS, CATALOG_TYPE_LABELS } from "@/lib/constants/catalog-review";
 
@@ -36,19 +36,15 @@ export function CatalogAutoApprovalCard({ types }: { types: string[] }) {
 
   return (
     <div id="catalog-review" className="scroll-mt-6">
-    <Card>
-      <CardHeader icon="catalog">
-        <h3>Catalog Auto-Approval</h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Catalog auto-approval" icon="catalog" headingId="catalog-auto-approval">
+        <p className="mb-4 text-sm text-gray-600">
           Checked types are applied as soon as a Scorecard ingest finds them.
           Everything else, including possible duplicates, waits in{" "}
-          <Link href="/colleges/discrepancies" className="font-medium text-primary-700 underline">
+          <Link href="/colleges/discrepancies" className="link">
             Catalog review
           </Link>
           . Suggestions already waiting there are not affected.
         </p>
-      </CardHeader>
-      <CardContent>
         <form onSubmit={handleSubmit} onChange={() => setSaved(false)} className="space-y-4">
           {error && <Alert>{error}</Alert>}
           <table className="w-full table-fixed text-sm">
@@ -92,11 +88,10 @@ export function CatalogAutoApprovalCard({ types }: { types: string[] }) {
             <Button type="submit" size="sm" loading={isPending}>
               Save
             </Button>
-            {saved && <span role="status" className="text-sm text-success-700">Saved</span>}
+            {saved && <span role="status" className="text-sm font-medium text-success-700">Saved</span>}
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </SectionCard>
     </div>
   );
 }

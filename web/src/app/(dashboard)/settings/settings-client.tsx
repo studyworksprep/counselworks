@@ -5,11 +5,12 @@ import { AGREEMENT_PLACEHOLDERS } from "@/lib/agreements/render";
 import { useState, useTransition } from "react";
 import { format, parseISO } from "date-fns";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import { useRouter } from "next/navigation";
@@ -42,6 +43,7 @@ import type { BookingSettingsRow, BookingWindowRow } from "@/lib/db/queries";
 import { CalendarFeedCard } from "@/components/calendar/feed-card";
 import type { NotificationPrefs } from "@/lib/notifications/prefs";
 import { Textarea } from "@/components/ui/textarea";
+import { humanizeToken } from "@/lib/utils";
 
 interface AgreementTemplateRow {
   id: string;
@@ -79,19 +81,11 @@ interface FirmData {
 
 const ADMIN_ROLES = new Set(["firm_owner", "firm_admin"]);
 
-const roleVariant: Record<string, "primary" | "warning" | "default"> = {
-  firm_owner: "primary",
-  admin: "warning",
-  counselor: "default",
-  essay_coach: "default",
-  tutor: "default",
-};
-
 // ---------------------------------------------------------------------------
 // Profile Section
 // ---------------------------------------------------------------------------
 function ProfileSection({ firm }: { firm: FirmData["firm"] }) {
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ error?: string; saved?: true } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -100,44 +94,36 @@ function ProfileSection({ firm }: { firm: FirmData["firm"] }) {
     const formData = new FormData(e.currentTarget);
     startTransition(async () => {
       const result = await updateFirmProfile(formData);
-      setMessage(result.error ?? "Saved successfully");
+      setMessage(result.error ? { error: result.error } : { saved: true });
     });
   }
 
   return (
-    <Card>
-      <CardHeader icon="firm">
-        <h3>Firm Profile</h3>
-      </CardHeader>
-      <CardContent>
+    <SectionCard title="Firm Profile" icon="firm" headingId="firm-profile">
         <form onSubmit={handleSubmit} className="space-y-4">
-          {message && (
-            <Alert variant={message.includes("error") || message.includes("Failed") ? "error" : "success"}>
-              {message}
-            </Alert>
-          )}
+          {message && <Alert variant={message.error ? "error" : "success"}>{message.error ?? "Saved"}</Alert>}
           <Input
+            id="profile-name"
             name="name"
             label="Firm Name"
             defaultValue={firm?.name ?? ""}
             required
           />
-          <div>
-            <label className="field-label">
-              Slug
-            </label>
-            <p className="text-sm text-gray-500">{firm?.slug}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Badge variant="primary">{firm?.plan_type ?? "free"}</Badge>
-            <Badge variant="default">{firm?.status ?? "active"}</Badge>
-          </div>
+          <dl className="detail-grid">
+            <div>
+              <dt>Short name</dt>
+              <dd>{firm?.slug ?? "—"}</dd>
+            </div>
+            <div>
+              <dt>Plan</dt>
+              <dd>{humanizeToken(firm?.plan_type ?? "free")}</dd>
+            </div>
+          </dl>
           <Button type="submit" loading={isPending}>
             Save Changes
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -195,14 +181,15 @@ function InviteStaffModal({
           <Alert variant="success">Staff member added successfully!</Alert>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Input name="first_name" label="First Name" placeholder="Jane" required />
-          <Input name="last_name" label="Last Name" placeholder="Smith" required />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input id="invitestaff-first_name" name="first_name" label="First Name" placeholder="Jane" required />
+          <Input id="invitestaff-last_name" name="last_name" label="Last Name" placeholder="Smith" required />
         </div>
 
-        <Input name="email" label="Email" type="email" placeholder="jane@example.com" required />
+        <Input id="invitestaff-email" name="email" label="Email" type="email" placeholder="jane@example.com" required />
 
         <Select
+          id="invitestaff-role"
           name="role"
           label="Role"
           required
@@ -230,6 +217,7 @@ function InviteStaffModal({
 // ---------------------------------------------------------------------------
 function StaffSection({ members, role }: { members: FirmData["members"]; role: string }) {
   const isOwner = role === "firm_owner";
+  const confirmDialog = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [showInvite, setShowInvite] = useState(false);
@@ -241,9 +229,19 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
     });
   }
 
-  function handleRemove(membershipId: string) {
+  async function handleRemove(member: FirmData["members"][number]) {
+    if (
+      !(await confirmDialog({
+        title: `Remove ${member.name} from the firm?`,
+        body: "They lose access to CounselWorks. Their past work stays.",
+        destructive: true,
+        confirmLabel: "Remove",
+      }))
+    ) {
+      return;
+    }
     startTransition(async () => {
-      const result = await removeMember(membershipId);
+      const result = await removeMember(member.id);
       setError(result.error ?? null);
     });
   }
@@ -251,85 +249,70 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
   const activeMembers = members.filter(isActiveStaffMember);
 
   return (
-    <Card>
-      <CardHeader icon="assign">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3>Staff Management</h3>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-500">
-              {activeMembers.length} member{activeMembers.length !== 1 && "s"}
-            </span>
-            <Button icon="add" size="sm" onClick={() => setShowInvite(true)}>
-              Add Staff
-            </Button>
-          </div>
+    <SectionCard
+      title="Staff Management"
+      icon="assign"
+      headingId="staff-management"
+      action={
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-600">{`${activeMembers.length} member${activeMembers.length === 1 ? "" : "s"}`}</span>
+          <Button icon="add" size="sm" onClick={() => setShowInvite(true)}>
+            Add Staff
+          </Button>
         </div>
-      </CardHeader>
-      <CardContent>
-        {error && <Alert>{error}</Alert>}
+      }
+    >
+        {error && <Alert className="mb-3">{error}</Alert>}
         {activeMembers.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No staff members yet. Add your first team member to get started.
-          </p>
+          <SectionEmpty>No staff members yet.</SectionEmpty>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <ul className="row-list">
             {activeMembers.map((m) => (
-              <div
-                key={m.id}
-                className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900">{m.name}</p>
-                  <p className="break-all text-xs text-gray-500">{m.email}</p>
-                  {m.joined_at && (
-                    <p className="text-xs text-gray-500">
-                      Joined {format(parseISO(m.joined_at), "MMM d, yyyy")}
-                    </p>
-                  )}
+              <li key={m.id} className="list-row">
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="text-sm font-semibold text-gray-900">{m.name}</p>
+                  <p className="meta break-all">{m.email}</p>
+                  {m.joined_at && <p className="meta">Joined {format(parseISO(m.joined_at), "MMM d, yyyy")}</p>}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {isOwner && isStaffRole(m.role) ? (
                     <select
                       aria-label={`Role for ${m.name}`}
                       value={m.role}
                       disabled={isPending}
                       onChange={(e) => handleRoleChange(m.id, e.target.value)}
-                      className="control px-2 py-1 text-xs"
+                      className="control"
                     >
                       {STAFF_ROLE_LIST.map((staffRole) => (
                         <option key={staffRole} value={staffRole}>{staffRoleLabel(staffRole)}</option>
                       ))}
                     </select>
                   ) : (
-                    <Badge variant={roleVariant[m.role] ?? "default"}>
-                      {staffRoleLabel(m.role)}
-                    </Badge>
+                    <span className="text-sm text-gray-700">{staffRoleLabel(m.role)}</span>
                   )}
                   {isOwner && (
                     <Button
                       size="sm"
                       variant="ghost"
                       icon="delete"
-                      className="px-2 py-1 text-xs"
                       disabled={isPending}
                       aria-label={`Remove ${m.name}`}
-                      onClick={() => handleRemove(m.id)}
+                      onClick={() => handleRemove(m)}
                     >
                       Remove
                     </Button>
                   )}
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </CardContent>
 
       <InviteStaffModal
         open={showInvite}
         onClose={() => setShowInvite(false)}
       />
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -337,7 +320,7 @@ function StaffSection({ members, role }: { members: FirmData["members"]; role: s
 // Branding Section
 // ---------------------------------------------------------------------------
 function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ error?: string; saved?: true } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -346,45 +329,38 @@ function BrandingSection({ settings }: { settings: FirmData["settings"] }) {
     const formData = new FormData(e.currentTarget);
     startTransition(async () => {
       const result = await updateBranding(formData);
-      setMessage(result.error ?? "Saved successfully");
+      setMessage(result.error ? { error: result.error } : { saved: true });
     });
   }
 
   return (
-    <Card>
-      <CardHeader icon="adjust">
-        <h3>Branding</h3>
-      </CardHeader>
-      <CardContent>
+    <SectionCard title="Branding" icon="adjust" headingId="branding">
         <form onSubmit={handleSubmit} className="space-y-4">
-          {message && (
-            <Alert variant={message.includes("error") || message.includes("Failed") ? "error" : "success"}>
-              {message}
-            </Alert>
-          )}
+          {message && <Alert variant={message.error ? "error" : "success"}>{message.error ?? "Saved"}</Alert>}
           <Input
+            id="branding-logo_url"
             name="logo_url"
             label="Logo URL"
             placeholder="https://..."
             defaultValue={settings?.branding_logo_url ?? ""}
           />
           <div>
-            <label className="field-label">
+            <label htmlFor="branding-color" className="field-label">
               Primary Color
             </label>
             <input
+              id="branding-color"
               name="primary_color"
               type="color"
               defaultValue={settings?.primary_color ?? "#2563eb"}
               className="control h-10 w-20 cursor-pointer p-1"
             />
           </div>
-          <Button icon="edit" type="submit" loading={isPending}>
+          <Button type="submit" loading={isPending}>
             Update Branding
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -421,23 +397,17 @@ function DeadlineDefaultsSection({
   }
 
   return (
-    <Card>
-      <CardHeader icon="due">
-        <h3>
-          Application Deadline Defaults
-        </h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Application Deadline Defaults" icon="due" headingId="application-deadline-defaults">
+        <p className="mb-4 text-sm text-gray-600">
           Applications created without an explicit deadline anchor to these
           month/day defaults for the student&apos;s class year. Every date
           stays editable per application.
         </p>
-      </CardHeader>
-      <CardContent>
         <form onSubmit={handleSubmit} className="space-y-3">
           {error && (
             <Alert>{error}</Alert>
           )}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 min-[26rem]:grid-cols-2 sm:grid-cols-3">
             {APPLICATION_ROUNDS.map((round) => {
               const current =
                 overrides[round.value] ??
@@ -445,9 +415,7 @@ function DeadlineDefaultsSection({
                 null;
               return (
                 <div key={round.value}>
-                  <label className="field-label">
-                    {round.label}
-                  </label>
+                  <p className="field-label">{round.label}</p>
                   <div className="flex items-center gap-1">
                     <input
                       type="number"
@@ -457,7 +425,7 @@ function DeadlineDefaultsSection({
                       defaultValue={current?.month ?? ""}
                       placeholder="MM"
                       aria-label={`${round.label} month`}
-                      className="control w-16 px-2 py-1.5"
+                      className="control w-16"
                     />
                     <span className="text-gray-500">/</span>
                     <input
@@ -468,7 +436,7 @@ function DeadlineDefaultsSection({
                       defaultValue={current?.day ?? ""}
                       placeholder="DD"
                       aria-label={`${round.label} day`}
-                      className="control w-16 px-2 py-1.5"
+                      className="control w-16"
                     />
                   </div>
                 </div>
@@ -480,12 +448,11 @@ function DeadlineDefaultsSection({
               Save Defaults
             </Button>
             {saved && (
-              <span className="text-sm text-success-700">Saved</span>
+              <span role="status" className="text-sm font-medium text-success-700">Saved</span>
             )}
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -529,24 +496,21 @@ function StripePaymentsSection({ status }: { status: StripeSectionStatus }) {
   const active = state === "active";
 
   return (
-    <Card>
-      <CardHeader icon="billing">
-        <h3>Payments</h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Payments" icon="billing" headingId="payments">
+        <p className="mb-4 text-sm text-gray-600">
           Families pay their engagement invoices to your firm&apos;s own
           Stripe account — your firm is the merchant of record and your name
           appears on their card statement.
         </p>
-      </CardHeader>
-      <CardContent className="space-y-3">
+        <div className="space-y-3">
         {error && <Alert>{error}</Alert>}
         {status.kind === "unavailable" ? (
-          <p className="text-sm text-gray-500">
+          <p className="inset text-sm text-gray-600">
             Payment status is temporarily unavailable — refresh to retry.
           </p>
         ) : active ? (
           <div className="flex items-center gap-2">
-            <Badge variant="success">Payments active</Badge>
+            <StatusChip tone="done">Payments active</StatusChip>
             <span className="text-sm text-gray-600">
               Your Stripe account is fully onboarded and can accept payments.
             </span>
@@ -555,7 +519,7 @@ function StripePaymentsSection({ status }: { status: StripeSectionStatus }) {
           <div className="flex flex-wrap items-center gap-3">
             {status.kind === "connected" ? (
               <>
-                <Badge variant="warning">Onboarding incomplete</Badge>
+                <StatusChip tone="attention">Onboarding incomplete</StatusChip>
                 <span className="text-sm text-gray-600">
                   Stripe needs more information before your firm can accept
                   payments.
@@ -574,8 +538,8 @@ function StripePaymentsSection({ status }: { status: StripeSectionStatus }) {
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+        </div>
+    </SectionCard>
   );
 }
 
@@ -614,11 +578,17 @@ function AgreementsSection({
   }
 
   function handleGating(e: React.ChangeEvent<HTMLInputElement>) {
+    const box = e.target;
+    const checked = box.checked;
+    setError(null);
     const formData = new FormData();
-    if (e.target.checked) formData.set("require_signed_agreement", "on");
+    if (checked) formData.set("require_signed_agreement", "on");
     startTransition(async () => {
-      await updateAgreementGating(formData);
-      commitWrite();
+      const result = await updateAgreementGating(formData);
+      if (result.error) {
+        setError(result.error);
+        box.checked = !checked; // show what is actually saved
+      } else commitWrite();
     });
   }
 
@@ -636,18 +606,15 @@ function AgreementsSection({
   const active = editing ?? (creating ? { id: "", name: "", body: "" } : null);
 
   return (
-    <Card>
-      <CardHeader icon="sign">
-        <h3>Service Agreements</h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Service Agreements" icon="sign" headingId="service-agreements">
+        <p className="mb-4 text-sm text-gray-600">
           The engagement letter families sign electronically during
           onboarding. Light markdown is supported (# headings, **bold**,
           - bullets, --- rules).
           Fees fill from the agreed payment plan. Student, services, lessons and
           contract-date fields fill when preparing an agreement from a proposal.
         </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <details className="text-sm text-gray-600">
           <summary className="cursor-pointer font-medium text-primary-700">Available template fields</summary>
@@ -663,15 +630,15 @@ function AgreementsSection({
         </form>
 
         {templates.length > 0 && (
-          <ul className="space-y-2">
+          <ul className="row-list">
             {templates.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center justify-between panel px-3 py-2"
+                className="list-row"
               >
-                <span className="text-sm font-medium text-gray-900">
+                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
                   {t.name}
-                  {t.id === proposalTemplateId && <span className="ml-2 text-xs font-normal text-primary-700">Standard for proposals</span>}
+                  {t.id === proposalTemplateId && <StatusChip tone="active" icon="check">Standard for proposals</StatusChip>}
                 </span>
                 <Button icon="edit"
                   size="sm"
@@ -695,11 +662,12 @@ function AgreementsSection({
         )}
 
         {active && (
-          <form onSubmit={handleSave} className="space-y-3">
+          <form key={active.id || "new"} onSubmit={handleSave} className="tile-box space-y-4 p-4">
             {active.id && (
               <input type="hidden" name="template_id" value={active.id} />
             )}
             <Input
+              id="agreements-name"
               name="name"
               label="Template name"
               required
@@ -707,6 +675,7 @@ function AgreementsSection({
               placeholder="e.g. Comprehensive Counseling Engagement"
             />
             <Textarea
+              id="agreements-body"
               name="body"
               label="Agreement text"
               required
@@ -734,22 +703,23 @@ function AgreementsSection({
           </form>
         )}
 
-        <label className="flex items-start gap-2 border-t border-gray-100 pt-4 text-sm text-gray-700">
+        <label className="option-card items-start py-3">
           <input
             type="checkbox"
             defaultChecked={requireSigned}
-            onChange={handleGating} className="mt-0.5"
+            onChange={handleGating}
+            className="mt-0.5"
           />
           <span>
-            <span className="font-medium">
+            <span className="font-semibold">
               Require a signed agreement before portal access.
             </span>{" "}
             Student and parent invitations stay blocked until the family has a
             fully executed agreement.
           </span>
         </label>
-      </CardContent>
-    </Card>
+        </div>
+    </SectionCard>
   );
 }
 
@@ -788,18 +758,15 @@ function DefaultWorkflowSection({
   }
 
   return (
-    <Card>
-      <CardHeader icon="workflows">
-        <h3>Intake Automation</h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Intake Automation" icon="workflows" headingId="intake-automation">
+        <p className="mb-4 text-sm text-gray-600">
           Automatically start this workflow for every newly added student.
           Leave empty to assign workflows manually.
         </p>
-      </CardHeader>
-      <CardContent>
         <form onSubmit={handleSubmit} className="space-y-3">
           {error && <Alert>{error}</Alert>}
           <Select
+            id="defaultworkflow-template_id"
             name="template_id"
             label="Default workflow"
             defaultValue={current}
@@ -811,11 +778,10 @@ function DefaultWorkflowSection({
             <Button type="submit" size="sm" loading={isPending}>
               Save
             </Button>
-            {saved && <span className="text-sm text-success-700">Saved</span>}
+            {saved && <span role="status" className="text-sm font-medium text-success-700">Saved</span>}
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -847,8 +813,8 @@ export function SettingsClient({
 }) {
   if (!data) {
     return (
-      <PageShell title="Settings" description="Personal preferences and authorized firm administration">
-        <p className="text-gray-500">Unable to load settings.</p>
+      <PageShell title="Settings" description="Your preferences, and your firm&apos;s setup if you manage it">
+        <Alert>Settings couldn’t load. Refresh the page to try again.</Alert>
       </PageShell>
     );
   }
@@ -856,10 +822,25 @@ export function SettingsClient({
   const isAdmin = ADMIN_ROLES.has(data.role);
 
   return (
-    <PageShell title="Settings" description="Personal preferences and authorized firm administration">
+    <PageShell title="Settings" description="Your preferences, and your firm&apos;s setup if you manage it">
       <div className="max-w-3xl space-y-6">
-        <nav aria-label="Settings sections" className="pill-tabs"><a className="pill-tab" href="#personal-settings">My settings</a>{isAdmin && <a className="pill-tab" href="#firm-settings">Firm &amp; team administration</a>}</nav>
-        <section id="personal-settings" className="scroll-mt-6 space-y-6"><h2 className="section-title">My settings</h2><p className="text-sm text-gray-600">Your calendar, booking availability, and notifications.</p>
+        {isAdmin && (
+          <nav aria-label="Settings sections" className="pill-tabs">
+            <a className="pill-tab" href="#personal-settings">
+              My settings
+            </a>
+            <a className="pill-tab" href="#firm-settings">
+              Firm &amp; team administration
+            </a>
+          </nav>
+        )}
+        <section id="personal-settings" aria-labelledby="personal-settings-title" className="scroll-mt-6 space-y-6">
+          <div>
+            <h2 id="personal-settings-title" className="font-display text-2xl font-bold text-ink-900">
+              My settings
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">Your calendar, booking hours and notifications.</p>
+          </div>
         <CalendarFeedCard
           token={calendarFeedToken}
           feedsEnabled={
@@ -876,7 +857,10 @@ export function SettingsClient({
           <NotificationPrefsCard prefs={notificationPrefs} />
         )}
         </section>
-        {isAdmin && <section id="firm-settings" className="scroll-mt-6 space-y-6"><h2 className="section-title">Firm &amp; team administration</h2>
+        {isAdmin && <section id="firm-settings" aria-labelledby="firm-settings-title" className="scroll-mt-6 space-y-6 border-t border-gray-200 pt-6">
+          <h2 id="firm-settings-title" className="font-display text-2xl font-bold text-ink-900">
+            Firm &amp; team administration
+          </h2>
           <CalendarFeedCard token={null} isAdmin adminOnly feedsEnabled={data.settings?.calendar_feeds_enabled ?? true}/>
         {isAdmin && <ProfileSection firm={data.firm} />}
         {isAdmin && <StaffSection members={data.members} role={data.role} />}
@@ -900,17 +884,9 @@ export function SettingsClient({
         {isAdmin && <StripePaymentsSection status={stripeStatus} />}
         </section>}
         {!isAdmin && (
-          <Card>
-            <CardHeader icon="profile">
-              <h3>Your Account</h3>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-gray-500">
-                Contact your firm administrator to update firm settings or manage
-                staff.
-              </p>
-            </CardContent>
-          </Card>
+          <p className="inset text-sm text-gray-600">
+            Firm settings and staff are managed by your firm&apos;s owner or administrators.
+          </p>
         )}
       </div>
     </PageShell>

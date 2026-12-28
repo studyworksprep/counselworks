@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import {
@@ -26,6 +27,7 @@ export function CalendarFeedCard({
   isAdmin?: boolean;
   adminOnly?: boolean;
 }) {
+  const confirmDialog = useConfirm();
   const [current, setCurrent] = useState(token);
   const [firmEnabled, setFirmEnabled] = useState(feedsEnabled);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,17 @@ export function CalendarFeedCard({
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/api/calendar-feed/${current}`
     : null;
 
-  function handleRotate() {
+  async function handleRotate() {
+    if (
+      current &&
+      !(await confirmDialog({
+        title: "Replace this link?",
+        body: "Calendars using the old link stop updating until you add the new one.",
+        confirmLabel: "Replace link",
+      }))
+    ) {
+      return;
+    }
     setError(null);
     startTransition(async () => {
       const result = await rotateCalendarFeedToken();
@@ -57,7 +69,17 @@ export function CalendarFeedCard({
     });
   }
 
-  function handleDisable() {
+  async function handleDisable() {
+    if (
+      !(await confirmDialog({
+        title: "Turn off your calendar feed?",
+        body: "Calendars using the link stop updating.",
+        destructive: true,
+        confirmLabel: "Turn off",
+      }))
+    ) {
+      return;
+    }
     setError(null);
     startTransition(async () => {
       const result = await disableCalendarFeed();
@@ -68,26 +90,32 @@ export function CalendarFeedCard({
 
   async function handleCopy() {
     if (!feedUrl) return;
-    await navigator.clipboard.writeText(feedUrl);
+    try {
+      await navigator.clipboard.writeText(feedUrl);
+    } catch {
+      setError("Couldn’t copy the link. Select it and copy it yourself.");
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <h3>{adminOnly ? "Calendar feed policy" : "Calendar Feed"}</h3>
-        {!adminOnly && <p className="mt-1 text-sm text-gray-500">
-          Subscribe from Google Calendar, Apple Calendar, or Outlook to see
-          your CounselWorks meetings alongside your other events. Read-only.
-        </p>}
-      </CardHeader>
-      <CardContent>
+    <SectionCard
+      title={adminOnly ? "Calendar feed policy" : "Calendar feed"}
+      icon="calendar"
+      headingId={adminOnly ? "calendar-feed-policy" : "calendar-feed"}
+    >
+      {!adminOnly && (
+        <p className="mb-4 text-sm text-gray-600">
+          See your CounselWorks meetings in Google Calendar, Apple Calendar or Outlook. Read-only.
+        </p>
+      )}
         <div className="space-y-3">
           {error && <Alert>{error}</Alert>}
 
           {isAdmin && (
-            <label className="flex items-center gap-2 border-b border-gray-100 pb-3 text-sm text-gray-700">
+            <label className="option-card">
               <input
                 type="checkbox"
                 checked={firmEnabled}
@@ -99,32 +127,31 @@ export function CalendarFeedCard({
           )}
 
           {!adminOnly && (!firmEnabled ? (
-            <p className="py-2 text-sm text-gray-500">
+            <p className="inset text-sm text-gray-600">
               Calendar feeds are turned off for your firm
               {isAdmin ? " — enable the setting above to publish yours." : "."}
             </p>
           ) : current ? (
             <>
-              <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="inset min-w-0 flex-1 basis-52 break-all text-xs text-gray-700">
                   {feedUrl}
                 </code>
                 <Button icon={copied ? "check" : "copy"} size="sm" variant="outline" onClick={handleCopy}>
                   {copied ? "Copied" : "Copy"}
                 </Button>
               </div>
-              <p className="text-xs text-gray-500">
-                Anyone with this link can read your meeting schedule. Rotate
-                it if it leaks; existing subscriptions will stop updating.
+              <p className="meta">
+                Anyone with this link can read your meeting schedule. Replace it if it gets out.
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button icon="refresh"
                   size="sm"
                   variant="outline"
                   onClick={handleRotate}
                   loading={isPending}
                 >
-                  Rotate Link
+                  Replace link
                 </Button>
                 <Button
                   size="sm"
@@ -132,17 +159,16 @@ export function CalendarFeedCard({
                   onClick={handleDisable}
                   disabled={isPending}
                 >
-                  Disable Feed
+                  Turn off
                 </Button>
               </div>
             </>
           ) : (
             <Button icon="calendar" size="sm" onClick={handleRotate} loading={isPending}>
-              Enable Calendar Feed
+              Turn on calendar feed
             </Button>
           ))}
         </div>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

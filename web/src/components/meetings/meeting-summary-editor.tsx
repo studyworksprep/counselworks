@@ -46,7 +46,7 @@ export function MeetingSummaryEditor({ meetingId, initialSummary, canPolish }: {
 
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700">Meeting Summary</label>
+      <label htmlFor={id} className="field-label">Meeting Summary</label>
       <textarea
         ref={field}
         id={id}
@@ -54,7 +54,8 @@ export function MeetingSummaryEditor({ meetingId, initialSummary, canPolish }: {
         rows={4}
         value={notes}
         onChange={e => { setNotes(e.target.value); clearSuggestion(); }}
-        placeholder="What did you discuss and agree to do next?" className="field"
+        placeholder="What did you discuss and agree to do next?"
+        className="field"
       />
       {canPolish && <>
         <div className="flex flex-wrap items-center gap-2">
@@ -74,7 +75,7 @@ export function MeetingSummaryEditor({ meetingId, initialSummary, canPolish }: {
           {pending ? "Polishing meeting notes." : preview ? "Polished draft ready for review." : ""}
         </div>
         {preview && (
-          <section aria-label="Polished draft" className="space-y-3 rounded-lg border border-primary-100 bg-primary-50 p-3">
+          <section aria-label="Polished draft" className="callout callout-info space-y-3">
             <h3 className="subsection-title">Polished draft</h3>
             <p className="whitespace-pre-wrap break-words text-sm text-gray-800">{preview}</p>
             <div className="flex flex-wrap gap-2">
