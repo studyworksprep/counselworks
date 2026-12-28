@@ -124,6 +124,8 @@ and `Textarea` set from their `error` prop.
   The review queue and counselor caseload are `review-queue-view.tsx` and `caseload-view.tsx`.
 - The staff application page opens with a `SummaryPanel` (stage or decision, deadline, aid, deposit). A deadline
   is late only from the day after it, on the firm's calendar.
+- Workflow templates: `templates-view.tsx` groups them by grade; the template page numbers its steps with
+  `step-badge` and says who, when and who can see each one in plain words.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
