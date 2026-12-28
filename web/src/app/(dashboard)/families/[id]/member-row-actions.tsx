@@ -96,35 +96,32 @@ export function MemberRowActions({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={() => setEditOpen(true)}
-        className="text-xs text-gray-500 hover:text-gray-700"
-        aria-label={`Edit ${member.first_name}`}
-      >
+    <div className="flex flex-wrap items-center gap-1">
+      <Button size="sm" variant="ghost" icon="edit" onClick={() => setEditOpen(true)} aria-label={`Edit ${member.first_name}`}>
         Edit
-      </button>
-      <button
-        type="button"
+      </Button>
+      {isClaimed && canDeactivate && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="close"
+          onClick={handleDeactivate}
+          disabled={isPending}
+          aria-label={`Deactivate portal for ${member.first_name}`}
+        >
+          Deactivate portal
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon="delete"
         onClick={handleRemove}
         disabled={isPending}
-        className="text-xs text-gray-500 hover:text-danger-600"
         aria-label={`Remove ${member.first_name} from household`}
       >
         Remove
-      </button>
-      {isClaimed && canDeactivate && (
-        <button
-          type="button"
-          onClick={handleDeactivate}
-          disabled={isPending}
-          className="text-xs text-gray-500 hover:text-danger-600"
-          aria-label={`Deactivate ${member.first_name}'s portal access`}
-        >
-          Deactivate portal
-        </button>
-      )}
+      </Button>
 
       <Modal
         open={editOpen}
@@ -136,18 +133,20 @@ export function MemberRowActions({
             <Alert>{error}</Alert>
           )}
           {isClaimed ? (
-            <p className="text-xs text-gray-500">
+            <p className="meta">
               This member has an active portal account and manages their own
               name and email.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input
+                id={`member-${member.id}-first_name`}
                 name="first_name"
                 label="First Name"
                 defaultValue={member.first_name}
               />
               <Input
+                id={`member-${member.id}-last_name`}
                 name="last_name"
                 label="Last Name"
                 defaultValue={member.last_name}
@@ -155,7 +154,8 @@ export function MemberRowActions({
             </div>
           )}
           <Select
-            name="relationship_type"
+            id={`member-${member.id}-relationship_type`}
+                name="relationship_type"
             label="Relationship"
             defaultValue={member.relationship_type}
             options={relationshipOptions}

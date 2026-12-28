@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useToast } from "@/components/ui/toast";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -36,6 +38,7 @@ export function NotesCard({
   familyId?: string;
 }) {
   const confirmDialog = useConfirm();
+  const toast = useToast();
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -60,72 +63,57 @@ export function NotesCard({
   }
 
   async function handleArchive(noteId: string) {
-    if (!(await confirmDialog({ title: "Archive this note?", destructive: true, confirmLabel: "Archive" }))) return;
+    if (!(await confirmDialog({ title: "Archive this note?", body: "It will no longer show here or in the portal.", destructive: true, confirmLabel: "Archive" }))) return;
     startTransition(async () => {
-      await archiveNote(noteId);
-      commitWrite();
+      const result = await archiveNote(noteId);
+      if ("error" in result && result.error) toast(result.error, "error");
+      else commitWrite();
     });
   }
 
   return (
-    <Card>
-      <CardHeader icon="edit">
-        <div className="flex items-center justify-between">
-          <h3>Notes</h3>
-          <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>
-            Add Note
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {notes.length === 0 ? (
-          <p className="text-sm text-gray-500">No notes yet.</p>
-        ) : (
-          <ul className="space-y-3">
-            {notes.map((note) => (
-              <li
-                key={note.id}
-                className="border-b border-gray-100 pb-3 last:border-0"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    {note.title && (
-                      <p className="text-sm font-medium text-gray-900">
-                        {note.title}
-                      </p>
-                    )}
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap">
-                      {note.body}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {formatDate(note.created_at)}
-                      <Badge
-                        variant={
-                          note.visibility_scope === "family"
-                            ? "primary"
-                            : "default"
-                        }
-                        className="ml-2"
-                      >
-                        {note.visibility_scope === "family"
-                          ? "Shared with family"
-                          : "Staff only"}
-                      </Badge>
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleArchive(note.id)}
-                    disabled={isPending}
-                    className="shrink-0 text-xs text-gray-500 hover:text-danger-600"
-                  >
-                    Archive
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
+    <SectionCard
+      title="Notes"
+      icon="edit"
+      headingId="notes"
+      count={notes.length || undefined}
+      action={
+        <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>
+          Add Note
+        </Button>
+      }
+    >
+      {notes.length === 0 ? (
+        <SectionEmpty>No notes yet.</SectionEmpty>
+      ) : (
+        <ul className="row-list">
+          {notes.map((note) => (
+            <li key={note.id} className="list-row block space-y-2 py-3">
+              {note.title && <p className="text-sm font-semibold text-gray-900">{note.title}</p>}
+              <p className="whitespace-pre-wrap text-sm text-gray-700 [overflow-wrap:anywhere]">{note.body}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="meta">{formatDate(note.created_at)}</span>
+                <StatusChip
+                  tone={note.visibility_scope === "family" ? "active" : "muted"}
+                  icon={note.visibility_scope === "family" ? "person" : "lock"}
+                >
+                  {note.visibility_scope === "family" ? "Shared with family" : "Staff only"}
+                </StatusChip>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="archive"
+                  className="ml-auto"
+                  onClick={() => handleArchive(note.id)}
+                  disabled={isPending}
+                >
+                  Archive
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Modal
         open={showModal}
@@ -136,18 +124,10 @@ export function NotesCard({
           {error && (
             <Alert>{error}</Alert>
           )}
-          <Input name="title" label="Title" placeholder="Optional" />
-          <div>
-            <label className="field-label">
-              Note *
-            </label>
-            <textarea
-              name="body"
-              required
-              rows={4} className="field"
-            />
-          </div>
+          <Input id="note-title" name="title" label="Title" placeholder="Optional" />
+          <Textarea id="note-body" name="body" label="Note" required rows={4} />
           <Select
+            id="note-visibility_scope"
             name="visibility_scope"
             label="Visible to"
             options={[
@@ -169,6 +149,6 @@ export function NotesCard({
           </div>
         </form>
       </Modal>
-    </Card>
+    </SectionCard>
   );
 }

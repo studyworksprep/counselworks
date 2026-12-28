@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Avatar } from "@/components/ui/avatar";
 import { getFamilyByIdCached } from "@/lib/db/queries";
 import type { FamilyStudentSummary } from "@/lib/db/queries";
 import {
-  STUDENT_STATUS_BADGES,
+  STUDENT_STATUS_CHIPS,
   STUDENT_STATUS_LABELS,
+  type StudentStatus,
 } from "@/lib/constants/students";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { FAMILY_RELATIONSHIP_LABELS } from "@/lib/constants/families";
@@ -57,53 +58,43 @@ export default async function FamilyOverviewPage({ params }: Props) {
   const members = family.members as MemberRow[];
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      <div className="space-y-6 lg:col-span-2">
-        <Card>
-          <CardHeader icon="families">
-            <div className="flex items-center justify-between">
-              <h3>Family Members</h3>
-              <AddMemberForm familyId={id} />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {members.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                No family members linked. Add parents, guardians, or students
-                to this household.
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {members.map((m) => (
-                  <li key={m.id} className="flex items-center gap-3">
-                    <Avatar
-                      firstName={m.users.first_name}
-                      lastName={m.users.last_name}
-                      size="sm"
-                    />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900">
-                        {m.users.first_name} {m.users.last_name}
-                        {m.is_primary_contact ? (
-                          <Badge variant="success" className="ml-2">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div className="min-w-0 space-y-6 xl:col-span-2">
+        <SectionCard
+          title="Family members"
+          icon="families"
+          headingId="family-members"
+          count={members.length || undefined}
+          action={<AddMemberForm familyId={id} />}
+        >
+          {members.length === 0 ? (
+            <SectionEmpty>
+              Nobody is linked yet. Add a parent or guardian so they can be invited to the portal.
+            </SectionEmpty>
+          ) : (
+            <ul className="row-list">
+              {members.map((m) => {
+                const isParent = ["parent", "guardian"].includes(m.relationship_type);
+                return (
+                  <li key={m.id} className="list-row justify-start py-3">
+                    <Avatar firstName={m.users.first_name} lastName={m.users.last_name} />
+                    <div className="min-w-0 flex-1 basis-48">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-semibold text-gray-900">
+                          {m.users.first_name} {m.users.last_name}
+                        </span>
+                        {m.is_primary_contact && (
+                          <StatusChip tone="active" icon="person">
                             Primary
-                          </Badge>
-                        ) : (
-                          ["parent", "guardian"].includes(m.relationship_type) && (
-                            <span className="ml-2">
-                              <MakePrimaryButton familyMemberId={m.id} />
-                            </span>
-                          )
+                          </StatusChip>
                         )}
                       </p>
-                      <p className="text-xs text-gray-500">
-                        {FAMILY_RELATIONSHIP_LABELS[m.relationship_type] ??
-                          humanizeToken(m.relationship_type)}{" "}
-                        &middot;{" "}
+                      <p className="meta [overflow-wrap:anywhere]">
+                        {FAMILY_RELATIONSHIP_LABELS[m.relationship_type] ?? humanizeToken(m.relationship_type)} ·{" "}
                         {m.users.email}
                       </p>
                     </div>
-                    {["parent", "guardian"].includes(m.relationship_type) && (
+                    {isParent && (
                       <MemberPortalActions
                         familyMemberId={m.id}
                         memberName={m.users.first_name}
@@ -113,87 +104,80 @@ export default async function FamilyOverviewPage({ params }: Props) {
                         canInvite={canInvite}
                       />
                     )}
-                    <MemberRowActions
-                      member={{
-                        id: m.id,
-                        first_name: m.users.first_name,
-                        last_name: m.users.last_name,
-                        relationship_type: m.relationship_type,
-                        portal_status: m.portal_status,
-                      }}
-                      canDeactivate={canDeactivate}
-                    />
+                    <div className="flex basis-full flex-wrap items-center gap-1 border-t border-gray-100 pt-2">
+                      {isParent && !m.is_primary_contact && <MakePrimaryButton familyMemberId={m.id} />}
+                      <MemberRowActions
+                        member={{
+                          id: m.id,
+                          first_name: m.users.first_name,
+                          last_name: m.users.last_name,
+                          relationship_type: m.relationship_type,
+                          portal_status: m.portal_status,
+                        }}
+                        canDeactivate={canDeactivate}
+                      />
+                    </div>
                   </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader icon="students">
-            <h3>Students</h3>
-          </CardHeader>
-          <CardContent>
-            {family.students.length === 0 ? (
-              <p className="text-sm text-gray-500">No students in this household.</p>
-            ) : (
-              <ul className="space-y-3">
-                {family.students.map((s: FamilyStudentSummary) => (
-                  <li key={s.id}>
-                    <Link
-                      href={`/students/${s.id}`}
-                      className="flex cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-gray-50"
-                    >
-                      <Avatar firstName={s.first_name} lastName={s.last_name} size="sm" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">
-                          {s.first_name} {s.last_name}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          Class of {s.graduation_year} &middot;{" "}
-                          <Badge variant={STUDENT_STATUS_BADGES[s.status] ?? "default"}>
-                            {STUDENT_STATUS_LABELS[s.status] ?? s.status}
-                          </Badge>
-                        </p>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                );
+              })}
+            </ul>
+          )}
+        </SectionCard>
 
         <NotesCard notes={family.recentNotes} familyId={family.id} />
       </div>
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader icon="email">
-            <h3>Contact Information</h3>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2 text-sm">
-              {family.address_line1 ? (
-                <>
-                  <p className="text-gray-900">{family.address_line1}</p>
-                  {family.address_line2 && (
-                    <p className="text-gray-900">{family.address_line2}</p>
-                  )}
-                  <p className="text-gray-600">
-                    {[family.city, family.state_region, family.postal_code]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                  {family.country && <p className="text-gray-600">{family.country}</p>}
-                </>
-              ) : (
-                <p className="text-gray-500">No address on file.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="min-w-0 space-y-6">
+        <SectionCard
+          title="Students"
+          icon="students"
+          headingId="family-students"
+          count={family.students.length || undefined}
+        >
+          {family.students.length === 0 ? (
+            <SectionEmpty>No students in this household yet.</SectionEmpty>
+          ) : (
+            <ul className="row-list">
+              {family.students.map((s: FamilyStudentSummary) => (
+                <li key={s.id}>
+                  <Link href={`/students/${s.id}`} className="row-link">
+                    <Avatar firstName={s.first_name} lastName={s.last_name} size="sm" />
+                    <span className="min-w-0 flex-1 basis-28">
+                      <span className="block text-sm font-semibold text-gray-900">
+                        {s.first_name} {s.last_name}
+                      </span>
+                      <span className="meta block">Class of {s.graduation_year}</span>
+                    </span>
+                    <StatusChip {...(STUDENT_STATUS_CHIPS[s.status as StudentStatus] ?? { tone: "neutral" })}>
+                      {STUDENT_STATUS_LABELS[s.status] ?? "Unknown status"}
+                    </StatusChip>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+        <SectionCard title="Address" icon="email" headingId="family-address">
+          {family.address_line1 || family.city || family.state_region || family.postal_code || family.country ? (
+            <address className="inset text-sm not-italic text-gray-900">
+              {[
+                family.address_line1,
+                family.address_line2,
+                [family.city, family.state_region, family.postal_code].filter(Boolean).join(", "),
+                family.country,
+              ]
+                .filter(Boolean)
+                .map((line, index) => (
+                  <span key={index} className="block">
+                    {line}
+                  </span>
+                ))}
+            </address>
+          ) : (
+            <SectionEmpty>No address on file. Use Edit Family to add one.</SectionEmpty>
+          )}
+        </SectionCard>
       </div>
     </div>
   );

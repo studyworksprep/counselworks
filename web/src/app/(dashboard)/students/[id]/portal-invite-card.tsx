@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
-import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,39 +106,35 @@ export function PortalInviteCard({
 
   return (
     <section aria-label="Student portal account">
-    <Card>
-      <CardHeader icon="profile">
-        <h3>Portal Account</h3>
-      </CardHeader>
-      <CardContent>
+    <SectionCard title="Portal account" icon="profile">
         {portalAccountLinked === null ? (
-          <p role="status" className="text-sm text-gray-500">
+          <p role="status" className="text-sm text-gray-600">
             Portal account status is unavailable. Refresh the page before inviting this student.
           </p>
         ) : portalAccountLinked ? (
           <div className="space-y-1 text-sm">
-            <div className="flex items-center gap-2">
-              <Badge variant="success">{invitation?.status === "accepted" ? "Joined" : "Account linked"}</Badge>
-              <span className="text-gray-500">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip tone="done">{invitation?.status === "accepted" ? "Joined" : "Account linked"}</StatusChip>
+              <span className="text-gray-600">
                 {invitation?.accepted_at
                   ? formatDate(invitation.accepted_at)
                   : ""}
               </span>
             </div>
-            <p className="text-xs text-gray-500">{studentEmail ?? invitation?.email}</p>
-            <p className="text-xs text-gray-500">A sign-in account is already linked to this student. No new invitation is needed.</p>
+            <p className="meta [overflow-wrap:anywhere]">{studentEmail ?? invitation?.email}</p>
+            <p className="meta">A sign-in account is already linked to this student. No new invitation is needed.</p>
           </div>
         ) : invitation?.status === "pending" ? (
           <div className="space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <Badge variant="warning">Pending</Badge>
-              <span className="text-gray-500">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip tone="attention" icon="clock">Pending</StatusChip>
+              <span className="text-gray-600">
                 sent {formatDate(invitation.sent_at)}
               </span>
             </div>
-            <p className="text-xs text-gray-500">{invitation.email}</p>
+            <p className="meta [overflow-wrap:anywhere]">{invitation.email}</p>
             {canInvite && (
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
                 <Button icon="send"
                   size="sm"
                   variant="outline"
@@ -159,13 +156,13 @@ export function PortalInviteCard({
           </div>
         ) : invitation?.status === "accepted" ? (
           <div className="space-y-2 text-sm">
-            <Badge variant="warning">Invitation accepted</Badge>
-            <p className="text-xs text-gray-500">{invitation.email}</p>
-            <p className="text-gray-500">The sign-in account link is incomplete. Ask a firm administrator to review it.</p>
+            <StatusChip tone="attention">Invitation accepted</StatusChip>
+            <p className="meta [overflow-wrap:anywhere]">{invitation.email}</p>
+            <p className="text-gray-600">The sign-in account link is incomplete. Ask a firm administrator to review it.</p>
           </div>
         ) : (
           <div className="space-y-3 text-sm">
-            <p className="text-gray-500">
+            <p className="text-gray-600">
               This student doesn&apos;t have a portal account yet.
             </p>
             {canInvite && (
@@ -175,7 +172,6 @@ export function PortalInviteCard({
             )}
           </div>
         )}
-      </CardContent>
 
       <Modal
         open={modalOpen}
@@ -221,10 +217,10 @@ export function PortalInviteCard({
             rows={3}
             placeholder="Looking forward to working with you this year!"
           />
-          {error && <p className="text-sm text-danger-500">{error}</p>}
+          {error && <Alert>{error}</Alert>}
         </div>
       </Modal>
-    </Card>
+    </SectionCard>
     </section>
   );
 }

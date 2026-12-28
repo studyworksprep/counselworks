@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
-import { XMarkIcon } from "@/components/icons";
+import { useToast } from "@/components/ui/toast";
 import {
   createRecommender,
   updateRecommenderStatus,
@@ -45,6 +45,7 @@ export function RecommendersCard({
   recommenders: RecommenderRow[];
 }) {
   const confirmDialog = useConfirm();
+  const toast = useToast();
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -68,79 +69,86 @@ export function RecommendersCard({
 
   function handleStatusChange(id: string, status: string) {
     startTransition(async () => {
-      await updateRecommenderStatus(id, status);
+      const result = await updateRecommenderStatus(id, status);
+      if ("error" in result && result.error) toast(result.error, "error");
       router.refresh();
     });
   }
 
-  async function handleDelete(id: string) {
-    if (!(await confirmDialog({ title: "Remove this recommender?", destructive: true, confirmLabel: "Remove" }))) return;
+  async function handleDelete(rec: RecommenderRow) {
+    if (
+      !(await confirmDialog({
+        title: `Remove ${rec.name}?`,
+        body: "Their letter status and notes are removed with them.",
+        destructive: true,
+        confirmLabel: "Remove",
+      }))
+    ) {
+      return;
+    }
     startTransition(async () => {
-      await deleteRecommender(id);
+      const result = await deleteRecommender(rec.id);
+      if ("error" in result && result.error) toast(result.error, "error");
       router.refresh();
     });
   }
 
   return (
-    <Card>
-      <CardHeader icon="email">
-        <div className="flex items-center justify-between">
-          <h3>Recommenders</h3>
-          <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>
-            Add
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {recommenders.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No recommenders tracked yet. Pair with the Recommendation Letters
-            workflow to manage asks and follow-ups.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {recommenders.map((rec) => (
-              <li
-                key={rec.id}
-                className="flex items-center justify-between gap-2 border-b border-gray-50 pb-2 last:border-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-gray-900">
-                    {rec.name}
+    <SectionCard
+      title="Recommenders"
+      icon="email"
+      headingId="recommenders"
+      count={recommenders.length || undefined}
+      action={
+        <Button icon="add" size="sm" variant="outline" onClick={() => setShowModal(true)}>
+          Add
+        </Button>
+      }
+    >
+      {recommenders.length === 0 ? (
+        <SectionEmpty>
+          Nobody added yet. Track who is writing each letter and where it stands.
+        </SectionEmpty>
+      ) : (
+        <ul className="row-list">
+          {recommenders.map((rec) => (
+            <li key={rec.id} className="list-row">
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="text-sm font-semibold text-gray-900">{rec.name}</p>
+                {(rec.role_title || rec.email) && (
+                  <p className="meta [overflow-wrap:anywhere]">
+                    {[rec.role_title, rec.email].filter(Boolean).join(" · ")}
                   </p>
-                  <p className="truncate text-xs text-gray-500">
-                    {[rec.role_title, rec.email].filter(Boolean).join(" · ") ||
-                      "—"}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <select
-                    aria-label={`Status for ${rec.name}`}
-                    value={rec.status}
-                    disabled={isPending}
-                    onChange={(e) => handleStatusChange(rec.id, e.target.value)}
-                    className="rounded border border-gray-200 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                  >
-                    {STATUS_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    onClick={() => handleDelete(rec.id)}
-                    disabled={isPending}
-                    className="rounded p-1 text-gray-500 hover:text-danger-600"
-                    aria-label="Remove recommender"
-                  >
-                    <XMarkIcon className="h-4 w-4" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
+                )}
+                {rec.notes && <p className="mt-1 text-sm text-gray-700">{rec.notes}</p>}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label={`Status for ${rec.name}`}
+                  value={rec.status}
+                  disabled={isPending}
+                  onChange={(e) => handleStatusChange(rec.id, e.target.value)}
+                  className="control"
+                >
+                  {STATUS_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="delete"
+                  onClick={() => handleDelete(rec)}
+                  disabled={isPending}
+                  aria-label={`Remove ${rec.name}`}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Modal
         open={showModal}
@@ -151,14 +159,15 @@ export function RecommendersCard({
           {error && (
             <Alert>{error}</Alert>
           )}
-          <Input name="name" label="Name" required placeholder="e.g. Ms. Rivera" />
+          <Input id="recommender-name" name="name" label="Name" required placeholder="e.g. Ms. Rivera" />
           <Input
+            id="recommender-role_title"
             name="role_title"
             label="Role"
             placeholder="e.g. AP Chemistry teacher (11th)"
           />
-          <Input name="email" label="Email" type="email" placeholder="Optional" />
-          <Input name="notes" label="Notes" placeholder="Optional" />
+          <Input id="recommender-email" name="email" label="Email" type="email" placeholder="Optional" />
+          <Input id="recommender-notes" name="notes" label="Notes" placeholder="Optional" />
           <div className="form-actions">
             <Button icon="add" type="submit" loading={isPending}>
               Add recommender
@@ -173,6 +182,6 @@ export function RecommendersCard({
           </div>
         </form>
       </Modal>
-    </Card>
+    </SectionCard>
   );
 }

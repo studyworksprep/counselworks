@@ -84,7 +84,7 @@ export default async function FamilyApplicationsPage({ searchParams }: Props) {
                 <ApplicationExtras overview={overview} idPrefix={`${student.id}-`} />
                 {aid && aid.rows.some((row) => row.awards.length > 0 || row.cost_of_attendance != null) && (
                   <NetCostComparison rows={aid.rows}
-                    title={several ? `Net Cost Comparison — ${name}` : "Net Cost Comparison"} />
+                    title={several ? `Net cost comparison — ${name}` : "Net cost comparison"} />
                 )}
               </section>
             );

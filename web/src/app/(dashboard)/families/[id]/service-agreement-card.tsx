@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { LinkButton } from "@/components/ui/link-button";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -26,27 +27,12 @@ import {
   parseDollarsToCents,
 } from "@/lib/agreements/schedule";
 import {
+  AGREEMENT_STATUS_LABELS,
+  AGREEMENT_STATUS_TONES,
   INSTALLMENT_FREQUENCIES,
   type InstallmentFrequency,
 } from "@/lib/constants/billing";
 import type { AgreementSummary } from "@/lib/db/queries";
-
-const STATUS_BADGE: Record<
-  string,
-  "default" | "primary" | "warning" | "success" | "danger"
-> = {
-  sent: "warning",
-  partially_signed: "primary",
-  completed: "success",
-  voided: "default",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  sent: "Awaiting signatures",
-  partially_signed: "Partially signed",
-  completed: "Fully executed",
-  voided: "Voided",
-};
 
 /** Staff-facing one-line fee summary, e.g. "$12,000.00 · $3,000.00 retainer · 2 installments". */
 function feeSummary(a: AgreementSummary): string | null {
@@ -166,7 +152,7 @@ export function ServiceAgreementCard({
       await navigator.clipboard.writeText(url);
       toast("Signing link copied");
     } catch {
-      toast("Couldn't copy — select the link and copy it manually");
+      toast("Couldn't copy — select the link and copy it manually", "error");
     }
   }
 
@@ -198,128 +184,130 @@ export function ServiceAgreementCard({
   }
 
   return (
-    <Card>
-      <CardHeader icon="sign">
-        <div className="flex items-center justify-between">
-          <h3>Service Agreement</h3>
-          {canSend && templates.length > 0 && (
-            <Button icon="send" size="sm" variant="outline" onClick={() => setShowSend(true)}>
-              Send agreement
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {error && <Alert className="mb-3">{error}</Alert>}
-        {agreements.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No agreement sent yet.
-            {templates.length === 0 &&
-              " Create an agreement template in Settings first."}
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {agreements.map((a) => (
-              <li
-                key={a.id}
-                className="border-b border-gray-50 pb-2 last:border-0"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-gray-900">
-                      {a.title}
-                    </p>
-                    <p className="text-xs text-gray-500">
+    <SectionCard
+      title="Service agreement"
+      icon="sign"
+      headingId="service-agreement"
+      action={
+        canSend &&
+        templates.length > 0 && (
+          <Button
+            icon="send"
+            size="sm"
+            variant={agreements.length === 0 ? "primary" : "outline"}
+            onClick={() => {
+              setError(null);
+              setShowSend(true);
+            }}
+          >
+            Send agreement
+          </Button>
+        )
+      }
+    >
+      {error && !showSend && !signingId && <Alert className="mb-3">{error}</Alert>}
+      {agreements.length === 0 ? (
+        <SectionEmpty>
+          {templates.length === 0
+            ? "No agreement sent yet. An agreement template comes first, in Settings."
+            : "No agreement sent yet."}
+        </SectionEmpty>
+      ) : (
+        <ul className="row-list">
+          {agreements.map((a) => {
+            const open = a.status !== "completed" && a.status !== "voided";
+            const needsInvoices = invoiceGenerationNeeded.includes(a.id);
+            const canSign = open && !a.signed_roles.includes("firm");
+            return (
+              <li key={a.id} className="list-row block space-y-3 py-3">
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="font-semibold text-gray-900">{a.title}</p>
+                    <p className="meta">
                       Sent {formatDate(a.sent_at)}
-                      {a.completed_at &&
-                        ` · executed ${formatDate(a.completed_at)}`}
+                      {a.completed_at && ` · executed ${formatDate(a.completed_at)}`}
                     </p>
-                    {feeSummary(a) && (
-                      <p className="text-xs text-gray-600">{feeSummary(a)}</p>
-                    )}
+                    {feeSummary(a) && <p className="mt-1 text-sm text-gray-700">{feeSummary(a)}</p>}
                   </div>
-                  <Badge variant={STATUS_BADGE[a.status] ?? "default"}>
-                    {STATUS_LABEL[a.status] ?? a.status}
-                  </Badge>
-                  {a.status !== "completed" &&
-                    a.status !== "voided" &&
-                    !a.signed_roles.includes("firm") && (
-                      <Button icon="sign"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSigningId(a.id)}
-                      >
-                        Sign for firm
-                      </Button>
-                    )}
-                  {a.status !== "completed" && a.status !== "voided" && (
-                    <button
-                      type="button"
-                      onClick={() => handleVoid(a.id)}
-                      disabled={isPending}
-                      className="text-xs text-gray-500 hover:text-danger-600"
-                    >
-                      Void
-                    </button>
-                  )}
-                  {invoiceGenerationNeeded.includes(a.id) && (
-                    <Button icon="billing"
-                      size="sm"
-                      variant="outline"
-                      disabled={isPending}
-                      onClick={() => handleGenerateInvoices(a.id)}
-                    >
-                      Generate invoices
-                    </Button>
-                  )}
+                  <StatusChip tone={AGREEMENT_STATUS_TONES[a.status] ?? "neutral"}>
+                    {AGREEMENT_STATUS_LABELS[a.status] ?? "Unknown status"}
+                  </StatusChip>
                 </div>
                 {a.signing_token && (
                   // 12.7: the household's secure sign & pay link — no portal
                   // account needed. Resend rotates it.
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <input
-                      readOnly
-                      aria-label="Signing link"
-                      value={signingLinkUrl(a.signing_token)}
-                      onFocus={(e) => e.currentTarget.select()}
-                      className="min-w-0 flex-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-[11px] text-gray-600"
-                    />
-                    <Button size="sm" variant="ghost" icon="copy" className="px-2 py-1 text-xs" type="button" onClick={() => handleCopyLink(signingLinkUrl(a.signing_token!))}>
-                      Copy link
-                    </Button>
-                    <Button size="sm" variant="ghost" icon="send" className="px-2 py-1 text-xs" type="button" onClick={() => handleResend(a.id)} disabled={isPending}>
-                      Resend
-                    </Button>
+                  <div className="inset">
+                    <label htmlFor={`signing-link-${a.id}`} className="field-label">
+                      Signing link
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        id={`signing-link-${a.id}`}
+                        readOnly
+                        value={signingLinkUrl(a.signing_token)}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="control min-w-0 flex-1 basis-48 font-mono text-xs"
+                      />
+                      <Button size="sm" variant="outline" icon="copy" type="button" onClick={() => handleCopyLink(signingLinkUrl(a.signing_token!))}>
+                        Copy link
+                      </Button>
+                      <Button size="sm" variant="ghost" icon="send" type="button" onClick={() => handleResend(a.id)} disabled={isPending}>
+                        Resend
+                      </Button>
+                    </div>
                   </div>
                 )}
                 {a.installments.length > 0 && (
-                  <details className="mt-1">
-                    <summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-700">
+                  <details>
+                    <summary className="cursor-pointer text-sm font-medium text-gray-700">
                       Payment schedule
                     </summary>
-                    <ul className="mt-1 space-y-0.5 pl-1">
-                      {a.installments.map((i) => (
-                        <li
-                          key={i.installment_number}
-                          className="flex justify-between text-xs text-gray-600"
-                        >
-                          <span>
-                            {i.label}
-                            {i.due_on && ` — due ${formatDate(i.due_on)}`}
-                          </span>
-                          <span className="font-medium">
-                            {formatCents(i.amount_cents)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <ScheduleLines
+                      lines={a.installments.map((i) => ({
+                        key: i.installment_number,
+                        label: i.label,
+                        dueOn: i.due_on,
+                        cents: i.amount_cents,
+                      }))}
+                    />
                   </details>
                 )}
+                {(open || needsInvoices) && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                    {canSign && (
+                      <Button
+                        icon="sign"
+                        size="sm"
+                        onClick={() => {
+                          setError(null);
+                          setSigningId(a.id);
+                        }}
+                      >
+                        Sign for firm
+                      </Button>
+                    )}
+                    {needsInvoices && (
+                      <Button icon="billing" size="sm" variant="outline" disabled={isPending} onClick={() => handleGenerateInvoices(a.id)}>
+                        Generate invoices
+                      </Button>
+                    )}
+                    {open && (
+                      <Button icon="reject" size="sm" variant="ghost" disabled={isPending} onClick={() => handleVoid(a.id)}>
+                        Void
+                      </Button>
+                    )}
+                  </div>
+                )}
               </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
+            );
+          })}
+        </ul>
+      )}
+      {templates.length === 0 && canSend && (
+        <LinkButton href="/settings" size="sm" variant="outline" icon="settings" className="mt-3">
+          Open settings
+        </LinkButton>
+      )}
 
       <Modal
         open={showSend}
@@ -330,6 +318,7 @@ export function ServiceAgreementCard({
         <form onSubmit={handleSend} className="space-y-4">
           {error && <Alert>{error}</Alert>}
           <Select
+            id="agreement-template_id"
             name="template_id"
             label="Agreement template"
             required
@@ -337,17 +326,18 @@ export function ServiceAgreementCard({
             options={templates.map((t) => ({ value: t.id, label: t.name }))}
           />
 
-          <fieldset className="space-y-3 panel p-3">
-            <legend className="px-1 text-sm font-medium text-gray-700">
+          <fieldset className="panel space-y-3 p-4">
+            <legend className="px-1 text-sm font-semibold text-gray-900">
               Fee terms
             </legend>
-            <p className="text-xs text-gray-500">
+            <p className="meta">
               The fee and payment schedule are written into the agreement text
               the family signs. Leave the total blank to send without fee
               terms.
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Input
+                id="agreement-total_fee"
                 name="total_fee"
                 label="Total engagement fee (USD)"
                 placeholder="e.g. 12,000"
@@ -355,6 +345,7 @@ export function ServiceAgreementCard({
                 onChange={(e) => setTotalFee(e.target.value)}
               />
               <Input
+                id="agreement-retainer"
                 name="retainer"
                 label="Retainer due at signing (USD)"
                 placeholder="0"
@@ -363,8 +354,9 @@ export function ServiceAgreementCard({
               />
             </div>
             {totalFee.trim() !== "" && (
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Input
+                  id="agreement-installment_count"
                   name="installment_count"
                   label="Installments"
                   type="number"
@@ -374,6 +366,7 @@ export function ServiceAgreementCard({
                   onChange={(e) => setInstallmentCount(e.target.value)}
                 />
                 <Input
+                  id="agreement-first_due_on"
                   name="first_due_on"
                   label="First due"
                   type="date"
@@ -381,6 +374,7 @@ export function ServiceAgreementCard({
                   onChange={(e) => setFirstDueOn(e.target.value)}
                 />
                 <Select
+                  id="agreement-frequency"
                   name="frequency"
                   label="Frequency"
                   value={frequency}
@@ -398,22 +392,16 @@ export function ServiceAgreementCard({
               ("error" in preview ? (
                 <p className="text-xs text-warning-700">{preview.error}</p>
               ) : (
-                <ul className="space-y-0.5 rounded-md bg-gray-50 p-2">
-                  {preview.lines.map((l) => (
-                    <li
-                      key={l.installmentNumber}
-                      className="flex justify-between text-xs text-gray-700"
-                    >
-                      <span>
-                        {l.label}
-                        {l.dueOn && ` — due ${formatDate(l.dueOn)}`}
-                      </span>
-                      <span className="font-medium">
-                        {formatCents(l.amountCents)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="inset">
+                  <ScheduleLines
+                    lines={preview.lines.map((l) => ({
+                      key: l.installmentNumber,
+                      label: l.label,
+                      dueOn: l.dueOn,
+                      cents: l.amountCents,
+                    }))}
+                  />
+                </div>
               ))}
           </fieldset>
 
@@ -445,6 +433,7 @@ export function ServiceAgreementCard({
         <form onSubmit={handleFirmSign} className="space-y-4">
           {error && <Alert>{error}</Alert>}
           <Input
+            id="agreement-signed_name"
             name="signed_name"
             label="Full legal name"
             required
@@ -454,7 +443,8 @@ export function ServiceAgreementCard({
             <input
               type="checkbox"
               name="consent"
-              required className="mt-0.5"
+              required
+              className="mt-0.5"
             />
             I consent to signing this agreement electronically on behalf of
             the firm, and intend this to be my legal signature.
@@ -473,6 +463,26 @@ export function ServiceAgreementCard({
           </div>
         </form>
       </Modal>
-    </Card>
+    </SectionCard>
+  );
+}
+
+function ScheduleLines({
+  lines,
+}: {
+  lines: { key: number; label: string; dueOn: string | null; cents: number }[];
+}) {
+  return (
+    <ul className="mt-2 divide-y divide-gray-100 text-sm text-gray-700">
+      {lines.map((line) => (
+        <li key={line.key} className="flex justify-between gap-3 py-1.5">
+          <span>
+            {line.label}
+            {line.dueOn && ` — due ${formatDate(line.dueOn)}`}
+          </span>
+          <span className="font-semibold tabular-nums text-gray-900">{formatCents(line.cents)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

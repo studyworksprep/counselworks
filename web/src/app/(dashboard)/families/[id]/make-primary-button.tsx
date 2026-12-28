@@ -28,10 +28,10 @@ export function MakePrimaryButton({ familyMemberId }: { familyMemberId: string }
 
   return (
     <span className="inline-flex items-center gap-2">
-      <Button size="sm" variant="ghost" icon="check" className="px-2 py-1 text-xs" onClick={handleClick} disabled={isPending}>
+      <Button size="sm" variant="ghost" icon="check" onClick={handleClick} disabled={isPending}>
         Make primary
       </Button>
-      {error && <span className="text-xs text-danger-500">{error}</span>}
+      {error && <span role="alert" className="text-xs text-danger-700">{error}</span>}
     </span>
   );
 }

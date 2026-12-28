@@ -122,7 +122,7 @@ export function EditStudentForm({
 
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => !isPending && setOpen(false)}
         title="Edit Student Profile"
         size="lg"
       >
@@ -131,14 +131,16 @@ export function EditStudentForm({
             <Alert>{error}</Alert>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
+              id="edit-student-first_name"
               name="first_name"
               label="First Name"
               required
               defaultValue={student.first_name}
             />
             <Input
+              id="edit-student-last_name"
               name="last_name"
               label="Last Name"
               required
@@ -146,23 +148,23 @@ export function EditStudentForm({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
+              id="edit-student-preferred_name"
               name="preferred_name"
               label="Preferred Name"
               defaultValue={student.preferred_name ?? ""}
             />
             {isArchived ? (
               <div>
-                <label className="field-label">
-                  Status
-                </label>
-                <p className="panel bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                <p className="field-label">Status</p>
+                <p className="inset text-sm text-gray-600">
                   Archived — restore the student below to change status.
                 </p>
               </div>
             ) : (
               <Select
+                id="edit-student-status"
                 name="status"
                 label="Status"
                 options={statusOptions}
@@ -171,14 +173,16 @@ export function EditStudentForm({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
+              id="edit-student-graduation_year"
               name="graduation_year"
               label="Graduation Year"
               options={yearOptions}
               defaultValue={String(student.graduation_year)}
             />
             <Select
+              id="edit-student-school_type"
               name="school_type"
               label="School Type"
               options={schoolTypeOptions}
@@ -187,15 +191,17 @@ export function EditStudentForm({
           </div>
 
           <Input
+            id="edit-student-school_name"
             name="school_name"
             label="School Name"
             defaultValue={student.school_name ?? ""}
           />
 
           <div className="border-t border-gray-200 pt-4">
-            <h4 className="text-sm font-medium text-gray-900 mb-3">Academics</h4>
-            <div className="grid grid-cols-3 gap-4">
+            <h3 className="subsection-title mb-3">Academics</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Input
+                id="edit-student-gpa_unweighted"
                 name="gpa_unweighted"
                 label="GPA (Unweighted)"
                 type="number"
@@ -205,6 +211,7 @@ export function EditStudentForm({
                 defaultValue={student.gpa_unweighted ?? ""}
               />
               <Input
+                id="edit-student-gpa_weighted"
                 name="gpa_weighted"
                 label="GPA (Weighted)"
                 type="number"
@@ -214,6 +221,7 @@ export function EditStudentForm({
                 defaultValue={student.gpa_weighted ?? ""}
               />
               <Input
+                id="edit-student-class_rank"
                 name="class_rank"
                 label="Class Rank"
                 placeholder="e.g. 12/450"
@@ -223,13 +231,14 @@ export function EditStudentForm({
           </div>
 
           <div className="border-t border-gray-200 pt-4">
-            <h4 className="text-sm font-medium text-gray-900 mb-3">Additional Info</h4>
+            <h3 className="subsection-title mb-3">Additional Info</h3>
             <div className="space-y-4">
               <div>
-                <label className="field-label">
+                <label htmlFor="edit-student-academic_interests" className="field-label">
                   Academic Interests
                 </label>
                 <textarea
+                  id="edit-student-academic_interests"
                   name="academic_interests"
                   rows={2}
                   defaultValue={student.academic_interests ?? ""}
@@ -237,10 +246,11 @@ export function EditStudentForm({
                 />
               </div>
               <div>
-                <label className="field-label">
+                <label htmlFor="edit-student-extracurricular_summary" className="field-label">
                   Extracurricular Summary
                 </label>
                 <textarea
+                  id="edit-student-extracurricular_summary"
                   name="extracurricular_summary"
                   rows={2}
                   defaultValue={student.extracurricular_summary ?? ""}
@@ -252,12 +262,12 @@ export function EditStudentForm({
 
           {canArchive && (
             <div className="border-t border-gray-200 pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h4 className="text-sm font-medium text-gray-900">
+                  <h3 className="subsection-title">
                     {isArchived ? "Restore student" : "Archive student"}
-                  </h4>
-                  <p className="text-xs text-gray-500">
+                  </h3>
+                  <p className="meta">
                     {isArchived
                       ? "Return this student to the active roster."
                       : "Remove from the roster; find them later under the Archived filter."}
@@ -265,11 +275,10 @@ export function EditStudentForm({
                 </div>
                 <Button icon={isArchived ? "undo" : "archive"}
                   type="button"
-                  variant="outline"
+                  variant={isArchived ? "outline" : "danger"}
                   size="sm"
                   disabled={isPending}
                   onClick={handleArchiveToggle}
-                  className={isArchived ? "" : "text-danger-600 border-danger-200 hover:bg-danger-50"}
                 >
                   {isArchived ? "Restore" : "Archive"}
                 </Button>

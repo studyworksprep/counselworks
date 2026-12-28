@@ -1,8 +1,7 @@
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
 import {
   getStudentByIdCached,
   getFamilyById,
@@ -10,25 +9,14 @@ import {
   getFamilyInvoices,
 } from "@/lib/db/queries";
 import { InvoicesCard } from "@/components/billing/invoices-card";
-import { formatDate } from "@/lib/utils";
+import { formatDate, humanizeToken } from "@/lib/utils";
 import { formatCents } from "@/lib/agreements/schedule";
+import { AGREEMENT_STATUS_LABELS, AGREEMENT_STATUS_TONES } from "@/lib/constants/billing";
+import { FAMILY_RELATIONSHIP_LABELS, PORTAL_STATUS_LABELS, PORTAL_STATUS_TONES } from "@/lib/constants/families";
 
 interface Props {
   params: Promise<{ id: string }>;
 }
-
-const AGREEMENT_BADGE: Record<string, "default" | "primary" | "warning" | "success" | "danger"> = {
-  sent: "warning",
-  partially_signed: "primary",
-  completed: "success",
-  voided: "default",
-};
-const AGREEMENT_LABEL: Record<string, string> = {
-  sent: "Awaiting signatures",
-  partially_signed: "Partially signed",
-  completed: "Fully executed",
-  voided: "Voided",
-};
 
 /**
  * Family & Billing (fix plan 13.0): the household this student belongs to,
@@ -44,14 +32,11 @@ export default async function StudentFamilyPage({ params }: Props) {
 
   if (!student.family_id) {
     return (
-      <Card>
-        <CardContent>
-          <p className="text-sm text-gray-500">
-            This student isn&apos;t linked to a family yet. Edit the student to
-            set their household.
-          </p>
-        </CardContent>
-      </Card>
+      <SectionCard title="Family" icon="families" headingId="student-family">
+        <SectionEmpty>
+          This student isn&apos;t linked to a family yet, so there are no parents, agreements or invoices to show.
+        </SectionEmpty>
+      </SectionCard>
     );
   }
 
@@ -72,119 +57,89 @@ export default async function StudentFamilyPage({ params }: Props) {
   const members = family.members as MemberRow[];
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="space-y-6 lg:col-span-5">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <h3>{family.household_name}</h3>
-              <ArrowLink icon="families" href={`/families/${family.id}`}>
-                Open family page
-              </ArrowLink>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {members.length === 0 ? (
-              <p className="text-sm text-gray-500">No family members yet.</p>
-            ) : (
-              <ul className="space-y-2">
-                {members.map((m) => {
-                  const u = m.users;
-                  return (
-                    <li key={m.id} className="flex items-center justify-between text-sm">
-                      <div>
-                        <p className="font-medium text-gray-900">
-                          {u ? `${u.first_name} ${u.last_name}` : "Member"}
-                          {m.is_primary_contact && (
-                            <span className="ml-2 text-xs text-gray-500">Primary contact</span>
-                          )}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {m.relationship_type}
-                          {u?.email && ` · ${u.email}`}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={
-                          m.portal_status === "active"
-                            ? "success"
-                            : m.portal_status === "pending"
-                              ? "warning"
-                              : "default"
-                        }
-                      >
-                        {m.portal_status === "active"
-                          ? "Portal active"
-                          : m.portal_status === "pending"
-                            ? "Invite pending"
-                            : "No portal"}
-                      </Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">
-              Members and portal invitations are managed on the family page;
-              agreements and invoices on its Billing page.
-            </p>
-          </CardContent>
-        </Card>
+    <div className="grid grid-cols-1 gap-6 @min-[56rem]/student-body:grid-cols-12">
+      <div className="min-w-0 space-y-6 @min-[56rem]/student-body:col-span-5">
+        <SectionCard
+          title={family.household_name}
+          icon="families"
+          headingId="student-family"
+          action={
+            <ArrowLink icon="families" href={`/families/${family.id}`}>
+              Open family page
+            </ArrowLink>
+          }
+        >
+          {members.length === 0 ? (
+            <SectionEmpty>No family members yet. Add them on the family page.</SectionEmpty>
+          ) : (
+            <ul className="row-list">
+              {members.map((m) => (
+                <li key={m.id} className="list-row">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="text-sm font-semibold text-gray-900">
+                      {m.users ? `${m.users.first_name} ${m.users.last_name}` : "Member"}
+                    </p>
+                    <p className="meta [overflow-wrap:anywhere]">
+                      {FAMILY_RELATIONSHIP_LABELS[m.relationship_type] ?? humanizeToken(m.relationship_type)}
+                      {m.is_primary_contact && " · Primary contact"}
+                      {m.users?.email && ` · ${m.users.email}`}
+                    </p>
+                  </div>
+                  <StatusChip tone={PORTAL_STATUS_TONES[m.portal_status]}>
+                    {PORTAL_STATUS_LABELS[m.portal_status]}
+                  </StatusChip>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="meta mt-4">
+            Members and portal invitations are managed on the family page.
+          </p>
+        </SectionCard>
 
-        <Card>
-          <CardHeader icon="sign">
-            <h3>Service Agreement</h3>
-          </CardHeader>
-          <CardContent>
-            {agreements.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                No agreement sent yet.{" "}
-                <Link
-                  href={`/families/${family.id}/billing`}
-                  className="link"
-                >
-                  Send one from the family&apos;s Billing page.
-                </Link>
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {agreements.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-gray-900">{a.title}</p>
-                      <p className="text-xs text-gray-500">
-                        Sent {formatDate(a.sent_at)}
-                        {a.completed_at && ` · executed ${formatDate(a.completed_at)}`}
-                        {a.total_fee_cents !== null &&
-                          ` · ${formatCents(a.total_fee_cents)}`}
-                      </p>
-                    </div>
-                    <Badge variant={AGREEMENT_BADGE[a.status] ?? "default"}>
-                      {AGREEMENT_LABEL[a.status] ?? a.status}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <SectionCard
+          title="Service agreement"
+          icon="sign"
+          headingId="student-agreement"
+          action={
+            <ArrowLink icon="billing" href={`/families/${family.id}/billing`}>
+              {agreements.length === 0 ? "Send one" : "Manage"}
+            </ArrowLink>
+          }
+        >
+          {agreements.length === 0 ? (
+            <SectionEmpty>No agreement sent yet. It is sent from the family&apos;s Billing page.</SectionEmpty>
+          ) : (
+            <ul className="row-list">
+              {agreements.map((a) => (
+                <li key={a.id} className="list-row">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="text-sm font-semibold text-gray-900">{a.title}</p>
+                    <p className="meta">
+                      Sent {formatDate(a.sent_at)}
+                      {a.completed_at && ` · executed ${formatDate(a.completed_at)}`}
+                      {a.total_fee_cents !== null && ` · ${formatCents(a.total_fee_cents)}`}
+                    </p>
+                  </div>
+                  <StatusChip tone={AGREEMENT_STATUS_TONES[a.status] ?? "neutral"}>
+                    {AGREEMENT_STATUS_LABELS[a.status] ?? "Unknown status"}
+                  </StatusChip>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
       </div>
 
-      <div className="space-y-6 lg:col-span-7">
+      <div className="min-w-0 space-y-6 @min-[56rem]/student-body:col-span-7">
         {invoices.length > 0 ? (
           <InvoicesCard invoices={invoices} />
         ) : (
-          <Card>
-            <CardHeader icon="billing">
-              <h3>Invoices</h3>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-gray-500">
-                Invoices are generated when an agreement with fee terms is fully
-                executed.
-              </p>
-            </CardContent>
-          </Card>
+          <SectionCard title="Invoices" icon="billing" headingId="invoices">
+            <SectionEmpty>
+              No invoices yet. They are created when an agreement with fee terms is fully executed.
+            </SectionEmpty>
+          </SectionCard>
         )}
       </div>
     </div>

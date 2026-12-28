@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   useTransition,
@@ -29,7 +27,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { EmbeddedShell } from "@/components/layout/embedded-shell";
 import { useToast } from "@/components/ui/toast";
-import { Card, CardContent } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -50,13 +47,11 @@ import { ApplyPlan } from "@/components/workflows/apply-plan";
 import { createApplicationFromList } from "@/lib/actions/applications";
 import { EngagementModal } from "@/components/colleges/engagement-modal";
 import { CollegeBalance } from "@/components/colleges/portal-college-card";
-import { Badge } from "@/components/ui/badge";
-import { categoryTone } from "@/components/colleges/category-tones";
-import { TONE_BAR } from "@/components/ui/area-tones";
+import { CategoryLabel } from "@/components/colleges/category-label";
+import { RowActions } from "@/components/ui/row-actions";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   COLLEGE_LIST_CATEGORIES,
-  COLLEGE_LIST_CATEGORY_LABELS,
   COLLEGE_LIST_STATUSES,
   COLLEGE_LIST_STATUS_LABELS,
 } from "@/lib/constants/colleges";
@@ -175,8 +170,6 @@ const CATEGORIES = COLLEGE_LIST_CATEGORIES.map((c) => ({
   label: c.label as string,
 }));
 
-const CATEGORY_LABEL = COLLEGE_LIST_CATEGORY_LABELS;
-
 const ROUND_OPTIONS = [
   { value: "ea", label: "Early Action" },
   { value: "ed", label: "Early Decision" },
@@ -230,7 +223,7 @@ const ALL_COLUMNS: ColumnDef[] = [
       <Link
         prefetch={false}
         href={`/students/${r.student_id}/colleges/${r.id}`}
-        className="font-medium text-gray-900 hover:text-primary-600"
+        className="font-semibold text-gray-900 hover:text-primary-700 hover:underline"
       >
         {r.colleges?.name ?? "—"}
       </Link>
@@ -242,13 +235,9 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Core",
     value: (r) => r.category,
     render: (r) => (
-      <span className="inline-flex items-center gap-1.5 text-xs text-gray-700">
-        <span
-          aria-hidden
-          className={cn("inline-block h-2.5 w-2.5 rounded-full", TONE_BAR[categoryTone(r.category)])}
-        />
-        {CATEGORY_LABEL[r.category] ?? r.category}
-        {r.category === "unclassified" && <Badge variant="warning">Added by student</Badge>}
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <CategoryLabel category={r.category} />
+        {r.category === "unclassified" && <StatusChip tone="attention">Added by student</StatusChip>}
       </span>
     ),
   },
@@ -259,11 +248,11 @@ const ALL_COLUMNS: ColumnDef[] = [
     value: (r) => r.round_type,
     render: (r) =>
       r.round_type ? (
-        <span className="text-xs text-gray-700">
+        <span className="text-gray-700">
           {ROUND_SHORT_LABELS[r.round_type] ?? humanizeToken(r.round_type)}
         </span>
       ) : (
-        <span className="text-xs text-gray-500">—</span>
+        <span className="text-gray-700">—</span>
       ),
   },
   {
@@ -272,7 +261,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Core",
     value: (r) => r.intended_major,
     render: (r) => (
-      <span className="text-xs text-gray-700">{r.intended_major ?? "—"}</span>
+      <span className="text-gray-700">{r.intended_major ?? "—"}</span>
     ),
   },
   {
@@ -281,7 +270,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Core",
     value: (r) => r.status,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="text-gray-700">
         {COLLEGE_LIST_STATUS_LABELS[r.status] ?? humanizeToken(r.status)}
       </span>
     ),
@@ -314,7 +303,7 @@ const ALL_COLUMNS: ColumnDef[] = [
           )}
         </Link>
       ) : (
-        <span className="text-xs text-gray-500">—</span>
+        <span className="text-gray-700">—</span>
       ),
   },
   {
@@ -323,7 +312,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Core",
     value: (r) => r.application?.deadline_at ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="whitespace-nowrap text-gray-700">
         {r.application?.deadline_at
           ? formatCalendarDate(r.application.deadline_at)
           : "—"}
@@ -337,7 +326,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     value: (r) =>
       [r.colleges?.city, r.colleges?.state_region].filter(Boolean).join(", ") || null,
     render: (r) => (
-      <span className="text-xs text-gray-600">
+      <span className="text-gray-700">
         {[r.colleges?.city, r.colleges?.state_region].filter(Boolean).join(", ") ||
           "—"}
       </span>
@@ -349,7 +338,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "School Info",
     value: (r) => r.colleges?.institution_type ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-600">
+      <span className="text-gray-700">
         {r.colleges?.institution_type ?? "—"}
       </span>
     ),
@@ -360,7 +349,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "School Info",
     value: (r) => r.colleges?.locale_type ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-600">{r.colleges?.locale_type ?? "—"}</span>
+      <span className="text-gray-700">{r.colleges?.locale_type ?? "—"}</span>
     ),
   },
   {
@@ -370,7 +359,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     align: "right",
     value: (r) => r.colleges?.undergraduate_size ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-700">{num(r.colleges?.undergraduate_size ?? null)}</span>
+      <span className="text-gray-700">{num(r.colleges?.undergraduate_size ?? null)}</span>
     ),
   },
   {
@@ -380,7 +369,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     align: "right",
     value: (r) => r.colleges?.usnews_national_rank ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="text-gray-700">
         {r.colleges?.usnews_national_rank
           ? `#${r.colleges.usnews_national_rank}`
           : "—"}
@@ -394,7 +383,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     align: "right",
     value: (r) => r.colleges?.usnews_liberal_arts_rank ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="text-gray-700">
         {r.colleges?.usnews_liberal_arts_rank
           ? `#${r.colleges.usnews_liberal_arts_rank}`
           : "—"}
@@ -408,7 +397,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     align: "right",
     value: (r) => r.colleges?.usnews_business_rank ?? null,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="text-gray-700">
         {r.colleges?.usnews_business_rank
           ? `#${r.colleges.usnews_business_rank}`
           : "—"}
@@ -421,7 +410,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Admissions",
     align: "right",
     value: (r) => r.colleges?.acceptance_rate ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{pct(r.colleges?.acceptance_rate ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{pct(r.colleges?.acceptance_rate ?? null)}</span>,
   },
   {
     key: "sat_avg",
@@ -429,7 +418,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Admissions",
     align: "right",
     value: (r) => r.colleges?.sat_avg ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{r.colleges?.sat_avg ?? "—"}</span>,
+    render: (r) => <span className="text-gray-700">{r.colleges?.sat_avg ?? "—"}</span>,
   },
   {
     key: "act_avg",
@@ -437,7 +426,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Admissions",
     align: "right",
     value: (r) => r.colleges?.act_avg ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{r.colleges?.act_avg ?? "—"}</span>,
+    render: (r) => <span className="text-gray-700">{r.colleges?.act_avg ?? "—"}</span>,
   },
   {
     key: "tuition_in_state",
@@ -445,7 +434,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Cost",
     align: "right",
     value: (r) => r.colleges?.tuition_in_state ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{usd(r.colleges?.tuition_in_state ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{usd(r.colleges?.tuition_in_state ?? null)}</span>,
   },
   {
     key: "tuition_out_state",
@@ -453,7 +442,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Cost",
     align: "right",
     value: (r) => r.colleges?.tuition_out_state ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{usd(r.colleges?.tuition_out_state ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{usd(r.colleges?.tuition_out_state ?? null)}</span>,
   },
   {
     key: "net_price_avg",
@@ -461,7 +450,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Cost",
     align: "right",
     value: (r) => r.colleges?.net_price_avg ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{usd(r.colleges?.net_price_avg ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{usd(r.colleges?.net_price_avg ?? null)}</span>,
   },
   {
     key: "median_debt",
@@ -469,7 +458,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Cost",
     align: "right",
     value: (r) => r.colleges?.median_debt ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{usd(r.colleges?.median_debt ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{usd(r.colleges?.median_debt ?? null)}</span>,
   },
   {
     key: "federal_loan_rate",
@@ -477,7 +466,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Cost",
     align: "right",
     value: (r) => r.colleges?.federal_loan_rate ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{pct(r.colleges?.federal_loan_rate ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{pct(r.colleges?.federal_loan_rate ?? null)}</span>,
   },
   {
     key: "graduation_rate",
@@ -485,7 +474,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Outcomes",
     align: "right",
     value: (r) => r.colleges?.graduation_rate ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{pct(r.colleges?.graduation_rate ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{pct(r.colleges?.graduation_rate ?? null)}</span>,
   },
   {
     key: "retention_rate",
@@ -493,7 +482,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Outcomes",
     align: "right",
     value: (r) => r.colleges?.retention_rate ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{pct(r.colleges?.retention_rate ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{pct(r.colleges?.retention_rate ?? null)}</span>,
   },
   {
     key: "earnings_median_10yr",
@@ -501,7 +490,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Outcomes",
     align: "right",
     value: (r) => r.colleges?.earnings_median_10yr ?? null,
-    render: (r) => <span className="text-xs text-gray-700">{usd(r.colleges?.earnings_median_10yr ?? null)}</span>,
+    render: (r) => <span className="text-gray-700">{usd(r.colleges?.earnings_median_10yr ?? null)}</span>,
   },
   {
     key: "interest_level",
@@ -510,7 +499,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     align: "right",
     value: (r) => r.interest_level,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="text-gray-700">
         {r.interest_level ? `${r.interest_level}/5` : "—"}
       </span>
     ),
@@ -522,7 +511,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     align: "right",
     value: (r) => r.counselor_fit_rating,
     render: (r) => (
-      <span className="text-xs text-gray-700">
+      <span className="text-gray-700">
         {r.counselor_fit_rating ? `${r.counselor_fit_rating}/5` : "—"}
       </span>
     ),
@@ -533,7 +522,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Notes",
     value: (r) => r.notes,
     render: (r) => (
-      <span className="text-xs text-gray-600 line-clamp-2">{r.notes ?? "—"}</span>
+      <span className="line-clamp-2 text-gray-700">{r.notes ?? "—"}</span>
     ),
   },
 ];
@@ -624,167 +613,65 @@ function SortableRow({
   };
 
   return (
-    <tr
-      ref={setNodeRef}
-      style={style}
-      className="border-b border-gray-100 hover:bg-gray-50"
-    >
-      <td className="w-8 px-2 py-2 align-middle">
-        <button
-          type="button"
-          aria-label={canDrag ? "Drag to reorder" : "Switch to manual sort to drag"}
-          title={canDrag ? "Drag to reorder" : "Switch to manual sort to drag"}
-          className={`touch-none ${
-            canDrag
-              ? "cursor-grab text-gray-500 hover:text-gray-600"
-              : "cursor-not-allowed text-gray-200"
-          }`}
-          {...(canDrag ? attributes : {})}
-          {...(canDrag ? listeners : {})}
-          disabled={!canDrag}
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-            <circle cx="5" cy="3" r="1.5" />
-            <circle cx="11" cy="3" r="1.5" />
-            <circle cx="5" cy="8" r="1.5" />
-            <circle cx="11" cy="8" r="1.5" />
-            <circle cx="5" cy="13" r="1.5" />
-            <circle cx="11" cy="13" r="1.5" />
-          </svg>
-        </button>
-      </td>
-      {visibleColumns.map((col) => (
+    <tr ref={setNodeRef} style={style}>
+      {visibleColumns.map((col, index) => (
         <td
           key={col.key}
-          className={`px-3 py-2 align-middle ${
-            col.align === "right" ? "text-right" : ""
-          }`}
+          data-label={col.header}
+          data-column={index === 0 ? "title" : col.key}
+          className={cn("px-3 py-3 align-middle", index === 0 && "min-w-40", col.align === "right" && "text-right tabular-nums")}
         >
-          {col.render ? col.render(row) : String(col.value(row) ?? "—")}
+          {index === 0 ? (
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label={canDrag ? "Drag to reorder" : "Switch to your order to drag"}
+                title={canDrag ? "Drag to reorder" : "Switch to your order to drag"}
+                className={cn(
+                  "-ml-1 shrink-0 touch-none rounded p-1",
+                  canDrag ? "cursor-grab text-gray-500 hover:bg-gray-100 hover:text-gray-700" : "cursor-not-allowed text-gray-300"
+                )}
+                {...(canDrag ? attributes : {})}
+                {...(canDrag ? listeners : {})}
+                disabled={!canDrag}
+              >
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                  <circle cx="5" cy="3" r="1.5" />
+                  <circle cx="11" cy="3" r="1.5" />
+                  <circle cx="5" cy="8" r="1.5" />
+                  <circle cx="11" cy="8" r="1.5" />
+                  <circle cx="5" cy="13" r="1.5" />
+                  <circle cx="11" cy="13" r="1.5" />
+                </svg>
+              </button>
+              <span className="min-w-0">{col.render ? col.render(row) : String(col.value(row) ?? "—")}</span>
+            </span>
+          ) : col.render ? (
+            col.render(row)
+          ) : (
+            String(col.value(row) ?? "—")
+          )}
         </td>
       ))}
-      <td className="w-32 px-2 py-2 align-middle text-right">
+      <td data-column="actions" className="px-3 py-3 text-right align-middle">
         <RowActions
-          row={row}
-          onEdit={onEdit}
-          onRemove={onRemove}
-          onAddWorkflow={onAddWorkflow}
-          onCreateApplication={onCreateApplication}
-          onEngagement={onEngagement}
-          hasPerCollegeTemplates={hasPerCollegeTemplates}
-          isCreatingApp={isCreatingApp}
+          actions={[
+            { label: "Edit details", icon: "edit", onSelect: () => onEdit(row) },
+            {
+              label: row.application ? "View application" : isCreatingApp ? "Creating…" : "Create application",
+              icon: "applications",
+              disabled: isCreatingApp,
+              onSelect: () => onCreateApplication(row),
+            },
+            { label: "Interviews & visits", icon: "interview", onSelect: () => onEngagement(row) },
+            ...(hasPerCollegeTemplates
+              ? [{ label: "Add supplement workflow", icon: "workflows" as const, onSelect: () => onAddWorkflow(row) }]
+              : []),
+            { label: "Remove from list", icon: "delete", destructive: true, onSelect: () => onRemove(row) },
+          ]}
         />
       </td>
     </tr>
-  );
-}
-
-function RowActions({
-  row,
-  onEdit,
-  onRemove,
-  onAddWorkflow,
-  onCreateApplication,
-  onEngagement,
-  hasPerCollegeTemplates,
-  isCreatingApp,
-}: {
-  row: StudentCollegeRow;
-  onEdit: (row: StudentCollegeRow) => void;
-  onRemove: (row: StudentCollegeRow) => void;
-  onAddWorkflow: (row: StudentCollegeRow) => void;
-  onCreateApplication: (row: StudentCollegeRow) => void;
-  onEngagement: (row: StudentCollegeRow) => void;
-  hasPerCollegeTemplates: boolean;
-  isCreatingApp: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    function onClick(e: MouseEvent) {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    }
-    if (open) document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative inline-block text-left">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="rounded p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100"
-        aria-label="Row actions"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <circle cx="8" cy="3" r="1.5" />
-          <circle cx="8" cy="8" r="1.5" />
-          <circle cx="8" cy="13" r="1.5" />
-        </svg>
-      </button>
-      {open && (
-        <div className="absolute right-0 z-10 mt-1 w-52 rounded-md border border-gray-200 bg-white shadow-lg">
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onEdit(row);
-            }}
-            className="block w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-          >
-            Edit details
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onCreateApplication(row);
-            }}
-            disabled={isCreatingApp}
-            className="block w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            {row.application
-              ? "View application"
-              : isCreatingApp
-                ? "Creating..."
-                : "Create application"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onEngagement(row);
-            }}
-            className="block w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-          >
-            Interviews &amp; visits
-          </button>
-          {hasPerCollegeTemplates && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onAddWorkflow(row);
-              }}
-              className="block w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-            >
-              Add supplement workflow
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onRemove(row);
-            }}
-            className="block w-full px-3 py-2 text-left text-sm text-danger-600 hover:bg-danger-50"
-          >
-            Remove from list
-          </button>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -856,14 +743,12 @@ function ColumnSettingsModal({
       <div className="space-y-4">
         {Object.entries(groups).map(([group, cols]) => (
           <div key={group}>
-            <p className="mb-2 eyebrow">
-              {group}
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <h3 className="eyebrow mb-2">{group}</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {cols.map((col) => (
                 <label
                   key={col.key}
-                  className="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
+                  className="option-card"
                 >
                   <input
                     type="checkbox"
@@ -871,15 +756,7 @@ function ColumnSettingsModal({
                     onChange={() => toggle(col.key)}
                     disabled={col.key === "college_name"}
                   />
-                  <span
-                    className={
-                      col.key === "college_name"
-                        ? "text-gray-500"
-                        : "text-gray-700"
-                    }
-                  >
-                    {col.header}
-                  </span>
+                  <span>{col.header}</span>
                 </label>
               ))}
             </div>
@@ -952,24 +829,36 @@ function AddCollegeModal({
       trapFocus
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm text-gray-600">Verified required supplements for the student’s entry year will appear in Essays automatically. <a href="/essays/library" target="_blank" rel="noreferrer" className="link">Check library coverage</a>.</p>
+        <p className="text-sm text-gray-600">
+          Verified required supplements for the student’s entry year appear in Essays automatically.{" "}
+          <a href="/essays/library" target="_blank" rel="noreferrer" className="link">
+            Check library coverage
+          </a>
+          .
+        </p>
         {error && (
           <Alert>{error}</Alert>
         )}
         <div>
-          <label className="field-label">
-            College *
+          <label htmlFor="add-college-search" className="field-label">
+            College
+            <span className="ml-0.5 text-danger-500" aria-hidden="true">
+              *
+            </span>
           </label>
           <Input
+            id="add-college-search"
+            type="search"
             placeholder="Search colleges..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="mb-1"
+            className="mb-2"
           />
           <select
             aria-label="Select college"
             name="college_id"
-            required className="field"
+            required
+            className="field"
             size={6}
           >
             {filtered.map((c) => (
@@ -978,11 +867,14 @@ function AddCollegeModal({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-gray-500">
-            {filtered.length} college{filtered.length !== 1 && "s"} available
+          <p className="meta mt-1" role="status">
+            {filtered.length === 0
+              ? "No colleges match, or they are already on the list."
+              : `${filtered.length} college${filtered.length === 1 ? "" : "s"} available`}
           </p>
         </div>
         <Select
+          id="add-college-category"
           name="category"
           label="Category"
           required
@@ -990,12 +882,14 @@ function AddCollegeModal({
           options={CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
         />
         <Select
+          id="add-college-round_type"
           name="round_type"
           label="Application Round"
           placeholder="Select round (optional)"
           options={ROUND_OPTIONS}
         />
         <Input
+          id="add-college-intended_major"
           name="intended_major"
           label="Intended Major"
           placeholder="e.g. Computer Science"
@@ -1055,6 +949,7 @@ function EditCollegeModal({
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
+            id="edit-college-category"
             name="category"
             label="Category"
             // A college the student added has no category yet. Start empty
@@ -1065,12 +960,14 @@ function EditCollegeModal({
             options={CATEGORIES.map((c) => ({ value: c.key, label: c.label }))}
           />
           <Select
+            id="edit-college-status"
             name="status"
             label="Status"
             defaultValue={entry.status}
             options={STATUS_OPTIONS}
           />
           <Select
+            id="edit-college-round_type"
             name="round_type"
             label="Application Round"
             defaultValue={entry.round_type ?? ""}
@@ -1078,12 +975,14 @@ function EditCollegeModal({
             options={ROUND_OPTIONS}
           />
           <Input
+            id="edit-college-intended_major"
             name="intended_major"
             label="Intended Major"
             defaultValue={entry.intended_major ?? ""}
             placeholder="e.g. Computer Science"
           />
           <Select
+            id="edit-college-interest_level"
             name="interest_level"
             label="Interest Level"
             defaultValue={entry.interest_level?.toString() ?? ""}
@@ -1097,6 +996,7 @@ function EditCollegeModal({
             ]}
           />
           <Select
+            id="edit-college-counselor_fit_rating"
             name="counselor_fit_rating"
             label="Counselor Fit Rating"
             defaultValue={entry.counselor_fit_rating?.toString() ?? ""}
@@ -1111,6 +1011,7 @@ function EditCollegeModal({
           />
         </div>
         <Textarea
+          id="edit-college-notes"
           name="notes"
           label="Notes"
           defaultValue={entry.notes ?? ""}
@@ -1141,26 +1042,34 @@ function RemoveConfirmModal({
   onClose: () => void;
   entry: StudentCollegeRow | null;
 }) {
+  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const commitWrite = useWriteRefresh();
 
   if (!entry) return null;
 
+  function handleClose() {
+    setError(null);
+    onClose();
+  }
+
   function handleRemove() {
+    setError(null);
     startTransition(async () => {
-      await removeStudentCollege(entry!.id);
-      onClose();
+      const result = await removeStudentCollege(entry!.id);
+      if (result.error) setError(result.error);
+      else commitWrite(handleClose);
     });
   }
 
   return (
     <Modal
       open={open}
-      onClose={onClose}
-      title="Remove College"
-      description={`Are you sure you want to remove ${entry.colleges?.name ?? "this college"} from the list?`}
+      onClose={handleClose}
+      title={`Remove ${entry.colleges?.name ?? "this college"} from the list?`}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={handleClose}>
             Cancel
           </Button>
           <Button icon="delete" variant="danger" onClick={handleRemove} loading={isPending}>
@@ -1169,9 +1078,9 @@ function RemoveConfirmModal({
         </>
       }
     >
-      <p className="text-sm text-gray-500">
-        This will remove the college from the student&apos;s list. Any associated
-        application data will remain but will no longer be linked to this list entry.
+      {error && <Alert className="mb-3">{error}</Alert>}
+      <p className="text-sm text-gray-700">
+        Any application already started stays, but it will no longer be linked to the college list.
       </p>
     </Modal>
   );
@@ -1305,6 +1214,7 @@ export function StudentCollegeListClient({
       if (result.error) {
         // Roll back on failure
         setLocalList(collegeList);
+        toast(result.error, "error");
       } else {
         router.refresh();
       }
@@ -1343,9 +1253,21 @@ export function StudentCollegeListClient({
       description={`Class of ${graduationYear} · ${totalCount} college${totalCount !== 1 ? "s" : ""}`}
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-auto text-sm text-gray-500">
+          <span className="mr-auto text-sm text-gray-600">
             {totalCount} college{totalCount !== 1 ? "s" : ""} on the list
           </span>
+          {sortKey !== "sort_order" && (
+            <Button
+              icon="undo"
+              variant="ghost"
+              onClick={() => {
+                setSortKey("sort_order");
+                setSortDir("asc");
+              }}
+            >
+              Back to your order
+            </Button>
+          )}
           <Button icon="adjust" variant="outline" onClick={() => setShowColumnsModal(true)}>
             Columns
           </Button>
@@ -1371,33 +1293,32 @@ export function StudentCollegeListClient({
     >
       {totalCount > 0 && <ListBalanceSummary list={localList} />}
       {totalCount === 0 ? (
-        <Card>
+        <div className="surface">
           <EmptyState
             icon={<Icon name="colleges" className="h-6 w-6" />}
             title="No colleges yet"
-            description="Start building this student's college list by adding schools to research and track."
+            description="Add the first college to start this student's list."
             actionLabel="Add College"
             onAction={() => setShowAddModal(true)}
           />
-        </Card>
+        </div>
       ) : (
-        <Card>
-          <CardContent className="overflow-x-auto px-0">
+        <div className="surface">
+          <div className="phone-table-container relative overflow-x-auto">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
-              <table className="data-table">
+              <table className="data-table task-responsive-table">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50">
-                    <th className="w-8 px-2 py-2" aria-label="Reorder" />
+                  <tr>
                     {visibleColumns.map((col) => (
                       <th
                         key={col.key}
-                        className={`px-3 py-2 font-medium text-gray-500 select-none ${
-                          col.align === "right" ? "text-right" : ""
-                        }`}
+                        data-sortable="true"
+                        aria-sort={sortKey === col.key ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+                        className={cn("select-none whitespace-nowrap px-3 pt-4", col.align === "right" && "text-right")}
                       >
                         <button
                           type="button"
@@ -1413,18 +1334,8 @@ export function StudentCollegeListClient({
                         </button>
                       </th>
                     ))}
-                    <th className="w-32 px-2 py-2 text-right font-medium text-gray-500">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSortKey("sort_order");
-                          setSortDir("asc");
-                        }}
-                        className="text-xs text-gray-500 hover:text-gray-900"
-                        title="Reset to manual order"
-                      >
-                        {sortKey === "sort_order" ? "Manual" : "Reset"}
-                      </button>
+                    <th data-sortable="false" className="px-3 pt-4">
+                      <span className="sr-only">Actions</span>
                     </th>
                   </tr>
                 </thead>
@@ -1452,8 +1363,8 @@ export function StudentCollegeListClient({
                 </SortableContext>
               </table>
             </DndContext>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       <AddCollegeModal
