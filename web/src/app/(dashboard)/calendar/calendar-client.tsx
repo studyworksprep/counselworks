@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   format,
@@ -19,8 +20,11 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
+import { DateTile } from "@/components/ui/date-tile";
+import { Icon } from "@/components/ui/icon";
+import { useToast } from "@/components/ui/toast";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import { MeetingSummaryEditor } from "@/components/meetings/meeting-summary-editor";
@@ -30,7 +34,7 @@ import {
   MEETING_TYPE_LABELS,
   MEETING_TYPE_OPTIONS,
 } from "@/lib/constants/meetings";
-import { formatCalendarDate, humanizeToken } from "@/lib/utils";
+import { cn, formatCalendarDate, humanizeToken } from "@/lib/utils";
 import { createMeeting, updateMeeting, deleteMeeting } from "@/lib/actions/meetings";
 import { localTzOffsetMinutes } from "@/lib/meetings/logic";
 
@@ -112,11 +116,9 @@ function AttendeePicker({
   const hiddenCount = [...selected].filter((id) => !visibleIds.has(id)).length;
 
   return (
-    <div>
-      <label className="field-label">
-        Attendees
-      </label>
-      <div className="max-h-40 space-y-1.5 overflow-y-auto panel p-3">
+    <fieldset>
+      <legend className="field-label">Attendees</legend>
+      <div className="panel max-h-48 space-y-2 overflow-y-auto p-3">
         {clients.length > 0 && (
           <p className="eyebrow">
             Student &amp; family
@@ -134,7 +136,7 @@ function AttendeePicker({
               onChange={() => onToggle(c.id)}
             />
             {c.name}
-            <Badge variant="default">{c.role}</Badge>
+            <span className="meta">{c.role === "parent" ? "Parent" : "Student"}</span>
           </label>
         ))}
         <p className="pt-1 eyebrow">
@@ -155,17 +157,17 @@ function AttendeePicker({
           </label>
         ))}
       </div>
-      <p className="mt-1.5 text-xs text-gray-500">
+      <p className="field-hint">
         Audience after save: <span className="font-medium">{audience}</span>
       </p>
       {hiddenCount > 0 && (
-        <p className="mt-1 text-xs text-warning-700">
+        <p className="callout callout-warning mt-2 text-sm">
           {hiddenCount} previously invited attendee
           {hiddenCount > 1 ? "s are" : " is"} no longer in the list above and
           will be removed when you save.
         </p>
       )}
-    </div>
+    </fieldset>
   );
 }
 
@@ -242,40 +244,51 @@ export function CreateMeetingModal({
       } else {
         // Repaint via useWriteRefresh: the action's own revalidation payload
         // is intermittently discarded client-side (PR #17).
-        commitWrite(onClose);
+        commitWrite(handleClose);
       }
     });
+  }
+
+  // The form's fields start over each time it opens; the student and the
+  // attendees are held here, so they start over with it.
+  function handleClose() {
+    setError(null);
+    setStudentId(defaultStudentId ?? "");
+    setSelectedAttendees(new Set());
+    onClose();
   }
 
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Schedule Meeting"
-      description="Create a new meeting or appointment"
+      description="Client attendees see the meeting in their portal."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <Alert>{error}</Alert>
         )}
 
-        <Input name="title" label="Title" required placeholder="e.g. Initial consultation with Smith family" />
+        <Input id="meeting-title" name="title" label="Title" required placeholder="e.g. Initial consultation with Smith family" />
 
         <Select
+          id="meeting-meeting_type"
           name="meeting_type"
           label="Type"
           options={[...MEETING_TYPE_OPTIONS]}
         />
 
-        <div className="grid grid-cols-3 gap-4">
-          <Input name="start_date" label="Date" type="date" required />
-          <Input name="start_time" label="Start Time" type="time" required />
-          <Input name="end_time" label="End Time" type="time" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Input id="meeting-start_date" name="start_date" label="Date" type="date" required />
+          <Input id="meeting-start_time" name="start_time" label="Start Time" type="time" required />
+          <Input id="meeting-end_time" name="end_time" label="End Time" type="time" />
         </div>
 
-        <Input name="location_text" label="Location" placeholder="e.g. Office, Zoom, etc." />
+        <Input id="meeting-location_text" name="location_text" label="Location" placeholder="e.g. Office, Zoom, etc." />
 
         <Select
+          id="meeting-student_id"
           name="student_id"
           label="Related Student"
           placeholder="None"
@@ -292,13 +305,15 @@ export function CreateMeetingModal({
         />
 
         <div>
-          <label className="field-label">
+          <label htmlFor="meeting-agenda" className="field-label">
             Agenda
           </label>
           <textarea
+            id="meeting-agenda"
             name="agenda"
             rows={2}
-            placeholder="Meeting agenda..." className="field"
+            placeholder="What do you want to cover?"
+            className="field"
           />
         </div>
 
@@ -306,7 +321,7 @@ export function CreateMeetingModal({
           <Button icon="schedule" type="submit" loading={isPending}>
             Schedule Meeting
           </Button>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={handleClose}>
             Cancel
           </Button>
         </div>
@@ -332,6 +347,7 @@ export function MeetingDetailModal({
   clientsByStudent: ClientsByStudent;
 }) {
   const confirmDialog = useConfirm();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -361,10 +377,11 @@ export function MeetingDetailModal({
   }
 
   async function handleDelete() {
-    if (!(await confirmDialog({ title: "Delete this meeting?", body: "This cannot be undone.", destructive: true, confirmLabel: "Delete" }))) return;
+    if (!(await confirmDialog({ title: "Delete this meeting?", body: "It is removed for everyone invited. This cannot be undone.", destructive: true, confirmLabel: "Delete" }))) return;
     startTransition(async () => {
-      await deleteMeeting(meeting!.id);
-      commitWrite(onClose);
+      const result = await deleteMeeting(meeting!.id);
+      if ("error" in result && result.error) toast(result.error, "error");
+      else commitWrite(onClose);
     });
   }
 
@@ -410,24 +427,26 @@ export function MeetingDetailModal({
             <Alert>{error}</Alert>
           )}
 
-          <Input name="title" label="Title" required defaultValue={meeting.title} />
+          <Input id="meeting-title" name="title" label="Title" required defaultValue={meeting.title} />
 
           <Select
+            id="meeting-meeting_type"
             name="meeting_type"
             label="Type"
             defaultValue={meeting.meeting_type}
             options={[...MEETING_TYPE_OPTIONS]}
           />
 
-          <div className="grid grid-cols-3 gap-4">
-            <Input name="start_date" label="Date" type="date" required defaultValue={startDate} />
-            <Input name="start_time" label="Start Time" type="time" required defaultValue={startTime} />
-            <Input name="end_time" label="End Time" type="time" defaultValue={endTime} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Input id="meeting-start_date" name="start_date" label="Date" type="date" required defaultValue={startDate} />
+            <Input id="meeting-start_time" name="start_time" label="Start Time" type="time" required defaultValue={startTime} />
+            <Input id="meeting-end_time" name="end_time" label="End Time" type="time" defaultValue={endTime} />
           </div>
 
-          <Input name="location_text" label="Location" defaultValue={meeting.location_text ?? ""} />
+          <Input id="meeting-location_text" name="location_text" label="Location" defaultValue={meeting.location_text ?? ""} />
 
           <Select
+            id="meeting-student_id"
             name="student_id"
             label="Related Student"
             placeholder="None"
@@ -444,13 +463,15 @@ export function MeetingDetailModal({
           />
 
           <div>
-            <label className="field-label">
+            <label htmlFor="meeting-agenda" className="field-label">
               Agenda
             </label>
             <textarea
+              id="meeting-agenda"
               name="agenda"
               rows={2}
-              defaultValue={meeting.agenda ?? ""} className="field"
+              defaultValue={meeting.agenda ?? ""}
+              className="field"
             />
           </div>
 
@@ -477,9 +498,9 @@ export function MeetingDetailModal({
   return (
     <Modal open={!!meeting} onClose={handleClose} title={meeting.title}>
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
               meetingTypeColor[meeting.meeting_type] ?? meetingTypeColor.general
             }`}
           >
@@ -487,7 +508,7 @@ export function MeetingDetailModal({
               humanizeToken(meeting.meeting_type)}
           </span>
           {meeting.booking_source === "portal" && (
-            <Badge variant="primary">Booked by family</Badge>
+            <StatusChip tone="active" icon="person">Booked by family</StatusChip>
           )}
         </div>
 
@@ -523,9 +544,6 @@ export function MeetingDetailModal({
                   {meeting.attendees.map((a, i) => (
                     <li key={i}>
                       {a.name}
-                      {a.status && (
-                        <span className="ml-1 text-xs font-normal text-gray-600">({a.status})</span>
-                      )}
                     </li>
                   ))}
                 </ul>
@@ -537,21 +555,21 @@ export function MeetingDetailModal({
         {meeting.agenda && (
           <div>
             <p className="eyebrow mb-1">Agenda</p>
-            <p className="text-sm text-gray-900 whitespace-pre-wrap">{meeting.agenda}</p>
+            <p className="whitespace-pre-wrap text-sm text-gray-900 [overflow-wrap:anywhere]">{meeting.agenda}</p>
           </div>
         )}
 
         {meeting.summary && (
           <div>
             <p className="eyebrow mb-1">Summary</p>
-            <p className="text-sm text-gray-900 whitespace-pre-wrap">{meeting.summary}</p>
+            <p className="whitespace-pre-wrap text-sm text-gray-900 [overflow-wrap:anywhere]">{meeting.summary}</p>
           </div>
         )}
 
         <div className="flex flex-wrap gap-3 border-t border-gray-200 pt-3">
           <Button icon="edit" variant="outline" onClick={startEditing}>Edit</Button>
           <Button variant="outline" onClick={handleClose}>Close</Button>
-          <Button icon="delete" variant="ghost" className="ml-auto" onClick={handleDelete}>
+          <Button icon="delete" variant="ghost" className="ml-auto" onClick={handleDelete} disabled={isPending}>
             Delete Meeting
           </Button>
         </div>
@@ -611,9 +629,7 @@ function CalendarGrid({
           return (
             <div
               key={day.toISOString()}
-              className={`min-h-[100px] border-b border-r border-gray-100 p-1 ${
-                !inMonth ? "bg-gray-50" : ""
-              }`}
+              className={cn("min-h-16 border-b border-r border-gray-100 p-1 sm:min-h-[104px] sm:p-1.5", !inMonth && "bg-gray-50")}
             >
               <span
                 className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
@@ -630,12 +646,26 @@ function CalendarGrid({
               >
                 {format(day, "d")}
               </span>
-              <div className="mt-0.5 space-y-0.5">
+              {dayMeetings.length > 0 && (
+                // A phone cell is too narrow for titles: show how many, and
+                // open the day.
+                <button
+                  type="button"
+                  onClick={() => onSelectDay(day)}
+                  aria-label={`${dayMeetings.length} meeting${dayMeetings.length === 1 ? "" : "s"} on ${format(day, "MMMM d")}`}
+                  className="mt-1 block w-full rounded-md bg-primary-100 py-1 text-center text-xs font-semibold text-primary-800 sm:hidden"
+                >
+                  {dayMeetings.length}
+                </button>
+              )}
+              <div className="mt-1 hidden space-y-1 sm:block">
                 {dayMeetings.slice(0, 3).map((m) => (
                   <button
                     key={m.id}
+                    type="button"
+                    title={m.title}
                     onClick={() => onSelectMeeting(m)}
-                    className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] font-medium ${
+                    className={`block w-full truncate rounded-md px-1.5 py-1 text-left text-xs font-medium ${
                       meetingTypeColor[m.meeting_type] ?? meetingTypeColor.general
                     }`}
                   >
@@ -648,7 +678,7 @@ function CalendarGrid({
                   <button
                     type="button"
                     onClick={() => onSelectDay(day)}
-                    className="block w-full px-1 text-left text-[10px] font-medium text-primary-600 hover:text-primary-700"
+                    className="block w-full px-1.5 text-left text-xs font-semibold text-primary-700 hover:underline"
                   >
                     +{dayMeetings.length - 3} more
                   </button>
@@ -681,7 +711,7 @@ function WeekGrid({
   });
 
   return (
-    <div className="grid grid-cols-7 divide-x divide-gray-100 overflow-x-auto">
+    <div className="grid grid-cols-1 divide-gray-100 max-sm:divide-y sm:grid-cols-7 sm:divide-x sm:overflow-x-auto">
       {days.map((day) => {
         const dayMeetings = meetings
           .filter(
@@ -696,24 +726,26 @@ function WeekGrid({
           );
         const today = isToday(day);
         return (
-          <div key={day.toISOString()} className="min-h-[320px] min-w-[7rem]">
+          <div key={day.toISOString()} className="sm:min-h-[320px] sm:min-w-[6.5rem]">
             <div
-              className={`border-b border-gray-200 px-2 py-2 text-center text-xs font-medium ${
-                today ? "bg-primary-50 text-primary-700" : "text-gray-500"
+              className={`px-3 py-2 text-sm font-semibold sm:border-b sm:border-gray-200 sm:px-2 sm:text-center ${
+                today ? "bg-primary-50 text-primary-700" : "text-gray-700"
               }`}
             >
               {format(day, "EEE d")}
             </div>
-            <div className="space-y-1 p-1.5">
+            <div className={cn("space-y-1 px-3 pb-3 sm:p-1.5", dayMeetings.length === 0 && "max-sm:hidden")}>
               {dayMeetings.map((m) => (
                 <button
                   key={m.id}
+                  type="button"
+                  title={m.title}
                   onClick={() => onSelectMeeting(m)}
-                  className={`block w-full rounded px-1.5 py-1 text-left text-[11px] font-medium ${
+                  className={`block w-full rounded-md px-2 py-1.5 text-left text-xs font-medium ${
                     meetingTypeColor[m.meeting_type] ?? meetingTypeColor.general
                   }`}
                 >
-                  <span className="block tabular-nums opacity-70">
+                  <span className="block tabular-nums">
                     {m.scheduled_start_at &&
                       format(parseISO(m.scheduled_start_at), "h:mm a")}
                   </span>
@@ -725,6 +757,43 @@ function WeekGrid({
         );
       })}
     </div>
+  );
+}
+
+/** A meeting in the day and agenda lists: time first, then what and who. */
+function MeetingRow({
+  meeting,
+  showEnd,
+  showLocation,
+  onSelect,
+}: {
+  meeting: Meeting;
+  showEnd?: boolean;
+  showLocation?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button type="button" onClick={onSelect} className="row-link w-full text-left">
+      <span className="w-20 shrink-0 text-sm font-semibold tabular-nums text-gray-700">
+        {meeting.scheduled_start_at && format(parseISO(meeting.scheduled_start_at), "h:mm a")}
+        {showEnd && meeting.scheduled_end_at && (
+          <span className="meta block font-normal">to {format(parseISO(meeting.scheduled_end_at), "h:mm a")}</span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1 basis-32">
+        <span className="block text-sm font-semibold text-gray-900">{meeting.title}</span>
+        <span className="meta block">
+          {[
+            MEETING_TYPE_LABELS[meeting.meeting_type] ?? humanizeToken(meeting.meeting_type),
+            meeting.student_name,
+            showLocation && meeting.location_text,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </span>
+      <Icon name="next" className="row-arrow max-sm:hidden" />
+    </button>
   );
 }
 
@@ -752,41 +821,17 @@ function DayView({
 
   if (dayMeetings.length === 0) {
     return (
-      <p className="px-6 py-10 text-center text-sm text-gray-500">
-        Nothing scheduled on {format(anchor, "EEEE, MMM d")}.
-      </p>
+      <div className="p-5">
+        <SectionEmpty>Nothing scheduled on {format(anchor, "EEEE, MMM d")}.</SectionEmpty>
+      </div>
     );
   }
 
   return (
-    <ul className="divide-y divide-gray-100">
+    <ul className="row-list p-5">
       {dayMeetings.map((m) => (
         <li key={m.id}>
-          <button
-            type="button"
-            onClick={() => onSelectMeeting(m)}
-            className="flex w-full items-start gap-4 px-6 py-3 text-left hover:bg-gray-50"
-          >
-            <span className="w-24 shrink-0 pt-0.5 tabular-nums text-sm text-gray-500">
-              {m.scheduled_start_at &&
-                format(parseISO(m.scheduled_start_at), "h:mm a")}
-              {m.scheduled_end_at && (
-                <span className="block text-xs text-gray-500">
-                  – {format(parseISO(m.scheduled_end_at), "h:mm a")}
-                </span>
-              )}
-            </span>
-            <span>
-              <span className="block text-sm font-medium text-gray-900">
-                {m.title}
-              </span>
-              <span className="block text-xs text-gray-500">
-                {MEETING_TYPE_LABELS[m.meeting_type] ?? humanizeToken(m.meeting_type)}
-                {m.student_name && ` · ${m.student_name}`}
-                {m.location_text && ` · ${m.location_text}`}
-              </span>
-            </span>
-          </button>
+          <MeetingRow meeting={m} showEnd showLocation onSelect={() => onSelectMeeting(m)} />
         </li>
       ))}
     </ul>
@@ -892,60 +937,36 @@ export function CalendarClient({
   return (
     <PageShell
       title="Calendar"
-      description="View meetings, deadlines, and important dates"
+      description="Meetings and application deadlines"
       actions={
         <Button icon="schedule" onClick={() => setShowCreateModal(true)}>
           Schedule Meeting
         </Button>
       }
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="section-title">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="min-w-0 xl:col-span-2">
+          <section aria-labelledby="calendar-period" className="surface overflow-hidden">
+            <div className="toolbar flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" icon="back" onClick={() => navigate(-1)} aria-label="Previous" />
+                <Button variant="outline" size="sm" icon="next" onClick={() => navigate(1)} aria-label="Next" />
+                <Button variant="ghost" size="sm" onClick={() => go(new Date())}>
+                  Today
+                </Button>
+                <h2 id="calendar-period" className="section-title">
                   {headerLabel}
                 </h2>
-                <div className="flex flex-wrap gap-1">
-                  {(["month", "week", "day", "agenda"] as const).map((v) => (
-                    <Button
-                      key={v}
-                      variant={view === v ? "outline" : "ghost"}
-                      size="sm"
-                      onClick={() => go(anchor, v)}
-                      className="capitalize"
-                    >
-                      {v}
-                    </Button>
-                  ))}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate(-1)}
-                    aria-label="Previous"
-                  >
-                    &larr;
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => go(new Date())}
-                  >
-                    Today
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate(1)}
-                    aria-label="Next"
-                  >
-                    &rarr;
-                  </Button>
-                </div>
               </div>
-            </CardHeader>
-            <CardContent className="p-0">
+              <div role="group" aria-label="Calendar view" className="pill-tabs">
+                {(["month", "week", "day", "agenda"] as const).map((v) => (
+                  <button key={v} type="button" aria-pressed={view === v} onClick={() => go(anchor, v)} className="pill-tab capitalize">
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
               {view === "month" ? (
                 <CalendarGrid
                   month={month}
@@ -967,38 +988,18 @@ export function CalendarClient({
                   onSelectMeeting={setSelectedMeeting}
                 />
               ) : agendaDays.length === 0 ? (
-                <p className="px-6 py-10 text-center text-sm text-gray-500">
-                  No meetings this month.
-                </p>
+                <div className="p-5">
+                  <SectionEmpty>No meetings this month.</SectionEmpty>
+                </div>
               ) : (
-                <div className="divide-y divide-gray-100">
+                <div className="space-y-5 p-5">
                   {agendaDays.map(({ key, list }) => (
-                    <div key={key} className="px-6 py-3">
-                      <p className="eyebrow">
-                        {format(parseISO(`${key}T00:00`), "EEEE, MMM d")}
-                      </p>
-                      <ul className="mt-1 space-y-1">
+                    <div key={key}>
+                      <h3 className="eyebrow mb-2">{format(parseISO(`${key}T00:00`), "EEEE, MMM d")}</h3>
+                      <ul className="row-list">
                         {list.map((m) => (
                           <li key={m.id}>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedMeeting(m)}
-                              className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-gray-50"
-                            >
-                              <span className="w-16 shrink-0 tabular-nums text-xs text-gray-500">
-                                {m.scheduled_start_at
-                                  ? format(parseISO(m.scheduled_start_at), "h:mm a")
-                                  : ""}
-                              </span>
-                              <span className="font-medium text-gray-900">
-                                {m.title}
-                              </span>
-                              {m.student_name && (
-                                <span className="text-xs text-gray-500">
-                                  {m.student_name}
-                                </span>
-                              )}
-                            </button>
+                            <MeetingRow meeting={m} onSelect={() => setSelectedMeeting(m)} />
                           </li>
                         ))}
                       </ul>
@@ -1006,90 +1007,63 @@ export function CalendarClient({
                   ))}
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
 
-        <div className="space-y-6">
-          {/* Upcoming Meetings */}
-          <Card>
-            <CardHeader icon="schedule">
-              <h2>Upcoming</h2>
-            </CardHeader>
-            <CardContent>
-              {upcoming.length === 0 ? (
-                <p className="meta">No upcoming meetings.</p>
-              ) : (
-                <ul className="row-list">
-                  {upcoming.map((m) => (
-                    <li key={m.id} className="list-row justify-start">
-                        {m.scheduled_start_at && (
-                          <span className="date-tile" aria-hidden="true">
-                            <span>{format(parseISO(m.scheduled_start_at), "MMM")}</span>
-                            <span>{format(parseISO(m.scheduled_start_at), "d")}</span>
-                          </span>
-                        )}
+        <div className="min-w-0 space-y-6">
+          <SectionCard title="Upcoming" icon="schedule" headingId="calendar-upcoming">
+            {upcoming.length === 0 ? (
+              <SectionEmpty>No upcoming meetings.</SectionEmpty>
+            ) : (
+              <ul className="row-list">
+                {upcoming.map((m) => {
+                  const start = m.scheduled_start_at ? parseISO(m.scheduled_start_at) : null;
+                  return (
+                    <li key={m.id}>
+                      <Link
+                        href={`/calendar?view=day&date=${format(start ?? anchor, "yyyy-MM-dd")}`}
+                        className="row-link flex-nowrap"
+                      >
+                        {start && <DateTile date={format(start, "yyyy-MM-dd")} />}
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-gray-900">
-                            {m.title}
-                          </span>
-                          {m.scheduled_start_at && (
-                            <span className="meta block">
-                              {format(
-                                parseISO(m.scheduled_start_at),
-                                "EEE, MMM d 'at' h:mm a"
-                              )}
-                            </span>
-                          )}
+                          <span className="block text-sm font-semibold text-gray-900">{m.title}</span>
+                          {start && <span className="meta block">{format(start, "EEE, MMM d 'at' h:mm a")}</span>}
                           <span className="meta block">
                             {MEETING_TYPE_LABELS[m.meeting_type] ?? humanizeToken(m.meeting_type)}
                             {m.student_name && ` · ${m.student_name}`}
                           </span>
                         </span>
+                      </Link>
                     </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                  );
+                })}
+              </ul>
+            )}
+          </SectionCard>
 
-          {/* Application Deadlines */}
-          <Card>
-            <CardHeader icon="due">
-              <h2>Application Deadlines</h2>
-            </CardHeader>
-            <CardContent>
-              {deadlines.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  No upcoming deadlines.
-                </p>
-              ) : (
-                <ul className="row-list">
-                  {deadlines.map((d) => (
-                    <li key={d.id} className="list-row justify-start">
-                      {d.deadline_at && (
-                        <span className="date-tile" data-tone="warning" aria-hidden="true">
-                          <span>{formatCalendarDate(d.deadline_at, "MMM")}</span>
-                          <span>{formatCalendarDate(d.deadline_at, "d")}</span>
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-gray-900">
-                          {d.college_name}
-                        </p>
+          <SectionCard title="Application deadlines" icon="due" headingId="calendar-deadlines">
+            {deadlines.length === 0 ? (
+              <SectionEmpty>No upcoming deadlines.</SectionEmpty>
+            ) : (
+              <ul className="row-list">
+                {deadlines.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`/applications/${d.id}`} className="row-link flex-nowrap">
+                      {d.deadline_at && <DateTile date={d.deadline_at} tone="warning" />}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-gray-900">{d.college_name}</span>
                         {d.deadline_at && (
-                          <p className="meta">
-                            {formatCalendarDate(d.deadline_at, "EEE, MMM d, yyyy")}
-                          </p>
+                          <span className="meta block">{formatCalendarDate(d.deadline_at, "EEE, MMM d, yyyy")}</span>
                         )}
-                        {d.student_name && <p className="meta">{d.student_name}</p>}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                        {d.student_name && <span className="meta block">{d.student_name}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
         </div>
       </div>
 
@@ -1106,24 +1080,16 @@ export function CalendarClient({
         onClose={() => setSelectedDay(null)}
         title={selectedDay ? format(selectedDay, "EEEE, MMM d") : ""}
       >
-        <ul className="space-y-1">
+        <ul className="row-list">
           {dayMeetings.map((m) => (
             <li key={m.id}>
-              <button
-                type="button"
-                onClick={() => {
+              <MeetingRow
+                meeting={m}
+                onSelect={() => {
                   setSelectedDay(null);
                   setSelectedMeeting(m);
                 }}
-                className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-gray-50"
-              >
-                <span className="w-16 shrink-0 tabular-nums text-xs text-gray-500">
-                  {m.scheduled_start_at
-                    ? format(parseISO(m.scheduled_start_at), "h:mm a")
-                    : ""}
-                </span>
-                <span className="font-medium text-gray-900">{m.title}</span>
-              </button>
+              />
             </li>
           ))}
         </ul>

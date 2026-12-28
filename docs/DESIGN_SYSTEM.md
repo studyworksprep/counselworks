@@ -136,6 +136,8 @@ and `Textarea` set from their `error` prop.
 - Family and student workspaces (staff): every section is a `SectionCard`; the student's college list stays a table until
   phone width (`phone-table-container`), and `RowActions` (`components/ui/row-actions.tsx`) is the "more" button on a row.
   Agreement and portal-account words and colors live in `lib/constants/billing.ts` and `lib/constants/families.ts`.
+- Calendar, reports and settings (staff): report tables become cards on a phone (`ReportTable`/`Cell` in
+  `reports-client.tsx`); a phone's month grid shows a count per day that opens the day; each setting is a `SectionCard`.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
