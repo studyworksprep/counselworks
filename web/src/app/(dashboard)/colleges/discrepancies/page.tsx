@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { getDb } from "@/lib/db/client";
 import { hasPermission } from "@/modules/permissions/service";
@@ -37,11 +37,9 @@ export default async function CollegeDiscrepanciesPage({
     return (
       <PageShell
         title="College discrepancies"
-        description="Admin-only — review proposed catalog changes from the Scorecard ingest."
+        description="Review proposed changes to the college catalog."
       >
-        <Card className="px-6 py-8 text-center text-sm text-gray-600">
-          You need firm admin permissions to review the college catalog.
-        </Card>
+        <Alert variant="info">You need firm admin permissions to review the college catalog.</Alert>
       </PageShell>
     );
   }

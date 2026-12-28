@@ -4,7 +4,6 @@ import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs
 import Link from "next/link";
 
 import { useState, useCallback, useTransition, useMemo } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import {
   DndContext,
   closestCenter,
@@ -27,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CategoryLabel } from "@/components/colleges/category-label";
 import { Modal } from "@/components/modals/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -35,9 +34,10 @@ import { Alert } from "@/components/ui/alert";
 import { addStudentCollege, reorderStudentColleges } from "@/lib/actions/colleges";
 import {
   COLLEGE_LIST_CATEGORIES,
-  COLLEGE_LIST_CATEGORY_LABELS,
   COLLEGE_LIST_STATUS_LABELS,
 } from "@/lib/constants/colleges";
+import { APPLICATION_ROUNDS, ROUND_SHORT_LABELS } from "@/lib/constants/applications";
+import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
 import { humanizeToken } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -79,27 +79,16 @@ export interface CollegeListRow {
 // ---------------------------------------------------------------------------
 // Column definitions — all available columns
 // ---------------------------------------------------------------------------
-const categoryVariant: Record<
-  string,
-  "success" | "warning" | "danger" | "primary" | "default"
-> = {
-  likely: "success",
-  target: "primary",
-  reach: "warning",
-  far_reach: "danger",
-  safety: "success",
-};
-
 function pct(value: number | null) {
-  if (value == null) return "--";
+  if (value == null) return "—";
   return `${(value * 100).toFixed(0)}%`;
 }
 function usd(value: number | null) {
-  if (value == null) return "--";
+  if (value == null) return "—";
   return `$${value.toLocaleString()}`;
 }
 function num(value: number | null) {
-  if (value == null) return "--";
+  if (value == null) return "—";
   return value.toLocaleString();
 }
 
@@ -117,9 +106,9 @@ const ALL_COLUMNS: ColumnDef[] = [
     group: "Core",
     render: (row) => (
       <div>
-        <Link prefetch={false} href={`/students/${row.student_id}/colleges/${row.id}`} className="font-medium text-gray-900 hover:text-primary-700 hover:underline">{row.college_name}</Link>
+        <Link prefetch={false} href={`/students/${row.student_id}/colleges/${row.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-gray-900 hover:text-primary-700 hover:underline">{row.college_name}</Link>
         {!row.has_scorecard && (
-          <span className="ml-2 text-[10px] text-gray-500">No data</span>
+          <span className="meta block">No college data yet</span>
         )}
       </div>
     ),
@@ -128,17 +117,14 @@ const ALL_COLUMNS: ColumnDef[] = [
     key: "student_name",
     header: "Student",
     group: "Core",
-    render: (row) => <span className="text-gray-600">{row.student_name}</span>,
+    render: (row) => <span className="text-gray-700">{row.student_name}</span>,
   },
   {
     key: "category",
     header: "Category",
     group: "Core",
     render: (row) => (
-      <Badge variant={categoryVariant[row.category] ?? "default"}>
-        {COLLEGE_LIST_CATEGORY_LABELS[row.category] ??
-          humanizeToken(row.category)}
-      </Badge>
+      <CategoryLabel category={row.category} />
     ),
   },
   {
@@ -146,9 +132,9 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Status",
     group: "Core",
     render: (row) => (
-      <Badge variant="default">
+      <span className="text-gray-700">
         {COLLEGE_LIST_STATUS_LABELS[row.status] ?? humanizeToken(row.status)}
-      </Badge>
+      </span>
     ),
   },
   {
@@ -156,8 +142,8 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Round",
     group: "Application",
     render: (row) => (
-      <span className="text-gray-600 text-xs uppercase">
-        {row.round_type ?? "--"}
+      <span className="text-gray-700">
+        {row.round_type ? ROUND_SHORT_LABELS[row.round_type] ?? row.round_type : "—"}
       </span>
     ),
   },
@@ -166,7 +152,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Major",
     group: "Application",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{row.intended_major ?? "--"}</span>
+      <span className="text-gray-700">{row.intended_major ?? "—"}</span>
     ),
   },
   {
@@ -178,8 +164,8 @@ const ALL_COLUMNS: ColumnDef[] = [
         ? `#${row.usnews_national_rank}`
         : row.usnews_liberal_arts_rank
           ? `#${row.usnews_liberal_arts_rank} LAC`
-          : "--";
-      return <span className="text-gray-600 text-sm">{label}</span>;
+          : "—";
+      return <span className="text-gray-700">{label}</span>;
     },
   },
   {
@@ -187,8 +173,8 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Business Rank",
     group: "Rankings",
     render: (row) => (
-      <span className="text-gray-600 text-sm">
-        {row.usnews_business_rank ? `#${row.usnews_business_rank}` : "--"}
+      <span className="text-gray-700">
+        {row.usnews_business_rank ? `#${row.usnews_business_rank}` : "—"}
       </span>
     ),
   },
@@ -197,7 +183,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Accept Rate",
     group: "Admissions",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{pct(row.acceptance_rate)}</span>
+      <span className="text-gray-700">{pct(row.acceptance_rate)}</span>
     ),
   },
   {
@@ -205,7 +191,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "SAT Avg",
     group: "Admissions",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{row.sat_avg ?? "--"}</span>
+      <span className="text-gray-700">{row.sat_avg ?? "—"}</span>
     ),
   },
   {
@@ -213,7 +199,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "ACT Avg",
     group: "Admissions",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{row.act_avg ?? "--"}</span>
+      <span className="text-gray-700">{row.act_avg ?? "—"}</span>
     ),
   },
   {
@@ -221,7 +207,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Enrollment",
     group: "School Info",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{num(row.undergraduate_size)}</span>
+      <span className="text-gray-700">{num(row.undergraduate_size)}</span>
     ),
   },
   {
@@ -229,7 +215,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Type",
     group: "School Info",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{row.institution_type ?? "--"}</span>
+      <span className="text-gray-700">{row.institution_type ?? "—"}</span>
     ),
   },
   {
@@ -237,7 +223,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Setting",
     group: "School Info",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{row.locale_type ?? "--"}</span>
+      <span className="text-gray-700">{row.locale_type ?? "—"}</span>
     ),
   },
   {
@@ -245,7 +231,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Tuition (In-State)",
     group: "Cost",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{usd(row.tuition_in_state)}</span>
+      <span className="text-gray-700">{usd(row.tuition_in_state)}</span>
     ),
   },
   {
@@ -253,7 +239,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Tuition (OOS)",
     group: "Cost",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{usd(row.tuition_out_state)}</span>
+      <span className="text-gray-700">{usd(row.tuition_out_state)}</span>
     ),
   },
   {
@@ -261,7 +247,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Net Price",
     group: "Cost",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{usd(row.net_price_avg)}</span>
+      <span className="text-gray-700">{usd(row.net_price_avg)}</span>
     ),
   },
   {
@@ -269,7 +255,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Median Debt",
     group: "Cost",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{usd(row.median_debt)}</span>
+      <span className="text-gray-700">{usd(row.median_debt)}</span>
     ),
   },
   {
@@ -277,7 +263,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Loan Rate",
     group: "Cost",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{pct(row.federal_loan_rate)}</span>
+      <span className="text-gray-700">{pct(row.federal_loan_rate)}</span>
     ),
   },
   {
@@ -285,7 +271,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Grad Rate",
     group: "Outcomes",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{pct(row.graduation_rate)}</span>
+      <span className="text-gray-700">{pct(row.graduation_rate)}</span>
     ),
   },
   {
@@ -293,7 +279,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "Retention",
     group: "Outcomes",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{pct(row.retention_rate)}</span>
+      <span className="text-gray-700">{pct(row.retention_rate)}</span>
     ),
   },
   {
@@ -301,7 +287,7 @@ const ALL_COLUMNS: ColumnDef[] = [
     header: "10yr Earnings",
     group: "Outcomes",
     render: (row) => (
-      <span className="text-gray-600 text-sm">{usd(row.earnings_median_10yr)}</span>
+      <span className="text-gray-700">{usd(row.earnings_median_10yr)}</span>
     ),
   },
 ];
@@ -361,13 +347,14 @@ function SortableRow({
     <tr
       ref={setNodeRef}
       style={style}
-      className="border-b border-gray-100 transition-colors cursor-pointer hover:bg-gray-50"
+      data-clickable="true"
       onClick={() => onRowClick(row)}
     >
-      <td className="px-2 py-3 w-8">
+      <td data-column="actions" className="w-8 px-2 py-3">
         <button
           type="button"
-          className="cursor-grab touch-none text-gray-500 hover:text-gray-600 p-1"
+          aria-label={`Reorder ${row.college_name} for ${row.student_name}`}
+          className="cursor-grab touch-none rounded p-1 text-gray-500 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-primary-500"
           {...attributes}
           {...listeners}
           onClick={(e) => e.stopPropagation()}
@@ -377,6 +364,7 @@ function SortableRow({
             height="16"
             viewBox="0 0 16 16"
             fill="currentColor"
+            aria-hidden="true"
           >
             <circle cx="5" cy="3" r="1.5" />
             <circle cx="11" cy="3" r="1.5" />
@@ -388,7 +376,7 @@ function SortableRow({
         </button>
       </td>
       {columns.map((col) => (
-        <td key={col.key} className="px-4 py-3">
+        <td key={col.key} data-label={col.header} data-column={col.key === "college_name" ? "title" : col.key} className="px-4 py-3">
           {col.render(row)}
         </td>
       ))}
@@ -446,7 +434,7 @@ function ColumnSettingsModal({
       open={open}
       onClose={handleClose}
       title="Customize Columns"
-      description="Choose which data columns to display in the table"
+      description="Choose what the table shows. Saved on this browser."
       size="lg"
       footer={
         <>
@@ -474,18 +462,17 @@ function ColumnSettingsModal({
             <h3 className="eyebrow mb-2">
               {group}
             </h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {cols.map((col) => (
                 <label
                   key={col.key}
-                  className="flex items-center gap-2 panel px-3 py-2 text-sm cursor-pointer hover:bg-gray-50 select-none"
+                  className="option-card select-none"
                 >
                   <input
                     type="checkbox"
                     checked={selected.has(col.key)}
                     disabled={col.key === "college_name"}
                     onChange={() => toggle(col.key)}
-                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                   />
                   {col.header}
                 </label>
@@ -557,6 +544,7 @@ function AddCollegeModal({
         )}
 
         <Select
+          id="add-student_id"
           name="student_id"
           label="Student"
           required
@@ -568,10 +556,12 @@ function AddCollegeModal({
         />
 
         <div>
-          <label className="field-label">
-            College *
+          <label htmlFor="add-college-search" className="field-label">
+            College<span className="ml-0.5 text-danger-500" aria-hidden="true">*</span>
           </label>
           <Input
+            id="add-college-search"
+            type="search"
             placeholder="Type to search colleges..."
             value={collegeSearch}
             onChange={(e) => setCollegeSearch(e.target.value)}
@@ -589,12 +579,13 @@ function AddCollegeModal({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="meta mt-1">
             {filteredColleges.length} college{filteredColleges.length !== 1 && "s"}
           </p>
         </div>
 
         <Select
+          id="add-category"
           name="category"
           label="Category"
           required
@@ -603,20 +594,14 @@ function AddCollegeModal({
         />
 
         <Select
+          id="add-round_type"
           name="round_type"
           label="Application Round"
           placeholder="Select round (optional)"
-          options={[
-            { value: "ea", label: "Early Action" },
-            { value: "ed", label: "Early Decision" },
-            { value: "ed2", label: "ED II" },
-            { value: "rea", label: "REA" },
-            { value: "rd", label: "Regular Decision" },
-            { value: "rolling", label: "Rolling" },
-          ]}
+          options={[...APPLICATION_ROUNDS]}
         />
 
-        <Input name="intended_major" label="Intended Major" placeholder="e.g. Computer Science" />
+        <Input id="add-major" name="intended_major" label="Intended Major" placeholder="e.g. Computer Science" />
 
         <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
@@ -643,8 +628,8 @@ export function CollegePlanningClient({
   students: { id: string; name: string }[];
   colleges: { id: string; name: string }[];
 }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, setParam, setSearchParamDebounced, navigate } =
+    useDebouncedFilter("/college-planning");
   const [, startTransition] = useTransition();
 
   // Modal state
@@ -667,10 +652,13 @@ export function CollegePlanningClient({
 
   // Drag-and-drop state — local list for optimistic reorder
   const [localList, setLocalList] = useState(list);
-  // Keep in sync when server data refreshes
-  if (list !== localList && JSON.stringify(list.map((r) => r.id)) !== JSON.stringify(localList.map((r) => r.id))) {
+  // Follow the server list whenever it refreshes, so edits made elsewhere show.
+  const [serverList, setServerList] = useState(list);
+  if (list !== serverList) {
+    setServerList(list);
     setLocalList(list);
   }
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -684,38 +672,29 @@ export function CollegePlanningClient({
       const { active, over } = event;
       if (!over || active.id === over.id) return;
 
-      setLocalList((prev) => {
-        const oldIndex = prev.findIndex((r) => r.id === active.id);
-        const newIndex = prev.findIndex((r) => r.id === over.id);
-        const next = arrayMove(prev, oldIndex, newIndex);
-
-        // Persist new order
-        startTransition(() => {
-          reorderStudentColleges(next.map((r) => r.id));
-        });
-
-        return next;
+      const from = localList.findIndex((r) => r.id === active.id);
+      const to = localList.findIndex((r) => r.id === over.id);
+      if (from < 0 || to < 0) return;
+      const next = arrayMove(localList, from, to);
+      setLocalList(next);
+      setOrderError(null);
+      startTransition(async () => {
+        const result = await reorderStudentColleges(next.map((r) => r.id));
+        if ("error" in result && result.error) {
+          setLocalList(localList);
+          setOrderError("The new order wasn't saved. Try moving it again.");
+        }
       });
     },
-    [startTransition]
+    [localList, startTransition]
   );
-
-  function updateFilter(key: string, value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
-    router.push(`/college-planning?${params.toString()}`);
-  }
 
   return (
     <PageShell
       title="College Planning"
-      description="Manage college lists across all students"
+      description="Every student's college list in one place"
       actions={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button icon="adjust" variant="outline" onClick={() => setShowColumnModal(true)}>
             Columns
           </Button>
@@ -726,47 +705,44 @@ export function CollegePlanningClient({
       }
     >
       <CollegePlanningTabs />
+      {orderError && <Alert className="mb-4">{orderError}</Alert>}
       <Card>
         <div className="toolbar">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <Input
+              type="search"
+              aria-label="Filter by college or student"
               placeholder="Filter list by college or student..."
               defaultValue={searchParams.get("search") ?? ""}
-              onChange={(e) => updateFilter("search", e.target.value)}
-              className="max-w-xs"
+              onChange={(e) => setSearchParamDebounced("search", e.target.value)}
+              className="sm:max-w-xs"
             />
             <Select
               aria-label="Filter by category"
               placeholder="All categories"
               value={searchParams.get("category") ?? ""}
-              onChange={(e) => updateFilter("category", e.target.value)}
+              onChange={(e) => setParam("category", e.target.value)}
               options={[...COLLEGE_LIST_CATEGORIES]}
-              className="w-40"
+              className="w-44"
             />
-            <span className="text-sm text-gray-500">
+            <p className="meta ml-auto">
               {localList.length} college{localList.length !== 1 && "s"}
-            </span>
-            <span className="ml-auto text-sm text-gray-500">
-              Looking for a college not on the list?{" "}
-              <button
-                type="button"
-                onClick={() => router.push("/college-planning/discover")}
-                className="link"
-              >
-                Search the catalog
-              </button>
-            </span>
+            </p>
           </div>
+          <p className="mt-2 text-sm text-gray-600">
+            Looking for a college that isn&apos;t on a list?{" "}
+            <Link href="/college-planning/discover" className="link">Search the catalog</Link>
+          </p>
         </div>
 
         {localList.length === 0 ? (
-          searchParams.get("search") ? (
+          searchParams.get("search") || searchParams.get("category") ? (
             <EmptyState
               icon={<Icon name="search" className="h-6 w-6" />}
-              title="No matches in your students' lists"
-              description="This page filters colleges already on a student's list. To search the global catalog, use Discover."
+              title="No colleges match"
+              description="This page only shows colleges already on a student's list. Discover searches the whole catalog."
               actionLabel="Open Discover"
-              onAction={() => router.push("/college-planning/discover")}
+              actionHref="/college-planning/discover"
             />
           ) : (
             <EmptyState
@@ -778,23 +754,18 @@ export function CollegePlanningClient({
             />
           )
         ) : (
-          <div className="overflow-x-auto">
+          <div className="task-table-container overflow-x-auto">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
-              <table className="data-table">
+              <table className="data-table task-responsive-table">
                 <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="px-2 py-3 w-8" />
+                  <tr>
+                    <th className="w-8 px-2 py-3"><span className="sr-only">Reorder</span></th>
                     {visibleColumns.map((col) => (
-                      <th
-                        key={col.key}
-                        className="px-4 py-3 font-medium text-gray-500"
-                      >
-                        {col.header}
-                      </th>
+                      <th key={col.key} className="px-4 py-3">{col.header}</th>
                     ))}
                   </tr>
                 </thead>
@@ -809,7 +780,7 @@ export function CollegePlanningClient({
                         row={row}
                         columns={visibleColumns}
                         onRowClick={(r) =>
-                          router.push(`/college-planning/${r.college_id}`)
+                          navigate(`/college-planning/${r.college_id}`)
                         }
                       />
                     ))}

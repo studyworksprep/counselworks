@@ -7,25 +7,11 @@ import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import { addStudentCollege } from "@/lib/actions/colleges";
-import { CheckIcon } from "@/components/icons";
+import { StatusChip } from "@/components/ui/status-chip";
+import { APPLICATION_ROUNDS } from "@/lib/constants/applications";
+import { COLLEGE_LIST_CATEGORIES } from "@/lib/constants/colleges";
 
-const CATEGORY_OPTIONS = [
-  { value: "safety", label: "Safety" },
-  { value: "likely", label: "Likely" },
-  { value: "target", label: "Target" },
-  { value: "reach", label: "Reach" },
-  { value: "far_reach", label: "Far Reach" },
-];
-
-const ROUND_OPTIONS = [
-  { value: "", label: "Undecided" },
-  { value: "ea", label: "Early Action" },
-  { value: "ed", label: "Early Decision" },
-  { value: "ed2", label: "Early Decision II" },
-  { value: "rea", label: "Restrictive Early Action" },
-  { value: "rd", label: "Regular Decision" },
-  { value: "rolling", label: "Rolling" },
-];
+const ROUND_OPTIONS = [{ value: "", label: "Undecided" }, ...APPLICATION_ROUNDS];
 
 /**
  * Add a college to a student's list from Discover/Recommend results —
@@ -70,10 +56,7 @@ export function AddToListButton({
 
   if (added) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-success-700">
-        <CheckIcon className="h-3.5 w-3.5" />
-        Added
-      </span>
+      <StatusChip tone="done">Added</StatusChip>
     );
   }
 
@@ -82,6 +65,7 @@ export function AddToListButton({
       <Button icon="add"
         size="sm"
         variant="outline"
+        className="whitespace-nowrap"
         onClick={(e) => {
           e.stopPropagation();
           setOpen(true);
@@ -100,8 +84,10 @@ export function AddToListButton({
           )}
           {!studentId && students && (
             <Select
+              id={`add-student-${collegeId}`}
               name="student_id"
               label="Student"
+              required
               placeholder="Select student"
               options={students.map((s) => ({ value: s.id, label: s.name }))}
             />
@@ -109,13 +95,14 @@ export function AddToListButton({
           {/* Required with a placeholder — a silent "Safety" default filed
               recommended reaches as safeties (fix plan 7.9). */}
           <Select
+            id={`add-category-${collegeId}`}
             name="category"
             label="Category"
             required
             placeholder="Select category"
-            options={CATEGORY_OPTIONS}
+            options={[...COLLEGE_LIST_CATEGORIES]}
           />
-          <Select name="round_type" label="Application round" options={ROUND_OPTIONS} />
+          <Select id={`add-round-${collegeId}`} name="round_type" label="Application round" options={ROUND_OPTIONS} />
           <div className="form-actions">
             <Button icon="add" type="submit" loading={isPending}>
               Add to list

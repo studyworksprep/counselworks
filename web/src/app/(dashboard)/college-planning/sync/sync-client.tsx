@@ -4,10 +4,11 @@ import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs
 import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatCard } from "@/components/cards/stat-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 
 interface SyncStatus {
   action: string;
@@ -21,6 +22,20 @@ interface BatchResult {
   failed: number;
   remaining: number;
   errors: { name: string; error: string }[];
+}
+
+type SyncError = { name: string; error: string };
+
+const SYNC_MODES = [
+  { mode: "unsynced", title: "New colleges only", detail: "Colleges that have never been synced.", action: "Sync new" },
+  { mode: "stale", title: "New and out of date", detail: "Also refreshes data over 30 days old.", action: "Sync out of date" },
+  { mode: "all", title: "Everything", detail: "Refreshes every college in the catalog.", action: "Sync all" },
+] as const;
+
+function duration(colleges: number) {
+  const minutes = Math.ceil((colleges * 4) / 60);
+  if (minutes < 90) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return `${Math.round(minutes / 60)} hours`;
 }
 
 export function SyncClient({
@@ -40,12 +55,15 @@ export function SyncClient({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [doneMessage, setDoneMessage] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
   const abortRef = useRef(false);
 
   const handleSync = useCallback(async (mode: "unsynced" | "stale" | "all") => {
     setError(null);
     setDoneMessage(null);
+    setProgress(null);
     setIsSyncing(true);
+    setStopping(false);
     abortRef.current = false;
 
     let totalSynced = 0;
@@ -80,10 +98,13 @@ export function SyncClient({
 
         if (result.done) {
           setDoneMessage(
-            `Sync complete! ${totalSynced} synced, ${totalFailed} failed.`
+            `Sync complete. ${totalSynced} synced, ${totalFailed} failed.`
           );
-          break;
+          return;
         }
+      }
+      if (abortRef.current) {
+        setDoneMessage(`Sync stopped. ${totalSynced} synced, ${totalFailed} failed.`);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -95,6 +116,7 @@ export function SyncClient({
 
   const handleStop = useCallback(() => {
     abortRef.current = true;
+    setStopping(true);
   }, []);
 
   const syncedCount = counts.total - counts.unsynced;
@@ -108,8 +130,8 @@ export function SyncClient({
 
   return (
     <PageShell
-      title="Scorecard Data Sync"
-      description="Bulk import College Scorecard data for all colleges"
+      title="College data sync"
+      description="Admissions, cost and outcome figures from the federal College Scorecard"
       actions={
         <Button icon="refresh" variant="outline" onClick={() => router.refresh()}>
           Refresh Status
@@ -121,240 +143,124 @@ export function SyncClient({
         <Alert className="mb-4">{error}</Alert>
       )}
       {doneMessage && (
-        <div className="mb-4 callout callout-success">
-          {doneMessage}
-        </div>
+        <Alert variant={doneMessage.startsWith("Sync complete") ? "success" : "info"} className="mb-4">{doneMessage}</Alert>
       )}
 
       {/* Live progress during sync */}
-      {isSyncing && progress && (
-        <div className="mb-4 callout callout-info">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-primary-800">
-              Syncing in progress...
-            </span>
-            <Button variant="outline" size="sm" onClick={handleStop}>
+      {isSyncing && (
+        <div className="callout callout-info mb-4" role="status">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold">
+                {stopping ? "Stopping after this batch..." : "Sync in progress. Keep this page open."}
+              </p>
+              <p className="mt-0.5 text-sm tabular-nums">
+                {progress
+                  ? `${progress.synced} synced · ${progress.failed} failed · ${progress.remaining} remaining`
+                  : "Starting..."}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleStop} disabled={stopping}>
               Stop
             </Button>
           </div>
-          <div className="grid grid-cols-3 gap-4 text-sm">
-            <div>
-              <span className="text-primary-700 font-medium">{progress.synced}</span>{" "}
-              <span className="text-primary-700">synced</span>
-            </div>
-            <div>
-              <span className="text-danger-600 font-medium">{progress.failed}</span>{" "}
-              <span className="text-primary-700">failed</span>
-            </div>
-            <div>
-              <span className="text-primary-700 font-medium">{progress.remaining}</span>{" "}
-              <span className="text-primary-700">remaining</span>
-            </div>
-          </div>
         </div>
       )}
+      {!!progress?.errors.length && (
+        <details className="callout callout-warning mb-4">
+          <summary className="cursor-pointer font-semibold">Colleges that failed in this sync</summary>
+          <ErrorList errors={progress.errors} />
+        </details>
+      )}
 
-      {/* Stats overview */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4 mb-6">
-        <Card>
-          <CardContent className="py-4 text-center">
-            <p className="text-3xl font-bold text-gray-900">{counts.total}</p>
-            <p className="text-sm text-gray-500">Total Colleges</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-4 text-center">
-            <p className="text-3xl font-bold text-success-600">{syncedCount}</p>
-            <p className="text-sm text-gray-500">Synced ({syncPercent}%)</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-4 text-center">
-            <p className="text-3xl font-bold text-warning-700">
-              {counts.unsynced}
-            </p>
-            <p className="text-sm text-gray-500">Never Synced</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-4 text-center">
-            <p className="text-3xl font-bold text-warning-600">
-              {counts.stale}
-            </p>
-            <p className="text-sm text-gray-500">Stale (30+ days)</p>
-          </CardContent>
-        </Card>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard title="Colleges" value={counts.total.toLocaleString()} icon="colleges" />
+        <StatCard title="Synced" value={syncedCount.toLocaleString()} subtitle={`${syncPercent}% of the catalog`} tone="emerald" icon="approve" />
+        <StatCard title="Never synced" value={counts.unsynced.toLocaleString()} tone={counts.unsynced ? "amber" : "slate"} icon="due" />
+        <StatCard title="Out of date" value={counts.stale.toLocaleString()} subtitle="Over 30 days old" tone={counts.stale ? "amber" : "slate"} icon="refresh" />
       </div>
 
-      {/* Progress bar */}
-      <Card className="mb-6">
-        <CardContent className="py-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-gray-700">
-              Sync Coverage
-            </span>
-            <span className="text-sm text-gray-500">{syncPercent}%</span>
-          </div>
-          <div className="w-full bg-gray-200 rounded-full h-3">
-            <div
-              className="bg-primary-600 h-3 rounded-full transition-all"
-              style={{ width: `${syncPercent}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <SectionCard title="Start a sync" icon="refresh" headingId="start-sync" className="mb-6">
+        <p className="-mt-2 mb-4 text-sm text-gray-600">
+          Each college takes about 4 seconds. Keep this page open while it runs.
+        </p>
+        <ul className="row-list">
+          {SYNC_MODES.map(({ mode, title, detail, action }) => {
+            const size = mode === "unsynced" ? counts.unsynced : mode === "stale" ? counts.stale + counts.unsynced : counts.total;
+            return (
+              <li key={mode} className="list-row">
+                <div className="min-w-0 flex-1 basis-56">
+                  <h3 className="font-semibold text-gray-900">{title}</h3>
+                  <p className="meta">
+                    {detail}{" "}
+                    {size > 0
+                      ? `${size.toLocaleString()} college${size === 1 ? "" : "s"}, about ${duration(size)}.`
+                      : "Nothing to sync."}
+                  </p>
+                </div>
+                <Button
+                  icon="refresh"
+                  size="sm"
+                  variant={mode === "unsynced" ? "primary" : "outline"}
+                  onClick={() => handleSync(mode)}
+                  disabled={isSyncing || size === 0}
+                >
+                  {action}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </SectionCard>
 
-      {/* Sync actions */}
-      <Card className="mb-6">
-        <CardHeader>
-          <h2 className="section-title">
-            Start Bulk Sync
-          </h2>
-          <p className="text-sm text-gray-500">
-            Each college takes ~4 seconds to sync (API rate limit: ~900/hour).
-            Keep this page open while the sync runs — progress updates live.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="panel p-4">
-              <h3 className="font-medium text-gray-900 mb-1">
-                Unsynced Only
-              </h3>
-              <p className="text-sm text-gray-500 mb-3">
-                Sync {counts.unsynced} colleges that have never been synced.
-                {counts.unsynced > 0 && (
-                  <> Estimated time: ~{Math.ceil((counts.unsynced * 4) / 60)} minutes.</>
-                )}
-              </p>
-              <Button icon="refresh"
-                onClick={() => handleSync("unsynced")}
-                disabled={isSyncing || counts.unsynced === 0}
-              >
-                {isSyncing ? "Syncing..." : "Sync Unsynced"}
-              </Button>
-            </div>
-
-            <div className="panel p-4">
-              <h3 className="font-medium text-gray-900 mb-1">
-                Stale + Unsynced
-              </h3>
-              <p className="text-sm text-gray-500 mb-3">
-                Sync colleges not synced in 30+ days, plus never-synced ones.
-                {counts.stale + counts.unsynced > 0 && (
-                  <> Estimated: ~{Math.ceil(((counts.stale + counts.unsynced) * 4) / 60)} min.</>
-                )}
-              </p>
-              <Button icon="refresh"
-                variant="outline"
-                onClick={() => handleSync("stale")}
-                disabled={isSyncing || (counts.stale + counts.unsynced === 0)}
-              >
-                {isSyncing ? "Syncing..." : "Sync Stale"}
-              </Button>
-            </div>
-
-            <div className="panel p-4">
-              <h3 className="font-medium text-gray-900 mb-1">
-                Re-sync All
-              </h3>
-              <p className="text-sm text-gray-500 mb-3">
-                Re-sync all {counts.total} colleges with fresh data.
-                {counts.total > 0 && (
-                  <> Estimated: ~{Math.ceil((counts.total * 4) / 60)} minutes.</>
-                )}
-              </p>
-              <Button icon="refresh"
-                variant="outline"
-                onClick={() => handleSync("all")}
-                disabled={isSyncing || counts.total === 0}
-              >
-                {isSyncing ? "Syncing..." : "Re-sync All"}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Last sync status */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <h2 className="section-title">
-              Last Sync Status
-            </h2>
-            {isRunning && <Badge variant="warning">In Progress</Badge>}
-            {lastSync?.action === "sync_complete" && (
-              <Badge variant="success">Complete</Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {!lastSync ? (
-            <p className="text-sm text-gray-500">
-              No sync has been run yet.
+      <SectionCard
+        title="Last sync"
+        icon="due"
+        headingId="last-sync"
+        action={
+          isRunning ? <StatusChip tone="active">In progress</StatusChip>
+            : lastSync?.action === "sync_complete" ? <StatusChip tone="done">Complete</StatusChip>
+            : undefined
+        }
+      >
+        {!lastSync ? (
+          <SectionEmpty>No sync has been run yet.</SectionEmpty>
+        ) : (
+          <>
+            <dl className="detail-grid grid-cols-3 sm:grid-cols-3">
+              {(["synced", "failed", "total"] as const).map((key) => (
+                <div key={key}>
+                  <dt className="capitalize">{key}</dt>
+                  <dd className="tabular-nums">{String(lastSync.metadata[key] ?? 0)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="meta mt-3">
+              Last updated{" "}
+              {new Date(lastSync.created_at).toLocaleString("en-US", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
             </p>
-          ) : (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div>
-                  <p className="text-xs text-gray-500">Status</p>
-                  <p className="text-sm font-medium">
-                    {lastSync.action === "sync_complete"
-                      ? "Completed"
-                      : "In Progress"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500">Synced</p>
-                  <p className="text-sm font-medium text-success-600">
-                    {String(lastSync.metadata.synced ?? 0)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500">Failed</p>
-                  <p className="text-sm font-medium text-danger-600">
-                    {String(lastSync.metadata.failed ?? 0)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500">Total</p>
-                  <p className="text-sm font-medium">
-                    {String(lastSync.metadata.total ?? 0)}
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-xs text-gray-500">
-                Last updated:{" "}
-                {new Date(lastSync.created_at).toLocaleString("en-US", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </p>
-
-              {/* Show errors if any */}
-              {Array.isArray(lastSync.metadata.errors) &&
-                lastSync.metadata.errors.length > 0 && (
-                  <div className="mt-3">
-                    <p className="text-xs font-medium text-gray-500 mb-1">
-                      Recent errors:
-                    </p>
-                    <ul className="text-xs text-danger-600 space-y-1">
-                      {(lastSync.metadata.errors as { name: string; error: string }[]).map(
-                        (err, i) => (
-                          <li key={i}>
-                            {err.name}: {err.error}
-                          </li>
-                        )
-                      )}
-                    </ul>
-                  </div>
-                )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            {Array.isArray(lastSync.metadata.errors) && lastSync.metadata.errors.length > 0 && (
+              <details className="callout callout-warning mt-4">
+                <summary className="cursor-pointer font-semibold">Recent errors</summary>
+                <ErrorList errors={lastSync.metadata.errors as SyncError[]} />
+              </details>
+            )}
+          </>
+        )}
+      </SectionCard>
     </PageShell>
+  );
+}
+
+function ErrorList({ errors }: { errors: SyncError[] }) {
+  return (
+    <ul className="mt-2 space-y-1 text-sm [overflow-wrap:anywhere]">
+      {errors.map((err, i) => (
+        <li key={i}>{err.name}: {err.error}</li>
+      ))}
+    </ul>
   );
 }

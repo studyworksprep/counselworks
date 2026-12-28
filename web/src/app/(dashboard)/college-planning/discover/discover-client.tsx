@@ -6,11 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AddToListButton } from "@/components/colleges/add-to-list-button";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
+import { DataTable, type Column } from "@/components/tables/data-table";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 
 interface CollegeRow {
   id: string;
@@ -36,8 +39,8 @@ interface CollegeRow {
   scorecard_synced_at: string | null;
 }
 
-function pct(v: number | null) { return v == null ? "--" : `${(v * 100).toFixed(0)}%`; }
-function usd(v: number | null) { return v == null ? "--" : `$${v.toLocaleString()}`; }
+function pct(v: number | null) { return v == null ? "—" : `${(v * 100).toFixed(0)}%`; }
+function usd(v: number | null) { return v == null ? "—" : `$${v.toLocaleString()}`; }
 
 const sortOptions = [
   { value: "name", label: "Name (A-Z)" },
@@ -62,6 +65,8 @@ export function DiscoverClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [showFilters, setShowFilters] = useState(true);
+  const [fieldsVersion, setFieldsVersion] = useState(0);
+  const activeFilters = [...searchParams.values()].filter(Boolean).length;
   const [compareList, setCompareList] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState("name");
 
@@ -101,17 +106,40 @@ export function DiscoverClient({
   }
 
   function updateFilter(key: string, value: string) {
+    // Leaving a field without changing it must not reload the results.
+    if ((searchParams.get(key) ?? "") === value) return;
     const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
+    if (value) params.set(key, value);
+    else params.delete(key);
     router.push(`/college-planning/discover?${params.toString()}`);
   }
 
   function clearFilters() {
+    // Typed fields hold their own text, so they are redrawn empty.
+    setFieldsVersion((v) => v + 1);
     router.push("/college-planning/discover");
+  }
+
+  function numberField(key: string, label: string, placeholder: string, percent = false) {
+    const saved = searchParams.get(key) ?? "";
+    return (
+      <Input
+        id={`filter-${key}`}
+        label={label}
+        type="number"
+        min={0}
+        max={percent ? 100 : undefined}
+        placeholder={placeholder}
+        defaultValue={percent && saved ? String(Math.round(Number(saved) * 1000) / 10) : saved}
+        onBlur={(e) => {
+          const typed = e.target.value;
+          updateFilter(key, percent && typed ? String(Number(typed) / 100) : typed);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+    );
   }
 
   function getRankLabel(c: CollegeRow) {
@@ -120,10 +148,54 @@ export function DiscoverClient({
     return null;
   }
 
+  const columns: Column<CollegeRow>[] = [
+    {
+      key: "title",
+      header: "College",
+      render: (c) => (
+        <div>
+          <Link href={`/college-planning/${c.id}`} className="font-semibold text-gray-900 hover:text-primary-700 hover:underline">
+            {c.name}
+          </Link>
+          <p className="meta">
+            {[[c.city, c.state_region].filter(Boolean).join(", "), c.institution_type].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      ),
+    },
+    { key: "rank", header: "US News", render: (c) => getRankLabel(c) ?? "—" },
+    { key: "accept", header: "Accept rate", align: "right", render: (c) => pct(c.acceptance_rate) },
+    { key: "sat", header: "SAT", align: "right", render: (c) => c.sat_avg ?? "—" },
+    { key: "act", header: "ACT", align: "right", render: (c) => c.act_avg ?? "—" },
+    { key: "tuition", header: "Tuition", align: "right", render: (c) => usd(c.tuition_out_state) },
+    { key: "net", header: "Net price", align: "right", render: (c) => usd(c.net_price_avg) },
+    { key: "grad", header: "Grad rate", align: "right", render: (c) => pct(c.graduation_rate) },
+    { key: "size", header: "Students", align: "right", render: (c) => c.undergraduate_size?.toLocaleString() ?? "—" },
+    {
+      key: "compare",
+      header: "Compare",
+      render: (c) => (
+        <input
+          type="checkbox"
+          aria-label={`Compare ${c.name}`}
+          checked={compareList.has(c.id)}
+          onChange={() => toggleCompare(c.id)}
+          disabled={!compareList.has(c.id) && compareList.size >= 4}
+          className="h-5 w-5"
+        />
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      render: (c) => <AddToListButton collegeId={c.id} collegeName={c.name} students={students} />,
+    },
+  ];
+
   return (
     <PageShell
       title="Discover Colleges"
-      description="Search and filter colleges by criteria"
+      description="Search the whole college catalog"
       actions={
         compareList.size >= 2 ? (
           <Button
@@ -140,32 +212,36 @@ export function DiscoverClient({
       }
     >
       <CollegePlanningTabs />
-      {/* Filters */}
-      <Card className="mb-6">
-        <CardHeader icon="filter">
-          <div className="flex items-center justify-between">
-            <h3>Filters</h3>
-            <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={clearFilters}>
-                Clear All
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                {showFilters ? "Hide" : "Show"}
-              </Button>
-            </div>
+      <SectionCard
+        title="Filters"
+        icon="filter"
+        headingId="college-filters"
+        count={activeFilters ? `${activeFilters} on` : undefined}
+        className="mb-6"
+        action={
+          <div className="flex gap-2">
+            {activeFilters > 0 && (
+              <Button variant="ghost" size="sm" onClick={clearFilters}>Clear all</Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={showFilters}
+              aria-controls="college-filter-fields"
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              {showFilters ? "Hide" : "Show"}
+            </Button>
           </div>
-        </CardHeader>
-        {showFilters && (
-          <CardContent>
-            <div className="space-y-4">
-              {/* Row 1: Search + State + Type + Setting */}
+        }
+      >
+        <div id="college-filter-fields" hidden={!showFilters}>
+          <div key={fieldsVersion} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Input
-                  label="College Name"
+                  id="filter-search"
+                  type="search"
+                  label="College name"
                   placeholder="Search by name..."
                   defaultValue={searchParams.get("search") ?? ""}
                   onBlur={(e) => updateFilter("search", e.target.value)}
@@ -174,6 +250,7 @@ export function DiscoverClient({
                   }}
                 />
                 <Select
+                  id="filter-state"
                   label="State"
                   placeholder="Any state"
                   value={searchParams.get("state") ?? ""}
@@ -181,6 +258,7 @@ export function DiscoverClient({
                   options={states.map((s) => ({ value: s, label: s }))}
                 />
                 <Select
+                  id="filter-type"
                   label="School Type"
                   placeholder="Any type"
                   value={searchParams.get("institution_type") ?? ""}
@@ -192,6 +270,7 @@ export function DiscoverClient({
                   ]}
                 />
                 <Select
+                  id="filter-setting"
                   label="Setting"
                   placeholder="Any setting"
                   value={searchParams.get("locale_type") ?? ""}
@@ -204,207 +283,61 @@ export function DiscoverClient({
                   ]}
                 />
               </div>
-
-              {/* Row 2: Test scores + Acceptance rate */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                <Input
-                  label="SAT Min"
-                  type="number"
-                  placeholder="e.g. 1200"
-                  defaultValue={searchParams.get("sat_min") ?? ""}
-                  onBlur={(e) => updateFilter("sat_min", e.target.value)}
-                />
-                <Input
-                  label="SAT Max"
-                  type="number"
-                  placeholder="e.g. 1500"
-                  defaultValue={searchParams.get("sat_max") ?? ""}
-                  onBlur={(e) => updateFilter("sat_max", e.target.value)}
-                />
-                <Input
-                  label="ACT Min"
-                  type="number"
-                  placeholder="e.g. 25"
-                  defaultValue={searchParams.get("act_min") ?? ""}
-                  onBlur={(e) => updateFilter("act_min", e.target.value)}
-                />
-                <Input
-                  label="ACT Max"
-                  type="number"
-                  placeholder="e.g. 34"
-                  defaultValue={searchParams.get("act_max") ?? ""}
-                  onBlur={(e) => updateFilter("act_max", e.target.value)}
-                />
-                <Input
-                  label="Accept Rate Min"
-                  type="number"
-                  step="0.01"
-                  placeholder="e.g. 0.10"
-                  defaultValue={searchParams.get("acceptance_rate_min") ?? ""}
-                  onBlur={(e) => updateFilter("acceptance_rate_min", e.target.value)}
-                />
-                <Input
-                  label="Accept Rate Max"
-                  type="number"
-                  step="0.01"
-                  placeholder="e.g. 0.50"
-                  defaultValue={searchParams.get("acceptance_rate_max") ?? ""}
-                  onBlur={(e) => updateFilter("acceptance_rate_max", e.target.value)}
-                />
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {numberField("sat_min", "SAT at least", "e.g. 1200")}
+                {numberField("sat_max", "SAT at most", "e.g. 1500")}
+                {numberField("act_min", "ACT at least", "e.g. 25")}
+                {numberField("act_max", "ACT at most", "e.g. 34")}
+                {numberField("acceptance_rate_min", "Acceptance at least (%)", "e.g. 10", true)}
+                {numberField("acceptance_rate_max", "Acceptance at most (%)", "e.g. 50", true)}
+                {numberField("graduation_rate_min", "Graduation at least (%)", "e.g. 80", true)}
+                {numberField("usnews_rank_max", "US News rank within", "e.g. 50")}
+                {numberField("enrollment_min", "Students at least", "e.g. 5000")}
+                {numberField("enrollment_max", "Students at most", "e.g. 30000")}
+                {numberField("tuition_max", "Out-of-state tuition at most", "e.g. 50000")}
               </div>
-
-              {/* Row 3: Cost, size, outcomes */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                <Input
-                  label="Max Tuition (OOS)"
-                  type="number"
-                  placeholder="e.g. 50000"
-                  defaultValue={searchParams.get("tuition_max") ?? ""}
-                  onBlur={(e) => updateFilter("tuition_max", e.target.value)}
-                />
-                <Input
-                  label="Min Enrollment"
-                  type="number"
-                  placeholder="e.g. 5000"
-                  defaultValue={searchParams.get("enrollment_min") ?? ""}
-                  onBlur={(e) => updateFilter("enrollment_min", e.target.value)}
-                />
-                <Input
-                  label="Max Enrollment"
-                  type="number"
-                  placeholder="e.g. 30000"
-                  defaultValue={searchParams.get("enrollment_max") ?? ""}
-                  onBlur={(e) => updateFilter("enrollment_max", e.target.value)}
-                />
-                <Input
-                  label="Min Grad Rate"
-                  type="number"
-                  step="0.01"
-                  placeholder="e.g. 0.80"
-                  defaultValue={searchParams.get("graduation_rate_min") ?? ""}
-                  onBlur={(e) => updateFilter("graduation_rate_min", e.target.value)}
-                />
-                <Input
-                  label="Max US News Rank"
-                  type="number"
-                  placeholder="e.g. 50"
-                  defaultValue={searchParams.get("usnews_rank_max") ?? ""}
-                  onBlur={(e) => updateFilter("usnews_rank_max", e.target.value)}
-                />
-              </div>
-            </div>
-          </CardContent>
-        )}
-      </Card>
-
-      {/* Results header */}
-      <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">
-          {sorted.length} college{sorted.length !== 1 && "s"} found
-          {compareList.size > 0 && (
-            <> &middot; {compareList.size} selected for comparison</>
-          )}
-        </p>
-        <Select
-          aria-label="Sort colleges"
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-          options={sortOptions}
-          className="w-56"
-        />
-      </div>
-
-      {/* Results table */}
-      <Card>
-        {sorted.length === 0 ? (
-          <CardContent className="py-12 text-center">
-            <p className="text-gray-500">
-              No colleges match your filters. Try adjusting your criteria.
-            </p>
-          </CardContent>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="px-3 py-3 w-10" />
-                  <th className="px-4 py-3 font-medium text-gray-500">College</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Location</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Rank</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Accept</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">SAT</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">ACT</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Tuition</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Net Price</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Grad Rate</th>
-                  <th className="px-4 py-3 font-medium text-gray-500">Size</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((c) => {
-                  const rank = getRankLabel(c);
-                  return (
-                    <tr
-                      key={c.id}
-                      className="border-b border-gray-100 hover:bg-gray-50"
-                    >
-                      <td className="px-3 py-3">
-                        <input
-                          type="checkbox"
-                          checked={compareList.has(c.id)}
-                          onChange={() => toggleCompare(c.id)}
-                          disabled={!compareList.has(c.id) && compareList.size >= 4}
-                          className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                          title="Select for comparison"
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <Link
-                              href={`/college-planning/${c.id}`}
-                              className="link"
-                            >
-                              {c.name}
-                            </Link>
-                            <div className="flex gap-1 mt-0.5">
-                              {c.institution_type && (
-                                <span className="text-[10px] text-gray-500">{c.institution_type}</span>
-                              )}
-                            </div>
-                          </div>
-                          <AddToListButton
-                            collegeId={c.id}
-                            collegeName={c.name}
-                            students={students}
-                          />
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-gray-600">
-                        {[c.city, c.state_region].filter(Boolean).join(", ") || "--"}
-                      </td>
-                      <td className="px-4 py-3">
-                        {rank ? (
-                          <Badge variant="primary">{rank}</Badge>
-                        ) : (
-                          <span className="text-gray-500">--</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-gray-600">{pct(c.acceptance_rate)}</td>
-                      <td className="px-4 py-3 text-gray-600">{c.sat_avg ?? "--"}</td>
-                      <td className="px-4 py-3 text-gray-600">{c.act_avg ?? "--"}</td>
-                      <td className="px-4 py-3 text-gray-600">{usd(c.tuition_out_state)}</td>
-                      <td className="px-4 py-3 text-gray-600">{usd(c.net_price_avg)}</td>
-                      <td className="px-4 py-3 text-gray-600">{pct(c.graduation_rate)}</td>
-                      <td className="px-4 py-3 text-gray-600">
-                        {c.undergraduate_size?.toLocaleString() ?? "--"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
+        </div>
+      </SectionCard>
+
+      <Card>
+        <div className="toolbar flex flex-wrap items-center gap-3">
+          <p className="text-sm text-gray-600">
+            {activeFilters === 0
+              ? "Showing colleges ranked in the US News top 100. Add a filter to search the whole catalog."
+              : `${sorted.length} college${sorted.length === 1 ? "" : "s"} found`}
+          </p>
+          <Select
+            aria-label="Sort colleges"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            options={sortOptions}
+            className="w-64 sm:ml-auto"
+          />
+          <p className="meta w-full" aria-live="polite">
+            {compareList.size === 0
+              ? "Tick two to four colleges to compare them."
+              : compareList.size === 1
+                ? "1 selected. Tick at least one more to compare."
+                : `${compareList.size} selected to compare${compareList.size === 4 ? ", the most you can pick" : ""}.`}
+          </p>
+        </div>
+        {sorted.length === 0 ? (
+          <EmptyState
+            icon={<Icon name="search" className="h-6 w-6" />}
+            title="No colleges match"
+            description="Try widening or clearing a filter."
+            actionLabel="Clear all filters"
+            onAction={clearFilters}
+          />
+        ) : (
+          <DataTable
+            key={`${sortBy}-${searchParams.toString()}`}
+            responsiveCards
+            columns={columns}
+            data={sorted}
+            keyExtractor={(c) => c.id}
+          />
         )}
       </Card>
     </PageShell>
