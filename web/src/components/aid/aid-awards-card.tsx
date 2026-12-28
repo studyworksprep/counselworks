@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
@@ -49,6 +50,7 @@ export function AidAwardsCard({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const confirm = useConfirm();
 
   const net = computeNetCost({ costOfAttendance, tuitionEstimate, awards });
 
@@ -67,14 +69,25 @@ export function AidAwardsCard({
     });
   }
 
-  function handleDelete(awardId: string) {
+  async function handleDelete(award: AidAwardItem) {
+    const ok = await confirm({
+      title: "Remove this award?",
+      body: `"${award.name}" will be deleted and the net cost recalculated.`,
+      confirmLabel: "Remove award",
+      destructive: true,
+    });
+    if (!ok) return;
+    setError(null);
     startTransition(async () => {
-      await deleteAidAward(awardId);
-      router.refresh();
+      const result = await deleteAidAward(award.id);
+      if ("error" in result && result.error) setError(result.error);
+      else router.refresh();
     });
   }
 
   function handleCostBlur(e: React.FocusEvent<HTMLInputElement>) {
+    if (e.target.value === e.target.defaultValue) return;
+    setError(null);
     const formData = new FormData();
     formData.set("cost_of_attendance", e.target.value);
     startTransition(async () => {
@@ -84,138 +97,114 @@ export function AidAwardsCard({
     });
   }
 
+  const figures = [
+    { label: "Gift aid", value: formatUsd(net.giftAid) },
+    { label: "Loans and work-study", value: formatUsd(net.otherAid) },
+    {
+      label: "Net cost per year",
+      value: `${formatUsd(net.netCost)}${net.costSource === "tuition_estimate" ? " (est.)" : ""}`,
+    },
+  ];
+
   return (
-    <Card>
-      <CardHeader icon="billing">
-        <div className="flex items-center justify-between">
-          <h3>Financial Aid</h3>
-          <Button icon={showAdd ? undefined : "add"} size="sm" variant="outline" onClick={() => setShowAdd(!showAdd)}>
-            {showAdd ? "Close" : "Add Award"}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {error && <Alert className="mb-3">{error}</Alert>}
+    <SectionCard
+      title="Financial aid"
+      icon="billing"
+      headingId="financial-aid"
+      action={
+        <Button
+          icon={showAdd ? "close" : "add"}
+          size="sm"
+          variant="outline"
+          aria-expanded={showAdd}
+          onClick={() => setShowAdd(!showAdd)}
+        >
+          {showAdd ? "Close" : "Add Award"}
+        </Button>
+      }
+    >
+      {error && <Alert className="mb-4">{error}</Alert>}
 
-        <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div>
-            <label className="field-label">
-              Cost of attendance (annual)
-            </label>
-            <Input
-              name="cost_of_attendance"
-              defaultValue={costOfAttendance ?? ""}
-              placeholder={
-                tuitionEstimate ? `est. ${formatUsd(tuitionEstimate)}` : "$"
-              }
-              onBlur={handleCostBlur}
-            />
+      <dl className="detail-grid grid-cols-2 sm:grid-cols-3">
+        {figures.map((figure) => (
+          <div key={figure.label}>
+            <dt>{figure.label}</dt>
+            <dd className="tabular-nums">{figure.value}</dd>
           </div>
-          <div>
-            <p className="mb-1 text-xs font-medium text-gray-500">Gift aid</p>
-            <p className="py-2 text-sm font-semibold text-success-700">
-              {formatUsd(net.giftAid)}
-            </p>
-          </div>
-          <div>
-            <p className="mb-1 text-xs font-medium text-gray-500">
-              Loans / work-study
-            </p>
-            <p className="py-2 text-sm text-gray-700">{formatUsd(net.otherAid)}</p>
-          </div>
-          <div>
-            <p className="mb-1 text-xs font-medium text-gray-500">
-              Net cost / year
-            </p>
-            <p className="py-2 text-sm font-semibold text-gray-900">
-              {formatUsd(net.netCost)}
-              {net.costSource === "tuition_estimate" && (
-                <span className="ml-1 text-xs font-normal text-gray-500">
-                  (est.)
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
+        ))}
+      </dl>
+      <div className="mt-4 sm:max-w-xs">
+        <Input
+          id="cost_of_attendance"
+          name="cost_of_attendance"
+          label="Cost of attendance per year"
+          inputMode="decimal"
+          defaultValue={costOfAttendance ?? ""}
+          placeholder={tuitionEstimate ? `est. ${formatUsd(tuitionEstimate)}` : "$"}
+          onBlur={handleCostBlur}
+        />
+      </div>
 
-        {showAdd && (
-          <form
-            onSubmit={handleAdd}
-            className="mb-4 space-y-3 panel bg-gray-50 p-4"
-          >
-            <div className="grid grid-cols-2 gap-3">
-              <Select
-                name="kind"
-                label="Type *"
-                required
-                placeholder="Select type"
-                options={AID_KINDS.map((k) => ({
-                  value: k.value,
-                  label: k.label,
-                }))}
-              />
-              <Input
-                name="annual_amount"
-                label="Annual amount *"
-                placeholder="$12,000"
-                required
-              />
-            </div>
-            <Input
-              name="name"
-              label="Name *"
-              placeholder="e.g. Presidential Scholarship"
+      {showAdd && (
+        <form onSubmit={handleAdd} className="inset mt-5 space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              id="award_kind"
+              name="kind"
+              label="Type"
               required
+              placeholder="Select type"
+              options={AID_KINDS.map((k) => ({ value: k.value, label: k.label }))}
             />
-            <label className="check-row">
-              <input
-                type="checkbox"
-                name="renewable"
-                defaultChecked
-              />
-              Renewable all four years
-            </label>
-            <Input name="notes" label="Notes" placeholder="Conditions, GPA requirement…" />
-            <Button type="submit" size="sm" loading={isPending}>
-              Save Award
-            </Button>
-          </form>
-        )}
+            <Input id="award_amount" name="annual_amount" label="Annual amount" placeholder="$12,000" required />
+          </div>
+          <Input id="award_name" name="name" label="Name" placeholder="e.g. Presidential Scholarship" required />
+          <label className="check-row">
+            <input type="checkbox" name="renewable" defaultChecked />
+            Renewable all four years
+          </label>
+          <Input id="award_notes" name="notes" label="Notes" placeholder="Conditions, GPA requirement…" />
+          <Button type="submit" size="sm" loading={isPending}>
+            Save Award
+          </Button>
+        </form>
+      )}
 
+      <div className="mt-5">
         {awards.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No awards recorded yet. Add them from the award letter once
-            decisions arrive.
-          </p>
+          <SectionEmpty>
+            No awards recorded yet. Add them from the award letter once decisions arrive.
+          </SectionEmpty>
         ) : (
-          <ul className="divide-y divide-gray-50">
+          <ul className="row-list">
             {awards.map((award) => (
-              <li
-                key={award.id}
-                className="flex items-center justify-between gap-3 py-2"
-              >
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    {award.name}
-                  </p>
-                  <p className="text-xs text-gray-500">
+              <li key={award.id} className="list-row">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{award.name}</p>
+                  <p className="meta">
                     {AID_KIND_LABELS[award.kind] ?? award.kind}
                     {award.renewable ? " · renewable" : " · one year only"}
                   </p>
+                  {award.notes && <p className="meta [overflow-wrap:anywhere]">{award.notes}</p>}
                 </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant={isGiftAid(award.kind) ? "success" : "default"}>
-                    {formatUsd(award.annual_amount)}/yr
-                  </Badge>
-                  <Button size="sm" variant="ghost" icon="delete" className="px-2 py-1 text-xs" onClick={() => handleDelete(award.id)} disabled={isPending}>
-                    Remove
-                  </Button>
-                </div>
+                <StatusChip tone={isGiftAid(award.kind) ? "done" : "neutral"}>
+                  {formatUsd(award.annual_amount)}/yr
+                </StatusChip>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="delete"
+                  aria-label={`Remove ${award.name}`}
+                  onClick={() => void handleDelete(award)}
+                  disabled={isPending}
+                >
+                  Remove
+                </Button>
               </li>
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SectionCard>
   );
 }
