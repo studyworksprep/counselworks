@@ -126,6 +126,9 @@ and `Textarea` set from their `error` prop.
   is late only from the day after it, on the firm's calendar.
 - Workflow templates: `templates-view.tsx` groups them by grade; the template page numbers its steps with
   `step-badge` and says who, when and who can see each one in plain words.
+- Documents and proposals: `DocumentsClient` (also embedded in the student and family workspaces),
+  `DocumentRequestsPanel`, `ProposalsClient`, `ProposalForm` and `ProposalActions`. Proposal status colors
+  come from `PROPOSAL_DISPLAY_TONES` in `lib/constants/proposals.ts`.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by

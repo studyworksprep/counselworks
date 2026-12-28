@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Modal } from "@/components/modals/modal";
 import {
   listDocumentVersions,
@@ -65,54 +66,43 @@ export function VersionHistoryButton({
 
   return (
     <>
-      <Button size="sm" variant="ghost" icon="due" className="px-2 py-1 text-xs" onClick={show}>
+      <Button size="sm" variant="ghost" icon="due" onClick={show}>
         History
       </Button>
       <Modal
         open={open}
         onClose={() => !isPending && setOpen(false)}
         title={documentTitle}
-        description="Version history — uploading a new file keeps prior versions."
+        description="Uploading a new file keeps the earlier versions."
       >
         <div className="space-y-4">
           {error && <Alert>{error}</Alert>}
           {versions === null ? (
             <p className="py-2 text-sm text-gray-500">Loading…</p>
           ) : (
-            <ul className="divide-y divide-gray-100">
-              <li className="flex items-center justify-between py-2">
-                <span className="text-sm font-medium text-gray-900">
-                  Current version
-                </span>
-                <span className="text-xs text-gray-500">live</span>
+            <ul className="row-list">
+              <li className="list-row">
+                <span className="text-sm font-semibold text-gray-900">Current version</span>
+                <StatusChip tone="done">In use</StatusChip>
               </li>
-              {versions.length === 0 ? (
-                <li className="py-2 text-sm text-gray-500">
-                  No prior versions.
+              {versions.map((v) => (
+                <li key={v.id} className="list-row">
+                  <span className="text-sm text-gray-700">Version {v.version_number}</span>
+                  <span className="meta">
+                    {formatDate(v.created_at)} · {v.uploaded_by}
+                  </span>
                 </li>
-              ) : (
-                versions.map((v) => (
-                  <li
-                    key={v.id}
-                    className="flex items-center justify-between py-2"
-                  >
-                    <span className="text-sm text-gray-600">
-                      Version {v.version_number}
-                    </span>
-                    <span className="text-xs text-gray-500">
-                      {formatDate(v.created_at)} · {v.uploaded_by}
-                    </span>
-                  </li>
-                ))
-              )}
+              ))}
+              {versions.length === 0 && <li className="meta px-1">No earlier versions.</li>}
             </ul>
           )}
 
-          <form onSubmit={handleUpload} className="space-y-3 border-t border-gray-100 pt-4">
-            <label className="block text-sm font-medium text-gray-700">
+          <form onSubmit={handleUpload} className="space-y-3 border-t border-gray-200 pt-4">
+            <label htmlFor={`version-${documentId}`} className="field-label">
               Upload new version
             </label>
             <input
+              id={`version-${documentId}`}
               type="file"
               name="file"
               required

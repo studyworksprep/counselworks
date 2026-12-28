@@ -149,13 +149,9 @@ export function ProposalPaymentOptionEditor({ values, graduationYear, todayIso, 
                     <span />
                   )}
                   {values.customLines.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeLine(line.key)}
-                      className="text-xs text-gray-500 hover:text-danger-600"
-                    >
+                    <Button type="button" size="sm" variant="ghost" icon="delete" onClick={() => removeLine(line.key)}>
                       Remove payment {index + 1}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>

@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,12 +18,12 @@ import {
 import { formatCalendarDate, formatDate } from "@/lib/utils";
 import type { DocumentRequestRow } from "@/lib/db/queries";
 import { DOCUMENT_CATEGORIES } from "@/lib/constants/documents";
+import type { StatusTone } from "@/lib/constants/tones";
 
-
-const STATUS_BADGE: Record<string, { label: string; variant: "warning" | "success" | "default" }> = {
-  requested: { label: "Awaiting upload", variant: "warning" },
-  fulfilled: { label: "Fulfilled", variant: "success" },
-  cancelled: { label: "Cancelled", variant: "default" },
+const REQUEST_STATUS: Record<string, { label: string; tone: StatusTone }> = {
+  requested: { label: "Awaiting upload", tone: "attention" },
+  fulfilled: { label: "Fulfilled", tone: "done" },
+  cancelled: { label: "Cancelled", tone: "muted" },
 };
 
 /**
@@ -40,6 +41,7 @@ export function DocumentRequestsPanel({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const confirm = useConfirm();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,10 +58,20 @@ export function DocumentRequestsPanel({
     });
   }
 
-  function handleCancel(requestId: string) {
+  async function handleCancel(request: DocumentRequestRow) {
+    const ok = await confirm({
+      title: "Cancel this request?",
+      body: `The family will no longer be asked for "${request.title}".`,
+      confirmLabel: "Cancel request",
+      cancelLabel: "Keep it",
+      destructive: true,
+    });
+    if (!ok) return;
+    setError(null);
     startTransition(async () => {
-      await cancelDocumentRequest(requestId);
-      router.refresh();
+      const result = await cancelDocumentRequest(request.id);
+      if ("error" in result && result.error) setError(result.error);
+      else router.refresh();
     });
   }
 
@@ -68,68 +80,76 @@ export function DocumentRequestsPanel({
 
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <h3>Document requests</h3>
-            <p className="mt-0.5 text-sm text-gray-500">
-              Clients see open requests on their portal and can upload directly
-              against them.
-            </p>
-          </div>
-          <Button icon="documents" size="sm" variant="outline" onClick={() => setShowModal(true)}>
+      <SectionCard
+        title="Document requests"
+        icon="documents"
+        headingId="document-requests"
+        count={open.length ? `${open.length} open` : undefined}
+        action={
+          <Button
+            icon="documents"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setError(null);
+              setShowModal(true);
+            }}
+          >
             Request Document
           </Button>
-        </CardHeader>
-        <CardContent>
-          {open.length === 0 && settled.length === 0 ? (
-            <p className="py-2 text-sm text-gray-500">No requests yet.</p>
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {[...open, ...settled].map((r) => {
-                const badge = STATUS_BADGE[r.status] ?? STATUS_BADGE.requested;
-                return (
-                  <li
-                    id={`request-${r.id}`}
-                    key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">
-                        {r.title}
-                        {r.student_name && (
-                          <span className="font-normal text-gray-500">
-                            {" "}
-                            · {r.student_name}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        Requested {formatDate(r.created_at)}
-                        {r.due_at && <> · due {formatCalendarDate(r.due_at)}</>}
-                        {r.fulfilled_at && (
-                          <> · fulfilled {formatDate(r.fulfilled_at)}</>
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
-                      {r.status === "requested" && (
-                        <button
-                          onClick={() => handleCancel(r.id)}
-                          className="text-xs text-gray-500 hover:text-danger-500"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+        }
+      >
+        <p className="-mt-2 mb-4 text-sm text-gray-600">
+          Clients see open requests on their portal and can upload directly
+          against them.
+        </p>
+        {error && !showModal && <Alert className="mb-4">{error}</Alert>}
+        {open.length === 0 && settled.length === 0 ? (
+          <SectionEmpty>No requests yet.</SectionEmpty>
+        ) : (
+          <ul className="row-list">
+            {[...open, ...settled].map((r) => {
+              const status = REQUEST_STATUS[r.status] ?? REQUEST_STATUS.requested;
+              return (
+                <li
+                  id={`request-${r.id}`}
+                  key={r.id}
+                  data-done={r.status !== "requested"}
+                  className="list-row"
+                >
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{r.title}</p>
+                    <p className="meta">
+                      {[
+                        r.student_name,
+                        `Requested ${formatDate(r.created_at)}`,
+                        r.due_at && `due ${formatCalendarDate(r.due_at)}`,
+                        r.fulfilled_at && `uploaded ${formatDate(r.fulfilled_at)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {r.note && <p className="meta [overflow-wrap:anywhere]">Note: {r.note}</p>}
+                  </div>
+                  <StatusChip tone={status.tone}>{status.label}</StatusChip>
+                  {r.status === "requested" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="close"
+                      aria-label={`Cancel request for ${r.title}`}
+                      disabled={isPending}
+                      onClick={() => void handleCancel(r)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SectionCard>
 
       <Modal
         open={showModal}
@@ -141,11 +161,11 @@ export function DocumentRequestsPanel({
           {error && <Alert>{error}</Alert>}
           <Input
             name="title"
-            label="What do you need? *"
+            label="What do you need?"
             placeholder="e.g. Junior year transcript"
             required
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               name="category"
               label="Category"
@@ -155,7 +175,7 @@ export function DocumentRequestsPanel({
           </div>
           <Select
             name="student_id"
-            label="Student *"
+            label="Student"
             required
             placeholder="Select student"
             options={students.map((s) => ({ value: s.id, label: s.name }))}
