@@ -13,6 +13,7 @@ import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import { format, parseISO } from "date-fns";
 import { PageShell } from "@/components/layout/page-shell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { EssayStatusHeader } from "@/components/essays/essay-status-header";
@@ -131,33 +132,33 @@ function VersionHistoryModal({
       title="Version History"
       size="lg"
     >
-      <div className="grid grid-cols-3 gap-4" style={{ minHeight: 300 }}>
+      <div className="grid grid-cols-1 gap-4 sm:min-h-[300px] sm:grid-cols-3">
         {/* Version list */}
-        <div className="col-span-1 border-r border-gray-200 pr-4 space-y-1 overflow-y-auto max-h-[400px]">
+        <div className="max-h-48 space-y-1 overflow-y-auto border-gray-200 max-sm:border-b max-sm:pb-3 sm:max-h-[400px] sm:border-r sm:pr-4">
           {versions.map((v) => (
             <button
               key={v.id}
+              type="button"
+              aria-pressed={selectedVersion?.id === v.id}
               onClick={() => setSelectedVersion(v)}
-              className={`w-full text-left rounded-lg px-3 py-2 text-sm transition-colors ${
-                selectedVersion?.id === v.id
-                  ? "bg-primary-50 text-primary-700"
-                  : "hover:bg-gray-50"
-              }`}
+              className={cn(
+                "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                selectedVersion?.id === v.id ? "bg-primary-50 text-primary-800" : "hover:bg-gray-50"
+              )}
             >
-              <p className="font-medium">Version {v.version_number}</p>
-              <p className="text-xs text-gray-500">
-                {v.author_name} &middot;{" "}
-                {format(parseISO(v.created_at), "MMM d, h:mm a")}
-              </p>
+              <span className="block font-semibold">Version {v.version_number}</span>
+              <span className="meta block">
+                {v.author_name} · {format(parseISO(v.created_at), "MMM d, h:mm a")}
+              </span>
             </button>
           ))}
         </div>
 
         {/* Version preview */}
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           {selectedVersion ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="subsection-title">
                   Version {selectedVersion.version_number}
                 </h3>
@@ -174,26 +175,22 @@ function VersionHistoryModal({
               </div>
               {selectedVersion.commentary && (
                 <div className="callout callout-warning">
-                  <p className="text-xs font-medium text-warning-800 mb-0.5">
-                    Commentary
-                  </p>
-                  <p className="text-sm text-warning-700">
-                    {selectedVersion.commentary}
-                  </p>
+                  <p className="font-semibold">Version note</p>
+                  <p className="text-sm">{selectedVersion.commentary}</p>
                 </div>
               )}
-              <div className="panel p-4 max-h-[300px] overflow-y-auto">
+              <div className="inset max-h-[300px] overflow-y-auto">
                 <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
                   {selectedVersion.body || "(empty)"}
                 </p>
               </div>
-              <p className="text-xs text-gray-500">
+              <p className="meta">
                 {countWords(selectedVersion.body)} words
               </p>
             </div>
           ) : (
             <div className="flex h-full items-center justify-center">
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-gray-600">
                 Select a version to preview
               </p>
             </div>
@@ -228,6 +225,7 @@ export function EssayEditorClient({
   const [showVersions, setShowVersions] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   // Repaints after writes go through useWriteRefresh: the action's own
   // revalidation payload is intermittently discarded client-side (PR #17).
@@ -257,9 +255,12 @@ export function EssayEditorClient({
       });
       if (!("error" in result && result.error)) {
         setSavedBody(body);
+        setSaveError(null);
         setSaveMessage("Autosaved");
         commitWrite();
         setTimeout(() => setSaveMessage(null), 2000);
+      } else {
+        setSaveError(`Autosave didn't work. ${result.error}`);
       }
     }, 15000);
     return () => clearTimeout(t);
@@ -294,6 +295,7 @@ export function EssayEditorClient({
 
   const handleSave = useCallback(() => {
     setSaveMessage(null);
+    setSaveError(null);
     startTransition(async () => {
       const result = await updateEssayDraft(
         essay.id,
@@ -301,7 +303,7 @@ export function EssayEditorClient({
         commentary || undefined
       );
       if (result.error) {
-        setSaveMessage(result.error);
+        setSaveError(result.error);
       } else {
         setSaveMessage(`Saved as v${result.version}`);
         setCommentary("");
@@ -314,18 +316,23 @@ export function EssayEditorClient({
 
   function handleVisibilityChange(visibility: string) {
     startTransition(async () => {
-      await updateEssayVisibility(essay.id, visibility);
-      commitWrite();
+      setSettingsError(null);
+      const result = await updateEssayVisibility(essay.id, visibility);
+      if (result.error) setSettingsError(result.error);
+      else commitWrite();
     });
   }
 
   function handleLinkChange(studentCollegeId: string) {
     startTransition(async () => {
-      await updateEssayLink(essay.id, studentCollegeId || null);
-      commitWrite();
+      setSettingsError(null);
+      const result = await updateEssayLink(essay.id, studentCollegeId || null);
+      if (result.error) setSettingsError(result.error);
+      else commitWrite();
     });
   }
 
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [reviewFeedback, setReviewFeedback] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   function handleStatusChange(status: string) {
@@ -339,8 +346,12 @@ export function EssayEditorClient({
   function handleTitleBlur() {
     if (title !== essay.title) {
       startTransition(async () => {
-        await updateEssayTitle(essay.id, title);
-        commitWrite();
+        setSaveError(null);
+        const result = await updateEssayTitle(essay.id, title);
+        if (result.error) {
+          setSaveError(result.error);
+          setTitle(essay.title);
+        } else commitWrite();
       });
     }
   }
@@ -395,15 +406,7 @@ export function EssayEditorClient({
           {essay.student_college_id && <ArrowLink back prefetch={false} href={`/students/${essay.student_id}/colleges/${essay.student_college_id}`}>Back to college workspace</ArrowLink>}
           <ArrowLink back href={`/students/${essay.student_id}/essays`}>Student essays</ArrowLink>
           {saveMessage && (
-            <span
-              className={`text-sm ${
-                saveMessage.includes("error") || saveMessage.includes("Failed")
-                  ? "text-danger-600"
-                  : "text-success-700"
-              }`}
-            >
-              {saveMessage}
-            </span>
+            <span role="status" className="text-sm font-medium text-success-700">{saveMessage}</span>
           )}
           <Button icon="due"
             variant="outline"
@@ -422,6 +425,7 @@ export function EssayEditorClient({
         </div>
       }
     >
+      {saveError && <Alert className="mb-5">{saveError}</Alert>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         {/* Editor (main area) */}
         <div className="space-y-5 xl:col-span-3">
@@ -432,6 +436,7 @@ export function EssayEditorClient({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={handleTitleBlur}
+                aria-label="Essay title"
                 className="w-full rounded-md font-display text-xl font-bold text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 placeholder="Essay title..."
               />
@@ -500,10 +505,11 @@ export function EssayEditorClient({
           {hasUnsaved && (
             <Card className="mt-4">
               <CardContent>
-                <label className="field-label">
-                  Version Note (optional)
+                <label htmlFor="version-note" className="field-label">
+                  Version note (optional)
                 </label>
                 <input
+                  id="version-note"
                   value={commentary}
                   onChange={(e) => setCommentary(e.target.value)}
                   placeholder="e.g. Revised intro paragraph, tightened conclusion..."
@@ -550,12 +556,12 @@ export function EssayEditorClient({
                   </option>
                 ))}
               </select>
-              <label className="mt-3 block text-sm">Review feedback (required for changes)
+              <label className="mt-3 block text-sm font-medium text-gray-700">Review feedback (required for changes)
                 <textarea value={reviewFeedback} onChange={e => setReviewFeedback(e.target.value)} className="mt-1 field" />
               </label>
-              {reviewError && <p role="alert" className="mt-2 text-sm text-danger-600">{reviewError}</p>}
+              {reviewError && <Alert className="mt-3">{reviewError}</Alert>}
               {changedSinceSubmission && latestSubmitted && (
-                <p className="mt-3 callout callout-warning">
+                <p className="callout callout-warning mt-3">
                   The draft changed after version {latestSubmitted.number} was
                   submitted, so that submission is withdrawn. The student
                   needs to submit again before you can review it.
@@ -570,10 +576,11 @@ export function EssayEditorClient({
           <Card>
             <CardHeader icon="link" tone="teal">
               <h2 className="subsection-title">
-                Sharing &amp; Linking
+                Sharing and college
               </h2>
             </CardHeader>
             <CardContent className="space-y-3">
+              {settingsError && <Alert>{settingsError}</Alert>}
               <div>
                 <label
                   htmlFor="essay-visibility"
@@ -623,26 +630,26 @@ export function EssayEditorClient({
               <h2 className="subsection-title">Details</h2>
             </CardHeader>
             <CardContent>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <dl className="detail-grid grid-cols-2">
                 <div>
-                  <dt className="text-gray-500">Created</dt>
-                  <dd className="text-gray-900">
+                  <dt>Created</dt>
+                  <dd>
                     {format(parseISO(essay.created_at), "MMM d, yyyy")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Last Updated</dt>
-                  <dd className="text-gray-900">
-                    {format(parseISO(essay.updated_at), "MMM d, yyyy h:mm a")}
+                  <dt>Updated</dt>
+                  <dd>
+                    {format(parseISO(essay.updated_at), "MMM d, h:mm a")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Created By</dt>
-                  <dd className="text-gray-900">{essay.created_by}</dd>
+                  <dt>Created by</dt>
+                  <dd>{essay.created_by}</dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Version</dt>
-                  <dd className="text-gray-900">
+                  <dt>Version</dt>
+                  <dd>
                     v{essay.current_version_number}
                   </dd>
                 </div>
@@ -657,36 +664,23 @@ export function EssayEditorClient({
                 <h2 className="subsection-title">
                   Versions
                 </h2>
-                <Button size="sm" variant="ghost" icon="due" className="px-2 py-1 text-xs" onClick={() => setShowVersions(true)}>
+                <Button size="sm" variant="ghost" icon="due" onClick={() => setShowVersions(true)}>
                   View All
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               {essay.versions.length === 0 ? (
-                <p className="text-sm text-gray-500">No versions saved yet</p>
+                <p className="text-sm text-gray-600">No versions saved yet.</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-gray-200">
                   {essay.versions.slice(0, 5).map((v) => (
-                    <li
-                      key={v.id}
-                      className="border-b border-gray-50 pb-2 last:border-0"
-                    >
-                      <p className="text-xs font-medium text-gray-700">
-                        v{v.version_number}
-                        <span className="font-normal text-gray-500">
-                          {" "}
-                          by {v.author_name}
-                        </span>
+                    <li key={v.id} className="py-2.5 first:pt-0 last:pb-0">
+                      <p className="text-sm font-semibold text-gray-900">Version {v.version_number}</p>
+                      <p className="meta">
+                        {v.author_name} · {format(parseISO(v.created_at), "MMM d, h:mm a")}
                       </p>
-                      <p className="text-xs text-gray-500">
-                        {format(parseISO(v.created_at), "MMM d, h:mm a")}
-                      </p>
-                      {v.commentary && (
-                        <p className="text-xs text-gray-500 mt-0.5 italic">
-                          {v.commentary}
-                        </p>
-                      )}
+                      {v.commentary && <p className="mt-1 text-sm text-gray-700">{v.commentary}</p>}
                     </li>
                   ))}
                 </ul>
@@ -699,7 +693,7 @@ export function EssayEditorClient({
             <Button variant="ghost" size="sm" icon="delete" onClick={handleDelete} disabled={isPending}>
               Delete Essay Draft
             </Button>
-            {deleteError && <p role="alert" className="mt-3 text-sm text-danger-700">{deleteError}</p>}
+            {deleteError && <Alert className="mt-3">{deleteError}</Alert>}
           </div>
         </div>
       </div>

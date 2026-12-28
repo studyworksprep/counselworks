@@ -3,6 +3,8 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
+import { SectionCard } from "@/components/cards/section-card";
+import { Alert } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -36,11 +38,11 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
   const updatePrompt = (index: number, patch: Partial<PromptReviewInput["prompts"][number]>) => change({ prompts: content.prompts.map((p,i)=>i===index?{...p,...patch}:p) });
   return <PageShell title={`${review.college_name} · Fall ${review.entry_year}`} description={`Prompt review · Revision ${review.revision} · ${review.review_state}`}>
     <div className="space-y-5">
-      <ArrowLink back href="/essays/library/review">Back to annual reviews</ArrowLink>
+      <ArrowLink back href="/essays/library/review">Annual prompt reviews</ArrowLink>
       <p className="text-sm text-gray-600">Check the application’s entry year, route and program. Keep conditional and optional questions separate from universal requirements. Existing assigned drafts keep their original question and limits after publication.</p>
-      {review.review_state !== "draft" && <p className="rounded-lg bg-gray-50 p-3 text-sm">This publication is preserved for your review history. Start a new review from the annual review list to make changes.</p>}
-      {editable && supplementSources[review.scorecard_id] && <Card><CardContent><div className="space-y-3">
-        <h2 className="font-semibold">Official source review</h2>
+      {review.review_state !== "draft" && <p className="callout callout-info">This publication is preserved for your review history. Start a new review from the annual review list to make changes.</p>}
+      {editable && supplementSources[review.scorecard_id] && <SectionCard title="Official source review" icon="catalog" headingId="source-review"><div className="space-y-3">
+        
         <ArrowLink external href={supplementSources[review.scorecard_id]}>Open the admissions page</ArrowLink>
         {retrievalEnabled ? <Button type="button" disabled={pending} onClick={()=>start(async()=>{
           try {
@@ -52,8 +54,8 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
         {checked && <p role="status" className="text-sm">Checked {checked.checked_at.slice(0,10)}. {checked.issue || "Compare the official wording, limits and application routes before saving."}</p>}
         {checked?.source_text && <>
           <div className="grid gap-4 md:grid-cols-2">
-            <div><h3 className="font-medium">Current review</h3>{content.prompts.map(p=><p className="mt-2 whitespace-pre-wrap text-sm" key={p.prompt_key}>{p.title} · {p.word_limit && `${p.word_limit} words`} {p.character_limit && `${p.character_limit} characters`} · {p.requirement}{"\n"}{p.prompt_text}</p>)}</div>
-            <div><h3 className="font-medium">Retrieved wording</h3><textarea aria-label="Retrieved official text" readOnly rows={18} value={checked.source_text} className="field mt-2" onSelect={event=>{
+            <div><h3 className="subsection-title">Current review</h3>{content.prompts.map(p=><p className="mt-2 whitespace-pre-wrap text-sm" key={p.prompt_key}>{p.title} · {p.word_limit && `${p.word_limit} words`} {p.character_limit && `${p.character_limit} characters`} · {p.requirement}{"\n"}{p.prompt_text}</p>)}</div>
+            <div><h3 className="subsection-title">Retrieved wording</h3><textarea aria-label="Retrieved official text" readOnly rows={18} value={checked.source_text} className="field mt-2" onSelect={event=>{
               const field = event.currentTarget;
               setPassage(field.value.slice(field.selectionStart,field.selectionEnd).trim());
             }}/></div>
@@ -70,9 +72,9 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
             }}>Use selected wording</Button>
           </div>}
         </>}
-      </div></CardContent></Card>}
-      {editable && review.scorecard_id === BOSTON_COLLEGE_SCORECARD_ID && <Card><CardContent><div className="space-y-3">
-        <h2 className="font-semibold">Import Boston College’s writing supplement</h2>
+      </div></SectionCard>}
+      {editable && review.scorecard_id === BOSTON_COLLEGE_SCORECARD_ID && <SectionCard title="Import Boston College’s writing supplement" icon="download" headingId="bc-import"><div className="space-y-3">
+        
         <p className="text-sm text-gray-600">Copy the Supplemental Questions heading, directions and all five numbered prompts. The import replaces the two Boston College responses, refreshes the source and application guidance, and requires a new source check.</p>
         <ArrowLink external href={BOSTON_COLLEGE_SUPPLEMENT_URL}>Open Boston College’s official supplement</ArrowLink>
         <Textarea id="copied-supplement" label="Copied supplement" rows={4} maxLength={18000} value={copiedSupplement} onChange={e=>{setCopiedSupplement(e.target.value);setImportMessage("");}} disabled={pending} />
@@ -89,23 +91,23 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
           setImportMessage("Two response slots imported below. Confirm the engineering limit in the application, record your source check and save the review.");
         }}>Import copied prompts</Button>
         {importMessage && <p role="status" className="text-sm text-gray-600">{importMessage}</p>}
-      </div></CardContent></Card>}
+      </div></SectionCard>}
       <form onSubmit={e => { e.preventDefault(); start(async()=>{
         setError(""); const result = await saveCollegePromptReview(review.id, review.updated_at, content);
         if (result.error) setError(result.error); else router.refresh();
       }); }} className="space-y-5">
         <fieldset disabled={!editable || pending} className="space-y-5">
-          <Card><CardContent><div className="grid gap-4 sm:grid-cols-2">
+          <SectionCard title="Coverage and source" icon="approve" headingId="coverage-source"><div className="grid gap-4 sm:grid-cols-2">
             <Select id="coverage" label="Coverage" value={content.coverage} onChange={e=>change({coverage:e.target.value as PromptReviewInput["coverage"]})} options={PROMPT_COVERAGES.map(value=>({value,label:PROMPT_COVERAGE_LABELS[value]}))} />
             <Input id="source" label="Official source URL" required type="url" value={content.source_url} onChange={e=>change({source_url:e.target.value})} />
             <Input id="checked" label="Source checked on" type="date" value={content.verified_on ?? ""} onChange={e=>change({verified_on:e.target.value||null})} />
             <Input id="review-due" label="Next review due" type="date" value={content.review_due_on ?? ""} onChange={e=>change({review_due_on:e.target.value||null})} />
             <div className="sm:col-span-2"><Textarea id="public-notes" label="Application guidance (visible to students and families)" rows={3} maxLength={4000} value={content.notes} onChange={e=>change({notes:e.target.value})} /></div>
             <div className="sm:col-span-2"><Textarea id="review-notes" label="Review evidence and changes (staff only)" rows={3} maxLength={4000} placeholder="What did you check? Record the entry year, application section, conditions and changes." value={content.review_notes} onChange={e=>change({review_notes:e.target.value})} /></div>
-          </div></CardContent></Card>
+          </div></SectionCard>
           <section aria-labelledby="review-responses" className="space-y-4"><h2 id="review-responses" className="section-title">Responses ({content.prompts.length})</h2>
             {content.prompts.map((p,i)=><Card key={p.prompt_key}><CardContent><div className="space-y-4">
-              <h3 className="font-medium">Response {i+1}</h3>
+              <h3 className="subsection-title">Response {i+1}</h3>
               <Input id={`title-${i}`} label="Assignment title" required maxLength={200} value={p.title} onChange={e=>updatePrompt(i,{title:e.target.value})} />
               <Textarea id={`text-${i}`} label="Prompt or summary" required rows={4} maxLength={12000} value={p.prompt_text} onChange={e=>updatePrompt(i,{prompt_text:e.target.value})} />
               <div className="grid gap-3 sm:grid-cols-2">
@@ -120,18 +122,18 @@ export function PromptReviewEditor({ review, canEdit, canPublish, retrievalEnabl
           </section>
         </fieldset>
         {editable && <Button type="submit" loading={pending} disabled={!dirty}>Save review draft</Button>}
-        {dirty && <p className="text-sm text-warning-800">Unsaved changes. Save before publishing or leaving this page.</p>}
+        {dirty && <p className="callout callout-warning">Unsaved changes. Save before publishing or leaving this page.</p>}
       </form>
-      {error && <p role="alert" className="text-sm text-danger-600">{error}</p>}
-      {editable && <Card><CardContent><div className="space-y-4">
-        <h2 className="font-semibold">Publish reviewed requirements</h2>
+      {error && <Alert>{error}</Alert>}
+      {editable && <SectionCard title="Publish reviewed requirements" icon="send" headingId="publish-review"><div className="space-y-4">
+        
         <p className="text-sm text-gray-600">Publication replaces your firm’s current requirements for Fall {review.entry_year}. It affects future assignments and preserves existing student work. Record a recent source check, a future review date and review evidence first.</p>
         {canPublish ? <><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={dirty||pending} onChange={e=>setConfirmed(e.target.checked)} className="mt-1" />I checked this entry year’s official requirements and reviewed the response conditions and limits.</label>
           <Button icon="send" disabled={dirty||!confirmed} loading={pending} onClick={()=>start(async()=>{
             setError("");const result=await publishCollegePromptReview(review.id,review.updated_at);
             if(result.error)setError(result.error);else router.refresh();
           })}>Publish for my firm</Button></> : <p className="text-sm">An owner or admin can publish this saved draft.</p>}
-      </div></CardContent></Card>}
+      </div></SectionCard>}
     </div>
   </PageShell>;
 }

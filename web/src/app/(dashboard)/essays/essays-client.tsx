@@ -16,7 +16,9 @@ import { StatCard } from "@/components/cards/stat-card";
 import { WordMeter } from "@/components/essays/word-meter";
 import { Icon, type IconName } from "@/components/ui/icon";
 import type { AreaTone } from "@/components/ui/area-tones";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Textarea } from "@/components/ui/textarea";
+import { RowLink } from "@/components/tables/row-link";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
@@ -26,7 +28,7 @@ import { listStudentCollegesForSelect } from "@/lib/actions/colleges";
 import {
   ESSAY_STATUSES,
   ESSAY_STATUS_LABELS,
-  ESSAY_STATUS_BADGES,
+  ESSAY_STATUS_TONES,
   ESSAY_TYPE_LABELS,
 } from "@/lib/constants/essays";
 import { PromptBankModal } from "./prompt-bank-modal";
@@ -90,7 +92,8 @@ function CreateEssayModal({
     if (!studentId) return;
     startLoadingColleges(async () => {
       const result = await listStudentCollegesForSelect(studentId);
-      if (!("error" in result)) setCollegeOptions(result.colleges);
+      if ("error" in result) setError("The student's colleges didn't load. You can link one later from the essay.");
+      else setCollegeOptions(result.colleges);
     });
   }
 
@@ -107,6 +110,7 @@ function CreateEssayModal({
         )}
 
         <Select
+          id="new-essay-student_id"
           name="student_id"
           label="Student"
           required
@@ -116,6 +120,7 @@ function CreateEssayModal({
         />
 
         <Select
+          id="new-essay-visibility_scope"
           name="visibility_scope"
           label="Visible to"
           options={[
@@ -126,6 +131,7 @@ function CreateEssayModal({
         />
 
         <Select
+          id="new-essay-student_college_id"
           name="student_college_id"
           label="For college (optional)"
           placeholder={
@@ -137,12 +143,14 @@ function CreateEssayModal({
         />
 
         <Input
+          id="new-essay-title"
           name="title"
           label="Title"
           placeholder="e.g. Common App Personal Statement"
         />
 
         <Select
+          id="new-essay-essay_type"
           name="essay_type"
           label="Essay Type"
           required
@@ -152,18 +160,16 @@ function CreateEssayModal({
           }))}
         />
 
-        <div>
-          <label className="field-label">
-            Prompt
-          </label>
-          <textarea
-            name="prompt_text"
-            rows={2}
-            placeholder="Paste the essay prompt here..." className="field"
-          />
-        </div>
+        <Textarea
+          id="new-essay-prompt"
+          name="prompt_text"
+          label="Prompt"
+          rows={3}
+          placeholder="Paste the essay prompt here..."
+        />
 
         <Input
+          id="new-essay-word_count_target"
           name="word_count_target"
           label="Word Limit"
           type="number"
@@ -220,21 +226,18 @@ export function EssaysClient({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showPromptBank, setShowPromptBank] = useState(false);
 
-  const columns: Column<EssayRow>[] = [
+  const filtered = ["search", "status", "essay_type", "student_id"].some((key) => searchParams.get(key));
+
+  const allColumns: Column<EssayRow>[] = [
     {
       key: "title",
       header: "Essay",
       sortValue: (row) => row.title,
       render: (row) => (
-        <button
-          onClick={() => navigate(`/essays/${row.id}`)}
-          className="text-left hover:text-primary-600"
-        >
-          <span className="font-medium text-gray-900">{row.title}</span>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {ESSAY_TYPE_LABELS[row.essay_type] ?? row.essay_type}
-          </p>
-        </button>
+        <div>
+          <RowLink href={`/essays/${row.id}`} onNavigate={navigate}>{row.title}</RowLink>
+          <p className="meta">{ESSAY_TYPE_LABELS[row.essay_type] ?? row.essay_type}</p>
+        </div>
       ),
     },
     {
@@ -242,7 +245,7 @@ export function EssaysClient({
       header: "Student",
       sortValue: (row) => row.student_name,
       render: (row) => (
-        <span className="text-gray-600">{row.student_name}</span>
+        <span className="text-gray-700">{row.student_name}</span>
       ),
     },
     {
@@ -250,9 +253,9 @@ export function EssaysClient({
       header: "Status",
       sortValue: (row) => row.status,
       render: (row) => (
-        <Badge variant={ESSAY_STATUS_BADGES[row.status] ?? "default"}>
+        <StatusChip tone={ESSAY_STATUS_TONES[row.status] ?? "neutral"}>
           {ESSAY_STATUS_LABELS[row.status] ?? row.status}
-        </Badge>
+        </StatusChip>
       ),
     },
     {
@@ -261,8 +264,8 @@ export function EssaysClient({
       align: "right",
       sortValue: (row) => row.word_count,
       render: (row) => (
-        <span className="inline-flex flex-col items-end text-sm text-gray-600">
-          <span>
+        <span className="inline-flex flex-col items-end text-gray-700">
+          <span className="tabular-nums">
             {row.word_count}
             {row.word_count_target && (
               <span className="text-gray-500"> / {row.word_count_target}</span>
@@ -278,20 +281,23 @@ export function EssaysClient({
       key: "current_version_number",
       header: "Version",
       render: (row) => (
-        <span className="text-gray-500 text-sm">v{row.current_version_number}</span>
+        <span className="text-gray-700">v{row.current_version_number}</span>
       ),
     },
     {
       key: "updated_at",
-      header: "Last Updated",
+      header: "Updated",
       sortValue: (row) => row.updated_at,
       render: (row) => (
-        <span className="text-gray-500 text-sm">
+        <span className="whitespace-nowrap text-gray-700">
           {format(parseISO(row.updated_at), "MMM d, yyyy")}
         </span>
       ),
     },
   ];
+
+  // The student workspace is one student, so the column would only repeat.
+  const columns = embed ? allColumns.filter((c) => c.key !== "student_name") : allColumns;
 
   // The list arrives already filtered by status, so the per-status counts
   // are only meaningful (and only shown) when no status filter is applied.
@@ -307,10 +313,10 @@ export function EssaysClient({
   return (
     <Shell
       title="Essays"
-      description="Manage student essay drafts and revisions"
+      description="Drafts, feedback and revisions"
       actions={
-        <div className="flex gap-2">
-          <LinkButton size="sm" variant="outline" icon="colleges" className="self-center" href="/essays/library">College Library</LinkButton>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton variant="outline" icon="colleges" href="/essays/library">College Library</LinkButton>
           <Button icon="essays" variant="outline" onClick={() => setShowPromptBank(true)}>
             Prompt Bank
           </Button>
@@ -337,12 +343,14 @@ export function EssaysClient({
       )}
       <Card>
         <div className="toolbar">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <Input
+              type="search"
+              aria-label="Search essays"
               placeholder="Search essays..."
               defaultValue={searchParams.get("search") ?? ""}
               onChange={(e) => setSearchParamDebounced("search", e.target.value)}
-              className="max-w-xs"
+              className="sm:max-w-xs"
             />
             <Select
               aria-label="Filter by status"
@@ -376,22 +384,27 @@ export function EssaysClient({
                 className="w-44"
               />
             )}
-            <span className="text-sm text-gray-500">
+            <p className="meta ml-auto">
               {essays.length} essay{essays.length !== 1 && "s"}
-            </span>
+            </p>
           </div>
         </div>
 
         {essays.length === 0 ? (
           <EmptyState
             icon={<Icon name="essays" className="h-6 w-6" />}
-            title="No essays yet"
-            description="Create an essay draft to help students craft their college application essays."
-            actionLabel="New Essay"
+            title={filtered ? "No essays match" : "No essays yet"}
+            description={
+              filtered
+                ? "Try a different search or filter."
+                : "Start a draft here, or add a college to a student's list to bring in its required prompts."
+            }
+            actionLabel={filtered ? undefined : "New Essay"}
             onAction={() => setShowCreateModal(true)}
           />
         ) : (
           <DataTable
+            responsiveCards
             columns={columns}
             data={essays}
             keyExtractor={(e) => e.id}

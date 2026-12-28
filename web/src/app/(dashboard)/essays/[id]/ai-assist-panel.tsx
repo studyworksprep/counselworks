@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { ExclamationTriangleIcon } from "@/components/icons";
 import { EssayAiAssistance } from "@/components/essays/essay-ai-assistance";
@@ -118,8 +117,8 @@ function PromptAnalysisSection({
             <h3 className="subsection-title">
               Prompt analysis
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Extract what this prompt is really asking. The student sees the
+            <p className="meta mt-0.5">
+              What this prompt is really asking. The student sees the
               saved analysis beside their draft.
             </p>
           </div>
@@ -128,7 +127,8 @@ function PromptAnalysisSection({
             size="sm"
             variant={analysis ? "outline" : "primary"}
             onClick={run}
-            disabled={!canAnalyze || !hasPromptText || isPending}
+            disabled={!canAnalyze || !hasPromptText}
+            loading={isPending}
           >
             {isPending
               ? "Analyzing..."
@@ -140,12 +140,12 @@ function PromptAnalysisSection({
       </CardHeader>
       <CardContent>
         {!hasPromptText && (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-600">
             Paste the supplement prompt at the top of the editor first.
           </p>
         )}
         {hasPromptText && !analysis && !isPending && !error && (
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-600">
             Click <span className="font-medium">Analyze prompt</span> to extract
             prompt type, word limit, and what the reader actually wants.
           </p>
@@ -153,17 +153,10 @@ function PromptAnalysisSection({
         {error && <Alert>{error}</Alert>}
         {analysis && (
           <div className="space-y-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="primary">
-                {PROMPT_TYPE_LABELS[analysis.prompt_type] ??
-                  analysis.prompt_type}
-              </Badge>
-              {analysis.word_count_limit !== null && (
-                <Badge variant="default">
-                  {analysis.word_count_limit} words
-                </Badge>
-              )}
-            </div>
+            <p className="font-semibold text-gray-900">
+              {PROMPT_TYPE_LABELS[analysis.prompt_type] ?? analysis.prompt_type}
+              {analysis.word_count_limit !== null && ` · ${analysis.word_count_limit} words`}
+            </p>
             <div>
               <p className="eyebrow mb-1">
                 What the reader actually wants to know
@@ -252,7 +245,7 @@ function PlanningSection({
             text.
           </p>
           {!history.length && (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-600">
               No earlier planning results.
             </p>
           )}
@@ -268,7 +261,7 @@ function PlanningSection({
             return (
               <details
                 key={row.id}
-                className="panel p-3"
+                className="inset"
               >
                 <summary className="cursor-pointer text-sm font-medium">
                   {row.kind === "brainstorm"
@@ -314,7 +307,7 @@ function AngleCard({
   index: number;
 }) {
   return (
-    <div className="panel p-4">
+    <div className="tile-box p-4">
       <div className="flex items-baseline gap-2">
         <span className="text-xs font-medium text-gray-500">#{index + 1}</span>
         <h4 className="text-sm font-semibold text-gray-900">{angle.title}</h4>
@@ -352,7 +345,7 @@ function OutlineDisplay({ outline }: { outline: OutlineResult }) {
   ];
 
   return (
-    <div className="mt-4 space-y-4 panel p-4">
+    <div className="mt-4 space-y-4 tile-box p-4">
       <div>
         <p className="eyebrow mb-1">
           Original purpose or thesis
@@ -370,13 +363,13 @@ function OutlineDisplay({ outline }: { outline: OutlineResult }) {
             <ol className="space-y-2">
               {beats.map((beat, i) => (
                 <li key={i} className="flex items-start gap-3 text-sm">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-600">
+                  <span className="step-badge bg-gray-100 text-gray-700 ring-gray-200">
                     {outline.beats.indexOf(beat) + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-gray-900">{beat.beat}</p>
                     {beat.word_target !== null && (
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="meta mt-0.5">
                         Target: ~{beat.word_target} words
                       </p>
                     )}
@@ -403,19 +396,6 @@ const CATEGORY_LABELS: Record<ReviewCategory, string> = {
   transition: "Transition",
   prompt_coverage: "Prompt coverage",
   word_count: "Word count",
-};
-
-const CATEGORY_VARIANT: Record<
-  ReviewCategory,
-  "primary" | "warning" | "danger" | "default" | "success"
-> = {
-  specificity: "primary",
-  vague_claim: "warning",
-  voice_consistency: "warning",
-  redundancy: "default",
-  transition: "default",
-  prompt_coverage: "danger",
-  word_count: "default",
 };
 
 function CoachReviewSection({
@@ -457,7 +437,7 @@ function CoachReviewSection({
         {review ? (
           <div className="space-y-3">
             <p className="text-sm">{review.content.overall_assessment}</p>
-            <ul aria-busy={pending}>
+            <ul aria-busy={pending} className="space-y-2">
               {review.content.suggestions.map((suggestion, index) => (
                 <SuggestionRow
                   key={index}
@@ -470,7 +450,7 @@ function CoachReviewSection({
             </ul>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">No earlier coach review.</p>
+          <p className="text-sm text-gray-600">No earlier coach review.</p>
         )}
       </CardContent>
     </Card>
@@ -490,24 +470,16 @@ function SuggestionRow({
 }) {
   return (
     <li
-      className={`rounded-lg border p-3 transition-opacity ${
-        dismissed ? "border-gray-200 bg-gray-50 opacity-60" : "border-gray-200"
-      }`}
+      className={dismissed ? "inset opacity-70" : "tile-box p-4"}
     >
       <div className="flex items-start justify-between gap-2">
-        <Badge variant={CATEGORY_VARIANT[suggestion.category]}>
-          {CATEGORY_LABELS[suggestion.category]}
-        </Badge>
+        <p className="text-sm font-semibold text-gray-900">{CATEGORY_LABELS[suggestion.category]}</p>
         {!dismissed && (
-          <button
-            type="button"
-            onClick={() => onDismiss(index)}
-            className="text-xs text-gray-500 hover:text-gray-600"
-          >
+          <Button type="button" size="sm" variant="ghost" icon="close" onClick={() => onDismiss(index)}>
             Dismiss
-          </button>
+          </Button>
         )}
-        {dismissed && <span className="text-xs text-gray-500">Dismissed</span>}
+        {dismissed && <span className="meta">Dismissed</span>}
       </div>
       {suggestion.quoted_span && (
         <blockquote className="mt-2 border-l-2 border-gray-300 pl-3 text-sm text-gray-700 italic">
@@ -515,15 +487,14 @@ function SuggestionRow({
         </blockquote>
       )}
       <p className="mt-2 text-sm text-gray-900">{suggestion.observation}</p>
-      <div className="mt-2 rounded-md bg-primary-50 p-2 text-sm text-primary-900">
+      <div className="callout callout-info mt-2">
         <span className="font-medium">Ask the student:</span>{" "}
         {suggestion.prompting_question}
       </div>
       {!suggestion.preserves_voice && (
         <p className="mt-2 flex items-start gap-1.5 text-xs text-warning-800">
           <ExclamationTriangleIcon className="mt-px h-3.5 w-3.5 shrink-0" />
-          Model flagged this suggestion as potentially flattening voice — handle
-          with care.
+          This suggestion may flatten the student&apos;s voice. Use it with care.
         </p>
       )}
     </li>
