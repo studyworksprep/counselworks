@@ -6,10 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
-import { signAgreement } from "@/lib/actions/agreements";
 
-/** Parent-side consent + typed-signature form (fix plan 10.1). */
-export function PortalSignForm({ agreementId }: { agreementId: string }) {
+export type SignAgreementAction = (formData: FormData) => Promise<{ error?: string }>;
+
+/**
+ * Parent-side consent + typed-signature form (fix plan 10.1), shared by the
+ * family portal and the emailed signing link (12.7). The caller binds the
+ * action, so the form never holds an id or a token.
+ */
+export function SignAgreementForm({ sign }: { sign: SignAgreementAction }) {
   const commitWrite = useWriteRefresh();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -19,8 +24,8 @@ export function PortalSignForm({ agreementId }: { agreementId: string }) {
     setError(null);
     const formData = new FormData(e.currentTarget);
     startTransition(async () => {
-      const result = await signAgreement(agreementId, formData);
-      if ("error" in result && result.error) setError(result.error);
+      const result = await sign(formData);
+      if (result.error) setError(result.error);
       else commitWrite();
     });
   }

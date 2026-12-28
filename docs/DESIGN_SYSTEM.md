@@ -1,6 +1,6 @@
 # Design system
 
-Living document. Last verified December 26, 2026 (theme refresh, phases 1–2; interview polish; messages; application detail pages; remaining student and family pages).
+Living document. Last verified December 27, 2026 (theme refresh, phases 1–2; interview polish; messages; application detail pages; remaining student and family pages).
 
 The look of CounselWorks is defined in three shared places. A page should
 name what a thing is and let these decide how it looks. Do not restate a
@@ -127,6 +127,10 @@ and `Textarea` set from their `error` prop.
   `NotificationPrefsCard`, which lists only the emails that person can receive.
 - Family billing: `InvoicesCard`, shared with staff and the secure signing link.
   `lib/agreements/family-status.ts` holds the household's wording for each agreement state.
+- Agreements: `AgreementView` (`components/agreements/agreement-view.tsx`), shared by the family portal
+  and the emailed signing link. Each page binds its own sign action.
+- Pages opened from an emailed link: `PublicPageHeader` and `publicFirmBrand`
+  (`components/brand/public-page-header.tsx`) for the firm's logo and color.
 - Application detail pages (final review, follow-through, decision and enrollment):
   `ApplicationWorkspaceTabs` across the top, then `workspace-parts.tsx` in
   `components/applications` for what they share: `WorkspaceNotices`, `SharingNote`
