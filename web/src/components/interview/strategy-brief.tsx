@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
+import { SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Modal } from "@/components/modals/modal";
 import { ActionForm, Hidden } from "./action-form";
 import { saveStrategySection, reviewStrategySection } from "@/lib/actions/strategy";
@@ -59,7 +61,7 @@ function StudentReview({ data, entry, onDirty }: { data: InterviewWorkspace; ent
   const id = useId(), current = strategySourcesCurrent(entry.evidence, data);
   const [review, setReview] = useState(current ? entry.student_review : "discuss");
   const familyReady = current && strategySourcesVisible(entry.evidence, data, "family");
-  return <details className="mt-5 rounded-lg border border-primary-100 p-4"><summary className="cursor-pointer text-sm font-medium">Review and parent sharing</summary>
+  return <details className="inset mt-5"><summary className="cursor-pointer text-sm font-semibold text-primary-700">Review and parent sharing</summary>
     <ActionForm action={reviewStrategySection} label="Save my review" onDirty={onDirty} className="mt-4">
       <Hidden name="student_id" value={data.student.id} /><Hidden name="id" value={entry.id} /><Hidden name="revision" value={entry.revision} />
       <Select id={`${id}-review`} label="Does this reflect your perspective?" name="student_review" value={review} onChange={event => setReview(event.target.value as typeof review)} options={[{ value: "pending", label: "I am still reviewing" }, { value: "accurate", label: "This feels accurate" }, { value: "discuss", label: "I would like to discuss a correction" }]} />
@@ -77,21 +79,21 @@ export function StrategyBrief({ data, onSource, onDirty, hasUnsaved }: { data: I
   const definitions = STRATEGY_SECTIONS.filter(def => data.kind === "staff" || data.strategySections.some(row => row.section_key === def.key));
   return <section aria-labelledby="strategy-brief-heading" className="space-y-5">
     <div><h2 id="strategy-brief-heading" className="section-title">Counselor strategy brief</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-gray-600">{data.kind === "staff" ? "Bring the interviews and stories together into a counseling plan. Drafts stay with your team; share each section with the student when ready. The student controls parent sharing." : data.kind === "student" ? "Your counselor's working understanding of your priorities, experiences and next steps. Review each shared section, suggest corrections, and choose what your parents can see." : "Sections your student has reviewed and chosen to share with family. Private counselor drafts and unshared interview responses are not included."}</p></div>
-    {!data.strategySections.length && <p className="rounded-xl border border-dashed border-gray-300 p-5 text-sm text-gray-600">{data.kind === "staff" ? "Start with one section below. A useful brief can be short and can change as you learn more." : "No strategy sections have been shared with you yet."}</p>}
+    {!data.strategySections.length && <SectionEmpty>{data.kind === "staff" ? "Start with one section below. A useful brief can be short and can change as you learn more." : "No strategy sections have been shared with you yet."}</SectionEmpty>}
     {definitions.map(def => {
       const entry = data.strategySections.find(row => row.section_key === def.key);
       const current = entry ? strategySourcesCurrent(entry.evidence, data) : true;
       const studentVisible = entry ? strategySourcesVisible(entry.evidence, data, "student") : true;
       return <article key={def.key} id={entry?`interview-strategy-${entry.id}`:undefined} tabIndex={-1} aria-labelledby={`strategy-title-${def.key}`} className="surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id={`strategy-title-${def.key}`} className="font-semibold">{def.title}</h3><p className="mt-1 text-xs leading-5 text-gray-500">{def.description}</p></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id={`strategy-title-${def.key}`} className="subsection-title">{def.title}</h3><p className="meta mt-1">{def.description}</p></div>
           {data.canCounsel && <Button icon="edit" size="sm" variant="outline" onClick={() => setEditor(def.key)}>{entry ? "Edit section" : "Start draft"}</Button>}</div>
         {entry && <>
-          <p className="mt-4 text-xs font-medium text-primary-700">{entry.publication_state === "draft" ? "Counselor-only draft" : !studentVisible ? "Student access paused · Review linked source sharing" : entry.family_shared && entry.student_review === "accurate" && current && strategySourcesVisible(entry.evidence, data, "family") ? "Student-approved · Shared with parents" : "Shared with student · Parents cannot see this section"}</p>
-          {!current && <p className="mt-2 text-sm text-warning-800">Linked sources changed or became unavailable. Review and refresh this section. Parent access is paused.</p>}
+          <p className="mt-3"><StatusChip className="whitespace-normal" tone={entry.publication_state === "draft" ? "neutral" : !studentVisible ? "attention" : "done"}>{entry.publication_state === "draft" ? "Counselor-only draft" : !studentVisible ? "Student access paused · Review linked source sharing" : entry.family_shared && entry.student_review === "accurate" && current && strategySourcesVisible(entry.evidence, data, "family") ? "Student-approved · Shared with parents" : "Shared with student · Parents cannot see this section"}</StatusChip></p>
+          {!current && <p className="callout callout-warning mt-3">Linked sources changed or became unavailable. Review and refresh this section. Parent access is paused.</p>}
           <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-gray-800">{entry.body}</p>
-          {entry.evidence.length > 0 && <details className="mt-4"><summary className="cursor-pointer text-sm font-medium">Supporting sources ({entry.evidence.length})</summary><ul className="mt-3 space-y-3">{entry.evidence.map(ref => {
+          {entry.evidence.length > 0 && <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold text-primary-700">Supporting sources ({entry.evidence.length})</summary><ul className="mt-3 space-y-3">{entry.evidence.map(ref => {
             const source = choices.find(c => strategySourceKey(c) === strategySourceKey(ref));
-            return <li key={strategySourceKey(ref)} className="rounded-lg bg-gray-50 p-3 text-sm">{source ? <>
+            return <li key={strategySourceKey(ref)} className="inset text-sm">{source ? <>
               <Button size="sm" variant="ghost" disabled={hasUnsaved} className="max-w-full whitespace-normal text-left" onClick={() => onSource(ref)}>{source.label}</Button><p className="mt-1 text-xs text-gray-500">{source.sharing}{source.revision !== ref.revision ? " · Updated since linked" : ""}</p>
             </> : <p className="text-gray-500">Source is no longer available.</p>}</li>;
           })}</ul></details>}

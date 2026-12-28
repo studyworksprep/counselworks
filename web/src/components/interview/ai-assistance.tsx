@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,7 +29,7 @@ function SuggestionReview({ request, index, data, recipientId, onSaved, onDirty 
   const dirtyKey = `ai:${request.id}:${index}`;
   const isQuestion = needsContext || request.mode === "questions";
   const label = isQuestion ? "Add counselor follow-up" : request.mode === "strategy" ? (revision ? "Append to counselor draft" : "Save counselor draft") : `Save ${request.mode} draft`;
-  return <details className="mt-4 rounded-lg border border-primary-100 p-3"><summary className="cursor-pointer text-sm font-medium">Review before saving</summary>
+  return <details className="mt-4 rounded-lg border border-primary-100 bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-primary-700">Review before saving</summary>
     <ActionForm key={reset} action={acceptStudentAiSuggestion} label={label} className="mt-4" onSaved={() => { onDirty(dirtyKey,false);setDirty(false);onSaved(); }} onDirty={value => {setDirty(value);onDirty(dirtyKey,value);}}>
       <Hidden name="student_id" value={data.student.id}/><Hidden name="recipient_id" value={recipientId}/><Hidden name="request_id" value={request.id}/><Hidden name="index" value={index}/><Hidden name="section_revision" value={revision}/>
       {needsContext ? <Hidden name="title" value={item.title}/> : <Input id={`${id}-title`} label="Suggestion title" name="title" defaultValue={item.title} required maxLength={160}/>}
@@ -85,12 +86,12 @@ export function InterviewAiAssistance({ data, recipientId, onRecipient, stage, h
       <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600">Explore a response, notice a possible story, or connect confirmed experiences. AI suggestions can be mistaken. You review every suggestion; nothing is confirmed or shared automatically.</p>
     </div>
     {data.kind === "staff" && <Select id={`${id}-respondent`} label="Interview to support" value={recipientId} disabled={!canAct} onChange={e=>{onRecipient(e.target.value);setWorkspace(undefined);setMode("questions");setSelected([]);}} options={data.respondents.map(r=>({value:r.id,label:`${r.name} — ${r.kind}`}))}/>}
-    <div className="rounded-xl border border-primary-100 bg-primary-50 p-4 text-sm leading-6">
+    <div className="callout callout-info leading-6">
       <p>Assistance uses only selected saved material available to {recipient?.kind === "parent" ? "this parent" : "the student"}. Private counselor notes, original story snapshots, skipped responses, and other people’s private answers are excluded.</p>
       <p className="mt-2">Your suggestions are private to your account. Saving a story or follow-up uses its usual sharing rules. Parent assistance never creates a story in the student’s voice.</p>
     </div>
     <Button icon={workspace ? "refresh" : "ai"} variant="outline" disabled={!canAct || !recipientId} loading={pending} onClick={()=>run(reload)}>{workspace ? "Refresh context and suggestions" : "Review AI context"}</Button>
-    {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
+    {error && <Alert>{error}</Alert>}
     {workspace && <>
       <div className="grid gap-4 sm:grid-cols-2">
         <Select id={`${id}-mode`} label="Help with" value={mode} disabled={!canAct} onChange={e=>changeMode(e.target.value as AssistanceMode)} options={allowedModes.map(value=>({value,label:MODE_LABELS[value]}))}/>
@@ -100,7 +101,7 @@ export function InterviewAiAssistance({ data, recipientId, onRecipient, stage, h
         <legend className="px-1 text-sm font-semibold">Material to use ({selected.length} selected)</legend>
         <p className="mb-3 text-xs leading-5 text-gray-600">Select up to 20 sources. Only selected text is sent to our AI provider, Anthropic, when you ask for suggestions. Stories must be student-confirmed; brief sections must be shared with and reviewed by the student. Refresh after changing source material.</p>
         <div className="max-h-96 space-y-3 overflow-y-auto">
-          {available.map(source=><div key={contextKey(source)} className="rounded-lg bg-gray-50 p-3">
+          {available.map(source=><div key={contextKey(source)} className="inset">
             <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" checked={selected.includes(contextKey(source))} onChange={e=>setSelected(keys=>e.target.checked?[...keys,contextKey(source)]:keys.filter(k=>k!==contextKey(source)))} disabled={!selected.includes(contextKey(source))&&selected.length>=20}/><span className="min-w-0 break-words">{contextSourceLabel(source,workspace.context.recipientKind)}</span></label>
             <details className="ml-6 mt-2 text-xs"><summary className="cursor-pointer text-primary-700">Preview selected source text</summary><p className="mt-2 whitespace-pre-wrap break-words leading-5">{source.text}</p></details>
           </div>)}
@@ -114,8 +115,8 @@ export function InterviewAiAssistance({ data, recipientId, onRecipient, stage, h
       <p className="text-xs text-gray-500">Suggestions stay available for 30 days while their sources and permissions remain current. Source changes require a fresh request.</p>
       {!workspace.requests.length && <p className="text-sm text-gray-500">No current suggestions. Choose material above and ask when you are ready.</p>}
       {workspace.requests.map(request=><div key={request.id} className="space-y-4 panel p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h3>{MODE_LABELS[request.mode]}</h3><Button size="sm" variant="ghost" disabled={!canAct} onClick={()=>run(async()=>{const result=await dismissStudentAiAssistance(data.student.id,recipientId,request.id);if("error" in result)setError(result.error ?? "Unable to dismiss assistance.");else await reload();})}>Dismiss suggestions</Button></div>
-        {request.result.outcome === "needs_more_context" ? <ContextGap request={request} workspace={workspace} data={data} canAct={canAct} recipientId={recipientId} onDirty={onDirty} onQuestion={onQuestion} onView={onView} onSaved={()=>{router.refresh();run(reload);}}/> : request.result.items.map((item,index)=><article key={index} aria-label={item.title} className="rounded-lg bg-gray-50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="subsection-title">{MODE_LABELS[request.mode]}</h3><Button size="sm" variant="ghost" disabled={!canAct} onClick={()=>run(async()=>{const result=await dismissStudentAiAssistance(data.student.id,recipientId,request.id);if("error" in result)setError(result.error ?? "Unable to dismiss assistance.");else await reload();})}>Dismiss suggestions</Button></div>
+        {request.result.outcome === "needs_more_context" ? <ContextGap request={request} workspace={workspace} data={data} canAct={canAct} recipientId={recipientId} onDirty={onDirty} onQuestion={onQuestion} onView={onView} onSaved={()=>{router.refresh();run(reload);}}/> : request.result.items.map((item,index)=><article key={index} aria-label={item.title} className="inset">
           <h4 className="text-sm font-semibold">{item.title}</h4><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{item.body}</p><p className="mt-2 text-xs leading-5 text-gray-600">Why explore this: {item.reason}</p>
           {item.sectionKey && <p className="mt-2 text-xs">Brief section: {STRATEGY_SECTIONS.find(s=>s.key===item.sectionKey)?.title}</p>}
           <ul className="mt-2 list-inside list-disc text-xs text-gray-500">{item.sourceKeys.map(key=><li key={key}>{workspace.context.sources.find(s=>contextKey(s)===key)?.label??"Selected interview material"}</li>)}</ul>
