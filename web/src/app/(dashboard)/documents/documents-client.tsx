@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef } from "react";
+import { useState, useTransition } from "react";
 import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
 import { format, parseISO } from "date-fns";
 import { PageShell } from "@/components/layout/page-shell";
@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
@@ -47,7 +48,7 @@ interface DocumentRow {
 }
 
 function formatFileSize(bytes: number | null) {
-  if (bytes == null) return "--";
+  if (bytes == null) return null;
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -71,7 +72,6 @@ function UploadModal({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [fileName, setFileName] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -107,41 +107,38 @@ function UploadModal({
         )}
 
         <div>
-          <label className="field-label">
-            File *
-          </label>
-          <div
-            onClick={() => fileRef.current?.click()}
-            className="cursor-pointer rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center transition-colors hover:border-primary-400 hover:bg-primary-50"
-          >
+          <p className="field-label" id="upload-file-label">
+            File<span className="ml-0.5 text-danger-500" aria-hidden="true">*</span>
+          </p>
+          <label className="relative block cursor-pointer rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center transition-colors hover:border-primary-400 hover:bg-primary-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-500">
             <input
-              ref={fileRef}
               type="file"
               name="file"
               required
-              className="hidden"
+              aria-labelledby="upload-file-label"
+              className="absolute inset-0 cursor-pointer opacity-0"
               onChange={(e) =>
                 setFileName(e.target.files?.[0]?.name ?? null)
               }
             />
             {fileName ? (
-              <p className="text-sm text-gray-900 font-medium">{fileName}</p>
+              <span className="text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{fileName}</span>
             ) : (
-              <p className="flex items-center justify-center gap-2 text-sm text-gray-600">
+              <span className="flex items-center justify-center gap-2 text-sm text-gray-600">
                 <Icon name="upload" className="h-5 w-5 text-primary-600" />
-                Click to select a file
-              </p>
+                Choose a file or drop it here
+              </span>
             )}
-          </div>
+          </label>
         </div>
 
         <Input
           name="title"
           label="Title"
-          placeholder="Optional — defaults to file name"
+          placeholder="Optional. Uses the file name if blank"
         />
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
             name="category"
             label="Category"
@@ -151,7 +148,7 @@ function UploadModal({
           />
           <Select
             name="visibility_scope"
-            label="Visibility"
+            label="Who can see it"
             options={[...TASK_VISIBILITY_OPTIONS]}
           />
         </div>
@@ -205,17 +202,29 @@ export function DocumentsClient({
   const dirParam = searchParams.get("dir") === "desc" ? "desc" : "asc";
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const filtered = !!(searchParams.get("search") || searchParams.get("category"));
 
   async function handleDownload(docId: string) {
+    setError(null);
     const result = await getDocumentDownloadUrl(docId);
-    if (result.url) {
-      window.open(result.url, "_blank");
-    }
+    if (result.url) window.open(result.url, "_blank");
+    else setError(result.error ?? "The download didn't start. Try again.");
   }
 
-  function handleDelete(docId: string) {
+  async function handleDelete(doc: DocumentRow) {
+    const ok = await confirm({
+      title: "Delete this document?",
+      body: `"${doc.title}" will be removed for everyone who can see it.`,
+      confirmLabel: "Delete document",
+      destructive: true,
+    });
+    if (!ok) return;
+    setError(null);
     startTransition(async () => {
-      await archiveDocument(docId);
+      const result = await archiveDocument(doc.id);
+      if (result && "error" in result && result.error) setError(result.error);
     });
   }
 
@@ -226,10 +235,8 @@ export function DocumentsClient({
       sortValue: (row) => row.title,
       render: (row) => (
         <div>
-          <span id={`document-${row.id}`} className="font-medium text-gray-900">{row.title}</span>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {formatFileSize(row.file_size_bytes)}
-          </p>
+          <span id={`document-${row.id}`} className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{row.title}</span>
+          <p className="meta">{formatFileSize(row.file_size_bytes)}</p>
         </div>
       ),
     },
@@ -238,9 +245,9 @@ export function DocumentsClient({
       header: "Category",
       sortValue: (row) => row.category,
       render: (row) => (
-        <Badge variant="default">
+        <span className="text-gray-700">
           {DOCUMENT_CATEGORY_LABELS[row.category] ?? humanizeToken(row.category)}
-        </Badge>
+        </span>
       ),
     },
     {
@@ -248,46 +255,43 @@ export function DocumentsClient({
       key: "student_name",
       header: "Student",
       render: (row) => (
-        <span className="text-gray-600">{row.student_name ?? "--"}</span>
-      ),
-    },
-    {
-      key: "uploaded_by",
-      header: "Uploaded By",
-      render: (row) => (
-        <span className="text-gray-600">{row.uploaded_by}</span>
+        <span className="text-gray-700">{row.student_name ?? "Firm document"}</span>
       ),
     },
     {
       key: "created_at",
-      header: "Date",
+      header: "Uploaded",
       sortValue: (row) => row.created_at,
       render: (row) => (
-        <span className="text-gray-600 text-sm">
-          {format(parseISO(row.created_at), "MMM d, yyyy")}
-        </span>
+        <div>
+          <span className="whitespace-nowrap text-gray-700">
+            {format(parseISO(row.created_at), "MMM d, yyyy")}
+          </span>
+          <p className="meta">{row.uploaded_by}</p>
+        </div>
       ),
     },
     {
       key: "visibility_scope",
-      header: "Visibility",
+      header: "Visible to",
       render: (row) => (
-        <Badge variant="outline" className="whitespace-nowrap">
+        <StatusChip tone={row.visibility_scope === "staff" ? "muted" : "active"}>
           {VISIBILITY_SHORT_LABELS[row.visibility_scope] ??
             humanizeToken(row.visibility_scope)}
-        </Badge>
+        </StatusChip>
       ),
     },
     {
       key: "actions",
       header: "",
+      className: "col-span-full",
       render: (row) => (
-        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-          <Button size="sm" variant="ghost" icon="download" className="px-2 py-1 text-xs" onClick={() => handleDownload(row.id)}>
+        <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button size="sm" variant="ghost" icon="download" onClick={() => handleDownload(row.id)}>
             Download
           </Button>
           <VersionHistoryButton documentId={row.id} documentTitle={row.title} />
-          <Button size="sm" variant="ghost" icon="delete" className="px-2 py-1 text-xs text-gray-600 hover:text-danger-700" onClick={() => handleDelete(row.id)}>
+          <Button size="sm" variant="ghost" icon="delete" onClick={() => void handleDelete(row)}>
             Delete
           </Button>
         </div>
@@ -298,25 +302,28 @@ export function DocumentsClient({
   return (
     <Shell
       title="Documents"
-      description="Manage files and documents"
+      description="Files for your students and your firm"
       actions={
         <Button icon="upload" onClick={() => setShowUploadModal(true)}>
           Upload Document
         </Button>
       }
     >
+      {error && <Alert className="mb-4">{error}</Alert>}
       <div className="mb-6">
         <DocumentRequestsPanel requests={requests} students={students} />
       </div>
 
       <Card>
         <div className="toolbar">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <Input
+              type="search"
+              aria-label="Search documents"
               placeholder="Search documents..."
               defaultValue={searchParams.get("search") ?? ""}
               onChange={(e) => setSearchParamDebounced("search", e.target.value)}
-              className="max-w-xs"
+              className="sm:max-w-xs"
             />
             <Select
               aria-label="Filter by category"
@@ -326,22 +333,27 @@ export function DocumentsClient({
               options={[...DOCUMENT_CATEGORIES]}
               className="w-44"
             />
-            <span className="text-sm text-gray-500">
+            <p className="meta ml-auto">
               {pagination.total} document{pagination.total !== 1 && "s"}
-            </span>
+            </p>
           </div>
         </div>
 
         {documents.length === 0 ? (
           <EmptyState
             icon={<Icon name="documents" className="h-6 w-6" />}
-            title="No documents yet"
-            description="Upload documents to organize transcripts, recommendations, essays, and more."
-            actionLabel="Upload Document"
+            title={filtered ? "No documents match" : "No documents yet"}
+            description={
+              filtered
+                ? "Try a different search or category."
+                : "Upload transcripts, recommendations, forms and other files here."
+            }
+            actionLabel={filtered ? undefined : "Upload Document"}
             onAction={() => setShowUploadModal(true)}
           />
         ) : (
           <DataTable
+            responsiveCards
             columns={columns}
             data={documents}
             keyExtractor={(d) => d.id}

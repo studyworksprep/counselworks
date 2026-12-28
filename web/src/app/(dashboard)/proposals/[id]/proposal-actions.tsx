@@ -4,8 +4,8 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
@@ -13,8 +13,8 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import {
-  PROPOSAL_DISPLAY_BADGES,
   PROPOSAL_DISPLAY_LABELS,
+  PROPOSAL_DISPLAY_TONES,
   type ProposalDisplayStatus,
 } from "@/lib/constants/proposals";
 import {
@@ -185,38 +185,39 @@ export function ProposalActions({
   const activeAgreement = agreement && agreement.status !== "voided" ? agreement : null;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="subsection-title">Status</h2>
-          <Badge variant={PROPOSAL_DISPLAY_BADGES[displayStatus] ?? "default"}>
-            {PROPOSAL_DISPLAY_LABELS[displayStatus] ?? displayStatus}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SectionCard
+      title="Status"
+      icon="proposals"
+      headingId="proposal-status"
+      action={
+        <StatusChip tone={PROPOSAL_DISPLAY_TONES[displayStatus] ?? "neutral"}>
+          {PROPOSAL_DISPLAY_LABELS[displayStatus] ?? displayStatus}
+        </StatusChip>
+      }
+    >
+      <div className="space-y-5">
         {error && <Alert>{error}</Alert>}
         {warning && <Alert variant="warning">{warning}</Alert>}
         {rejectionComment && (
-          <section className="rounded-xl border border-warning-200 bg-warning-50 p-4" aria-label="Client feedback">
-            <h3 className="text-sm font-semibold text-warning-900">Client feedback</h3>
+          <section className="callout callout-warning" aria-label="Client feedback">
+            <h3 className="font-semibold">Client feedback</h3>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800">{rejectionComment}</p>
             <p className="mt-3 text-xs leading-relaxed text-gray-600">Duplicate this proposal to prepare a revised draft. The original response stays here for reference.</p>
           </section>
         )}
 
-        <dl className="space-y-2 text-sm">
+        <dl className="detail-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1">
           {facts.map((fact) => (
             <div key={fact.label}>
-              <dt className="eyebrow">
+              <dt>
                 {fact.label}
               </dt>
-              <dd className="text-gray-800 [overflow-wrap:anywhere]">{fact.value}</dd>
+              <dd className="[overflow-wrap:anywhere]">{fact.value}</dd>
             </div>
           ))}
           {linkedFamily && (
             <div>
-              <dt className="eyebrow">
+              <dt>
                 Family
               </dt>
               <dd>
@@ -230,15 +231,14 @@ export function ProposalActions({
           )}
           {agreement && (
             <div>
-              <dt className="eyebrow">
+              <dt>
                 Service agreement
               </dt>
-              <dd className="text-gray-800">
-                <span className="capitalize">
+              <dd>
+                <span className="block first-letter:uppercase">
                   {AGREEMENT_STATUS_LABEL[agreement.status] ?? agreement.status}
-                </span>{" "}
-                ·{" "}
-                <ArrowLink icon="billing" href={`/families/${agreement.familyId}/billing`}>
+                </span>
+                <ArrowLink icon="billing" className="mt-1.5" href={`/families/${agreement.familyId}/billing`}>
                   Open billing
                 </ArrowLink>
               </dd>
@@ -250,7 +250,7 @@ export function ProposalActions({
           <div>
             <label
               htmlFor="proposal_link"
-              className="mb-1 block eyebrow"
+              className="field-label"
             >
               Client link
             </label>
@@ -260,7 +260,7 @@ export function ProposalActions({
                 readOnly
                 value={publicUrl}
                 onFocus={(e) => e.currentTarget.select()}
-                className="min-w-0 flex-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 font-mono text-[11px] text-gray-600"
+                className="field min-w-0 flex-1 font-mono text-xs"
               />
               <Button size="sm" variant="outline" icon="copy" type="button" onClick={handleCopyLink}>
                 Copy link
@@ -269,7 +269,7 @@ export function ProposalActions({
           </div>
         )}
 
-        <div className="flex flex-col gap-2 border-t border-gray-100 pt-4">
+        <div className="flex flex-col gap-2 border-t border-gray-200 pt-5">
           {status === "draft" && (
             <Button icon="email" onClick={() => handleSend(false)} disabled={isPending}>
               Email to client
@@ -322,7 +322,7 @@ export function ProposalActions({
             </Button>
           )}
         </div>
-      </CardContent>
+      </div>
 
       {conversion && showConvert && <ProposalAgreementDialog
         proposalId={proposalId} conversion={conversion} family={linkedFamily}
@@ -334,6 +334,6 @@ export function ProposalActions({
           commitWrite(() => setShowConvert(false));
         }}
       />}
-    </Card>
+    </SectionCard>
   );
 }

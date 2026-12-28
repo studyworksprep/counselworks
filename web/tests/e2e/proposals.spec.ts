@@ -117,7 +117,7 @@ test.describe.serial("client proposals: prospect → approval → service agreem
         .getByRole("link", { name: "Proposals" })
     ).toBeVisible();
 
-    await counselor.getByRole("button", { name: "New proposal" }).first().click();
+    await counselor.getByRole("link", { name: "New proposal" }).first().click();
     await expect(counselor).toHaveURL(/\/proposals\/new$/);
     const form = counselor.locator("form:has(input[name='parent_email'])");
 

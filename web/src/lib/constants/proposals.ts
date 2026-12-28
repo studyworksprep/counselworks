@@ -6,6 +6,8 @@
  * 00051.
  */
 
+import type { StatusTone } from "./tones";
+
 // ---------------------------------------------------------------------------
 // Stored status
 // ---------------------------------------------------------------------------
@@ -26,15 +28,15 @@ export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
  * approach as invoice "overdue" / "partially paid".
  */
 export const PROPOSAL_DISPLAY_STATUSES = [
-  { value: "draft", label: "Draft", badge: "default" },
-  { value: "sent", label: "Awaiting approval", badge: "warning" },
-  { value: "expired", label: "Expired", badge: "danger" },
-  { value: "approved", label: "Approved", badge: "success" },
-  { value: "rejected", label: "Rejected", badge: "danger" },
-  { value: "agreement_sent", label: "Agreement sent", badge: "primary" },
-  { value: "agreement_completed", label: "Agreement signed", badge: "success" },
-  { value: "withdrawn", label: "Withdrawn", badge: "default" },
-] as const;
+  { value: "draft", label: "Draft", tone: "neutral" },
+  { value: "sent", label: "Awaiting approval", tone: "attention" },
+  { value: "expired", label: "Expired", tone: "problem" },
+  { value: "approved", label: "Approved", tone: "done" },
+  { value: "rejected", label: "Rejected", tone: "problem" },
+  { value: "agreement_sent", label: "Agreement sent", tone: "active" },
+  { value: "agreement_completed", label: "Agreement signed", tone: "done" },
+  { value: "withdrawn", label: "Withdrawn", tone: "muted" },
+] as const satisfies readonly { value: string; label: string; tone: StatusTone }[];
 
 export type ProposalDisplayStatus =
   (typeof PROPOSAL_DISPLAY_STATUSES)[number]["value"];
@@ -42,10 +44,8 @@ export type ProposalDisplayStatus =
 export const PROPOSAL_DISPLAY_LABELS: Record<string, string> =
   Object.fromEntries(PROPOSAL_DISPLAY_STATUSES.map((s) => [s.value, s.label]));
 
-type BadgeVariant = "default" | "primary" | "warning" | "success" | "danger";
-
-export const PROPOSAL_DISPLAY_BADGES: Record<string, BadgeVariant> =
-  Object.fromEntries(PROPOSAL_DISPLAY_STATUSES.map((s) => [s.value, s.badge]));
+export const PROPOSAL_DISPLAY_TONES: Record<string, StatusTone> =
+  Object.fromEntries(PROPOSAL_DISPLAY_STATUSES.map((s) => [s.value, s.tone]));
 
 // ---------------------------------------------------------------------------
 // Payment structure

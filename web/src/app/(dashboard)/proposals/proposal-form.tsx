@@ -3,7 +3,9 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import type { IconName } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -45,23 +47,22 @@ type SchedulePreview =
   | { kind: "problem"; text: string }
   | { kind: "hint"; text: string };
 
-function SectionCard({
+function FormSection({
   title,
+  icon,
   hint,
   children,
 }: {
   title: string;
+  icon: IconName;
   hint?: string;
   children: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <h2 className="subsection-title">{title}</h2>
-        {hint && <p className="mt-0.5 text-sm text-gray-500">{hint}</p>}
-      </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
-    </Card>
+    <SectionCard title={title} icon={icon}>
+      {hint && <p className="-mt-1 mb-4 text-sm text-gray-600">{hint}</p>}
+      <div className="space-y-4">{children}</div>
+    </SectionCard>
   );
 }
 
@@ -190,6 +191,9 @@ export function ProposalForm({
           : "Changes are saved to this proposal."
       }
     >
+      <ArrowLink back href={cancelHref} className="mb-5">
+        {mode === "create" ? "All proposals" : "Back to proposal"}
+      </ArrowLink>
       <form
         onSubmit={handleSubmit}
         className="grid grid-cols-1 gap-6 lg:grid-cols-3"
@@ -203,8 +207,9 @@ export function ProposalForm({
             </Alert>
           )}
 
-          <SectionCard
+          <FormSection
             title="Client"
+            icon="families"
             hint="Who the proposal is for. No family record is needed yet."
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -270,9 +275,9 @@ export function ProposalForm({
                 }))}
               />
             </div>
-          </SectionCard>
+          </FormSection>
 
-          <SectionCard title="Proposal">
+          <FormSection title="Proposal" icon="proposals">
             <Input
               id="title"
               name="title"
@@ -305,15 +310,16 @@ export function ProposalForm({
                 value={values.servicesSummary}
                 onChange={(e) => patch({ servicesSummary: e.target.value })}
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="meta mt-1">
                 One item per line starting with a dash makes a bulleted list.
                 **Double asterisks** make text bold.
               </p>
             </div>
-          </SectionCard>
+          </FormSection>
 
-          <SectionCard
+          <FormSection
             title="Pricing"
+            icon="billing"
             hint="Enter the discount as a percent or type the discounted cost — the other follows."
           >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -346,20 +352,21 @@ export function ProposalForm({
                 onChange={(e) => handleDiscountedChange(e.target.value)}
               />
             </div>
-          </SectionCard>
+          </FormSection>
 
-          <SectionCard title="Payment options" hint="Enable every option you'd like to offer. The client chooses one when approving; the total program fee is the same for each option.">
+          <FormSection title="Payment options" icon="schedule" hint="Enable every option you'd like to offer. The client chooses one when approving; the total program fee is the same for each option.">
             {paymentOptionFormValues(values).map((option) => <ProposalPaymentOptionEditor
               key={option.paymentStructure} values={option} graduationYear={values.graduationYear} todayIso={todayIso}
               onChange={(update) => patch({ paymentOptions: paymentOptionFormValues(values).map((current) => current.paymentStructure === option.paymentStructure ? { ...current, ...update } : current) })}
             />)}
-          </SectionCard>
+          </FormSection>
 
-          <SectionCard
+          <FormSection
             title="Test preparation"
+            icon="readiness"
             hint="Optionally include a pack of lessons at no extra charge, and the price of sessions beyond it."
           >
-            <label className="flex items-center gap-2 text-sm font-medium text-gray-800">
+            <label className="check-row">
               <input
                 type="checkbox"
                 name="include_test_prep"
@@ -391,15 +398,15 @@ export function ProposalForm({
                     value={values.additionalSessionRate}
                     onChange={(e) => patch({ additionalSessionRate: e.target.value })}
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="meta mt-1">
                     What a session costs once the included lessons are used.
                   </p>
                 </div>
               </div>
             )}
-          </SectionCard>
+          </FormSection>
 
-          <SectionCard title="Program details (optional)">
+          <FormSection title="Program details (optional)" icon="documents">
             <div>
               <Textarea
                 id="terms_and_conditions"
@@ -412,7 +419,7 @@ export function ProposalForm({
                   patch({ termsAndConditions: e.target.value, termsCustomized: true })
                 }
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="meta mt-1">
                 {values.termsCustomized
                   ? "Your program notes. "
                   : "Starter notes — edit them to match your firm's policies and service agreement. "}
@@ -425,7 +432,7 @@ export function ProposalForm({
                       onClick={() =>
                         patch({ termsAndConditions: "", termsCustomized: false })
                       }
-                      className="text-primary-700 underline"
+                      className="link"
                     >
                       Restore the starter notes
                     </button>
@@ -444,20 +451,17 @@ export function ProposalForm({
                 value={values.validUntil}
                 onChange={(e) => patch({ validUntil: e.target.value })}
               />
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="meta mt-1">
                 The last day the client can approve from their link.
               </p>
             </div>
-          </SectionCard>
+          </FormSection>
         </div>
 
         <aside className="lg:col-span-1">
           <div className="space-y-4 lg:sticky lg:top-6">
-            <Card>
-              <CardHeader>
-                <h2 className="subsection-title">Summary</h2>
-              </CardHeader>
-              <CardContent className="space-y-4 text-sm">
+            <SectionCard title="Summary" icon="proposals" headingId="proposal-summary">
+              <div className="space-y-4 text-sm">
                 <dl className="space-y-1">
                   {totalCents !== null &&
                     discountedCents !== null &&
@@ -500,7 +504,7 @@ export function ProposalForm({
                           <span>
                             {line.label}
                             {line.dueOn && (
-                              <span className="block text-xs text-gray-500">
+                              <span className="block meta">
                                 Due {formatLongDate(line.dueOn)}
                               </span>
                             )}
@@ -543,13 +547,13 @@ export function ProposalForm({
                   </Button>
                 </div>
                 {mode === "create" && (
-                  <p className="text-xs text-gray-500">
+                  <p className="meta">
                     Nothing is sent yet — you&apos;ll see the proposal exactly
                     as the client will, then choose to email it.
                   </p>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </SectionCard>
           </div>
         </aside>
       </form>

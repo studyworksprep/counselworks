@@ -58,7 +58,7 @@ export default async function ProposalDetailPage({ params }: Props) {
     label: "Valid through",
     value:
       formatLongDate(proposal.valid_until) +
-      (detail.displayStatus === "expired" ? " — expired" : ""),
+      (detail.displayStatus === "expired" ? " (expired)" : ""),
   });
   if (proposal.approved_at && proposal.approved_by_name) {
     facts.push({
@@ -102,12 +102,10 @@ export default async function ProposalDetailPage({ params }: Props) {
       description={`For ${parentFullName(proposal)} · ${studentFullName(
         proposal
       )}, Class of ${proposal.graduation_year}`}
-      actions={
-        <ArrowLink back href="/proposals">
-          All proposals
-        </ArrowLink>
-      }
     >
+      <ArrowLink back href="/proposals" className="mb-5">
+        All proposals
+      </ArrowLink>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:order-2 lg:col-span-1">
           <div className="lg:sticky lg:top-6">
@@ -138,7 +136,7 @@ export default async function ProposalDetailPage({ params }: Props) {
         <section className="lg:order-1 lg:col-span-2" aria-label="Proposal preview">
           <p className="mb-3 eyebrow">
             {proposal.status === "draft"
-              ? "Preview — what the client will see"
+              ? "Preview: what the client will see"
               : "What the client sees"}
           </p>
           <ProposalDocument view={view} />

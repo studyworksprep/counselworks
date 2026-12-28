@@ -1,22 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
 import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
+import { RowLink } from "@/components/tables/row-link";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { formatCents } from "@/lib/agreements/schedule";
 import { formatDate } from "@/lib/utils";
 import {
-  PROPOSAL_DISPLAY_BADGES,
   PROPOSAL_DISPLAY_LABELS,
+  PROPOSAL_DISPLAY_TONES,
 } from "@/lib/constants/proposals";
 import type { ProposalSummary } from "@/lib/db/queries";
 
@@ -31,23 +31,20 @@ const STATUS_FILTERS = [
   { value: "withdrawn", label: "Withdrawn" },
 ];
 
-function buildColumns(firmWide: boolean): Column<ProposalSummary>[] {
+function buildColumns(
+  firmWide: boolean,
+  navigate: (href: string) => void
+): Column<ProposalSummary>[] {
   const columns: Column<ProposalSummary>[] = [
     {
       key: "client",
       header: "Client",
       render: (row) => (
         <div>
-          {/* A real link, so the row is reachable by keyboard and screen
-              reader; the row's own click handler covers the mouse. */}
-          <Link
-            href={`/proposals/${row.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="font-medium text-gray-900 hover:text-primary-700 hover:underline"
-          >
+          <RowLink href={`/proposals/${row.id}`} onNavigate={() => navigate(`/proposals/${row.id}`)}>
             {row.parent_name}
-          </Link>
-          <p className="text-xs text-gray-500">
+          </RowLink>
+          <p className="meta">
             {row.student_name} · Class of {row.graduation_year}
           </p>
         </div>
@@ -63,7 +60,7 @@ function buildColumns(firmWide: boolean): Column<ProposalSummary>[] {
       header: "Price",
       align: "right",
       render: (row) => (
-        <span className="text-gray-900">
+        <span className="font-semibold tabular-nums text-gray-900">
           {formatCents(row.discounted_cost_cents)}
         </span>
       ),
@@ -72,16 +69,16 @@ function buildColumns(firmWide: boolean): Column<ProposalSummary>[] {
       key: "status",
       header: "Status",
       render: (row) => (
-        <Badge variant={PROPOSAL_DISPLAY_BADGES[row.display_status] ?? "default"}>
+        <StatusChip tone={PROPOSAL_DISPLAY_TONES[row.display_status] ?? "neutral"}>
           {PROPOSAL_DISPLAY_LABELS[row.display_status] ?? row.display_status}
-        </Badge>
+        </StatusChip>
       ),
     },
     {
       key: "sent",
       header: "Sent",
       render: (row) => (
-        <span className="text-gray-600">
+        <span className="text-gray-700">
           {row.sent_on ? formatDate(row.sent_on) : "—"}
         </span>
       ),
@@ -90,7 +87,7 @@ function buildColumns(firmWide: boolean): Column<ProposalSummary>[] {
       key: "valid_until",
       header: "Valid through",
       render: (row) => (
-        <span className="text-gray-600">{formatDate(row.valid_until)}</span>
+        <span className="text-gray-700">{formatDate(row.valid_until)}</span>
       ),
     },
   ];
@@ -99,7 +96,7 @@ function buildColumns(firmWide: boolean): Column<ProposalSummary>[] {
       key: "author",
       header: "Prepared by",
       render: (row) => (
-        <span className="text-gray-600">{row.author_name ?? "—"}</span>
+        <span className="text-gray-700">{row.author_name ?? "—"}</span>
       ),
     });
   }
@@ -124,22 +121,23 @@ export function ProposalsClient({
   return (
     <PageShell
       title="Proposals"
-      description="Offers to prospective clients — sent by link, approved online, and turned into service agreements"
+      description="Offers to prospective clients, from draft to signed agreement"
       actions={
-        <Button icon="add" onClick={() => router.push("/proposals/new")}>
+        <LinkButton icon="add" href="/proposals/new">
           New proposal
-        </Button>
+        </LinkButton>
       }
     >
       <Card>
         <div className="toolbar">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <Input
+              type="search"
               aria-label="Search proposals"
               placeholder="Search by parent, student, or title..."
               defaultValue={searchParams.get("search") ?? ""}
               onChange={(e) => setSearchParamDebounced("search", e.target.value)}
-              className="max-w-xs"
+              className="sm:max-w-xs"
             />
             <Select
               aria-label="Filter by status"
@@ -148,6 +146,9 @@ export function ProposalsClient({
               options={STATUS_FILTERS}
               className="w-44"
             />
+            <p className="meta ml-auto">
+              {pagination.total} proposal{pagination.total !== 1 && "s"}
+            </p>
           </div>
         </div>
 
@@ -165,7 +166,8 @@ export function ProposalsClient({
           />
         ) : (
           <DataTable
-            columns={buildColumns(firmWide)}
+            responsiveCards
+            columns={buildColumns(firmWide, navigate)}
             data={proposals}
             keyExtractor={(p) => p.id}
             onRowClick={(p) => navigate(`/proposals/${p.id}`)}
