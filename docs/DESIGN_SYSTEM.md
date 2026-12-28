@@ -119,6 +119,9 @@ and `Textarea` set from their `error` prop.
 - The single-task page, for all three roles: `TaskDetailView` (`components/tasks/task-detail-view.tsx`).
   `lib/tasks/detail.ts` decides the headline and which actions show; the main action sits in the
   `SummaryPanel`, except a review, which sits beside the submission.
+- Staff task list: `TasksClient` (`app/(dashboard)/tasks`), shared with the student and family workspaces;
+  `lib/tasks/staff-list.ts` decides due timing, counts and order (finished work last, never "overdue").
+  The review queue and counselor caseload are `review-queue-view.tsx` and `caseload-view.tsx`.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by
