@@ -131,6 +131,8 @@ and `Textarea` set from their `error` prop.
   come from `PROPOSAL_DISPLAY_TONES` in `lib/constants/proposals.ts`.
 - College planning (staff): student lists, discover, compare, recommendations, data sync, the college page and the
   catalog review. `CategoryLabel` (`components/colleges/category-label.tsx`) is the one way to show a list category in a row.
+- Essays (staff): the list, the editor and its earlier AI results, the prompt bank, the college prompt library and
+  annual prompt reviews. Prompt coverage colors come from `PROMPT_COVERAGE_TONES` in `lib/colleges/workspace.ts`.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by

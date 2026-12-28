@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/lib/constants/tones";
 import type { TaskSurface } from "../constants/task-links";
 import type { CollegePromptSetRow } from "../db/queries";
 
@@ -26,6 +27,12 @@ export const PROMPT_COVERAGE_LABELS = {
   verified: "Verified requirements",
   no_supplement: "No general supplement",
   needs_review: "Awaiting verification — no automatic assignments",
+};
+
+export const PROMPT_COVERAGE_TONES: Record<keyof typeof PROMPT_COVERAGE_LABELS, StatusTone> = {
+  verified: "done",
+  no_supplement: "neutral",
+  needs_review: "attention",
 };
 
 export interface CollegeWorkspaceData {

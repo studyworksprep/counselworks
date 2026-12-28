@@ -8,6 +8,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
+import { SectionEmpty } from "@/components/cards/section-card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import {
   saveEssayPrompt,
@@ -15,6 +17,8 @@ import {
   bulkCreateEssaysFromPrompts,
 } from "@/lib/actions/essay-prompts";
 import type { EssayPromptRow } from "@/lib/db/queries";
+
+const createdMessage = (n: number) => `Created ${n} essay draft${n === 1 ? "" : "s"}`;
 
 /**
  * Supplement prompt bank (fix plan 10.3): curate prompts (optionally tied
@@ -35,6 +39,7 @@ export function PromptBankModal({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [mode, setMode] = useState<"list" | "edit">("list");
   const [editing, setEditing] = useState<EssayPromptRow | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -66,9 +71,26 @@ export function PromptBankModal({
     });
   }
 
-  function handleArchive(id: string) {
+  async function handleArchive(prompt: EssayPromptRow) {
+    const ok = await confirm({
+      title: "Archive this prompt?",
+      body: `"${prompt.title}" leaves the prompt bank. Drafts already made from it stay as they are.`,
+      confirmLabel: "Archive prompt",
+      destructive: true,
+    });
+    if (!ok) return;
+    setError(null);
     startTransition(async () => {
-      await archiveEssayPrompt(id);
+      const result = await archiveEssayPrompt(prompt.id);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(prompt.id);
+        return next;
+      });
       router.refresh();
     });
   }
@@ -88,7 +110,7 @@ export function PromptBankModal({
         return;
       }
       toast(
-        `Created ${"created" in result ? result.created : 0} essay draft(s)`
+        createdMessage("created" in result ? result.created ?? 0 : 0)
       );
       setSelected(new Set());
       onClose();
@@ -101,7 +123,7 @@ export function PromptBankModal({
       open={open}
       onClose={() => !isPending && onClose()}
       title="Supplement prompt bank"
-      description="Curate prompts once; instantiate them as shared drafts per student."
+      description="Keep the prompts you assign, then turn them into drafts for a student."
       size="lg"
     >
       {mode === "edit" ? (
@@ -111,21 +133,24 @@ export function PromptBankModal({
             <input type="hidden" name="prompt_id" value={editing.id} />
           )}
           <Input
+            id="bank-title"
             name="title"
             label="Title"
             required
             defaultValue={editing?.title ?? ""}
-            placeholder='e.g. "Why Us?" — 250 words'
+            placeholder='e.g. "Why Us?", 250 words'
           />
           <Textarea
+            id="bank-prompt_text"
             name="prompt_text"
             label="Prompt"
             required
             rows={4}
             defaultValue={editing?.prompt_text ?? ""}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
+              id="bank-college_id"
               name="college_id"
               label="College (optional)"
               placeholder="General prompt"
@@ -133,6 +158,7 @@ export function PromptBankModal({
               options={colleges.map((c) => ({ value: c.id, label: c.name }))}
             />
             <Input
+              id="bank-word_limit"
               name="word_limit"
               label="Word limit"
               type="number"
@@ -161,65 +187,60 @@ export function PromptBankModal({
           {error && <Alert>{error}</Alert>}
 
           {prompts.length === 0 ? (
-            <p className="text-sm text-gray-500">
-              No prompts yet — add the supplements you assign every season.
-            </p>
+            <SectionEmpty>No prompts yet. Add the supplements you assign every season.</SectionEmpty>
           ) : (
-            <ul className="max-h-64 space-y-2 overflow-y-auto">
+            <ul className="row-list max-h-80 overflow-y-auto">
               {prompts.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex items-start gap-2 panel px-3 py-2"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.has(p.id)}
-                    onChange={() => toggle(p.id)}
-                    aria-label={`Select ${p.title}`}
-                    className="mt-1 h-4 w-4 rounded border-gray-300"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-gray-900">
-                      {p.title}
-                      {p.college_name && (
-                        <span className="ml-1 text-xs font-normal text-gray-500">
-                          · {p.college_name}
+                <li key={p.id} className="list-row">
+                  <label className="flex min-w-0 flex-1 basis-56 cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.id)}
+                      onChange={() => toggle(p.id)}
+                      aria-label={`Select ${p.title}`}
+                      className="mt-1 h-4 w-4 shrink-0"
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-gray-900 [overflow-wrap:anywhere]">{p.title}</span>
+                      {(p.college_name || p.word_limit) && (
+                        <span className="meta block">
+                          {[p.college_name, p.word_limit && `${p.word_limit} words`].filter(Boolean).join(" · ")}
                         </span>
                       )}
-                      {p.word_limit && (
-                        <span className="ml-1 text-xs font-normal text-gray-500">
-                          · {p.word_limit} words
-                        </span>
-                      )}
-                    </p>
-                    <p className="line-clamp-2 text-xs text-gray-500">
-                      {p.prompt_text}
-                    </p>
+                      <span className="meta line-clamp-2">{p.prompt_text}</span>
+                    </span>
+                  </label>
+                  <div className="flex gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="edit"
+                      aria-label={`Edit ${p.title}`}
+                      onClick={() => {
+                        setError(null);
+                        setEditing(p);
+                        setMode("edit");
+                      }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="archive"
+                      aria-label={`Archive ${p.title}`}
+                      disabled={isPending}
+                      onClick={() => void handleArchive(p)}
+                    >
+                      Archive
+                    </Button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditing(p);
-                      setMode("edit");
-                    }}
-                    className="text-xs text-gray-500 hover:text-gray-700"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleArchive(p.id)}
-                    disabled={isPending}
-                    className="text-xs text-gray-500 hover:text-danger-600"
-                  >
-                    Archive
-                  </button>
                 </li>
               ))}
             </ul>
           )}
 
-          <div className="flex items-center gap-3 border-t border-gray-100 pt-3">
+          <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4">
             <Button icon="add"
               size="sm"
               variant="outline"
@@ -230,10 +251,10 @@ export function PromptBankModal({
             >
               New prompt
             </Button>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               <Select
                 aria-label="Create for student"
-                placeholder="Create for student…"
+                placeholder="Choose a student"
                 value={studentId}
                 onChange={(e) => setStudentId(e.target.value)}
                 options={students.map((s) => ({ value: s.id, label: s.name }))}
