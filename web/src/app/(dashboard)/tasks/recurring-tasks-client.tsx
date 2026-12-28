@@ -6,8 +6,8 @@ import { format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
@@ -23,6 +23,7 @@ import {
   TASK_PRIORITY_OPTIONS,
   TASK_TYPE_OPTIONS,
   TASK_VISIBILITY_OPTIONS,
+  VISIBILITY_SHORT_LABELS,
 } from "@/lib/constants/tasks";
 import { WEEKDAY_LABELS } from "@/lib/constants/meetings";
 
@@ -44,7 +45,7 @@ const DAY_OF_MONTH_OPTIONS = Array.from({ length: 28 }, (_, i) => ({
 }));
 
 function formatDay(iso: string | null) {
-  if (!iso) return "--";
+  if (!iso) return "—";
   return format(parseISO(iso), "MMM d, yyyy");
 }
 
@@ -112,7 +113,7 @@ export function RecurringTaskModal({
           placeholder="Optional details..."
         />
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
             name="cadence"
             label="Repeats"
@@ -148,7 +149,7 @@ export function RecurringTaskModal({
           defaultValue={template?.starts_on ?? todayIso}
         />
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
             name="priority"
             label="Priority"
@@ -227,99 +228,64 @@ export function RecurringTasksCard({
   }
 
   return (
-    <section id="recurring" className="mt-6">
-    <Card>
-      <div className="toolbar">
-        <h2 className="subsection-title">Recurring tasks</h2>
-        <p className="text-sm text-gray-500">
-          Templates that create a task on every occurrence. Generated tasks
-          carry a Recurring badge in the list above.
+    <div id="recurring" className="mt-6 scroll-mt-6">
+      <SectionCard title="Recurring tasks" icon="tasks" headingId="recurring-tasks" count={templates.length || undefined}>
+        <p className="-mt-2 mb-4 text-sm text-gray-600">
+          Each one adds a task on every occurrence, marked Recurring in the list above.
         </p>
-      </div>
-
-      {error && (
-        <div className="px-6 pt-4">
-          <Alert>{error}</Alert>
-        </div>
-      )}
-
-      {templates.length === 0 ? (
-        <p className="px-6 py-6 text-sm text-gray-500">
-          No recurring tasks yet. Use &ldquo;New recurring task&rdquo; to set
-          up a weekly or monthly reminder.
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 text-sm">
-            <thead className="bg-gray-50 text-left eyebrow">
-              <tr>
-                <th className="px-6 py-3">Task</th>
-                <th className="px-6 py-3">Repeats</th>
-                <th className="px-6 py-3">Student</th>
-                <th className="px-6 py-3">Assigned To</th>
-                <th className="px-6 py-3">Next</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {templates.map((t) => (
-                <tr key={t.id} data-testid="recurring-task-row">
-                  <td className="px-6 py-3">
-                    <span className="font-medium text-gray-900">{t.title}</span>
-                    <p className="text-xs text-gray-500">
-                      {TASK_VISIBILITY_OPTIONS.find((o) => o.value === t.visibility_scope)
-                        ?.label ?? t.visibility_scope}
-                    </p>
-                  </td>
-                  <td className="px-6 py-3 text-gray-600">{t.cadence_label}</td>
-                  <td className="px-6 py-3 text-gray-600">{t.student_name ?? "--"}</td>
-                  <td className="px-6 py-3 text-gray-600">
-                    {t.assigned_to ?? "Primary counselor"}
-                  </td>
-                  <td className="px-6 py-3 text-gray-600">
-                    {formatDay(t.next_occurrence_on)}
-                  </td>
-                  <td className="px-6 py-3">
-                    <Badge variant={t.active ? "success" : "default"}>
-                      {t.active ? "Active" : "Paused"}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-3">
-                    <div className="flex justify-end gap-1 text-xs">
-                      <Button size="sm" variant="ghost" icon="edit" className="px-2 py-1 text-xs" type="button" onClick={() => setEditing(t)}>
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={t.active ? "close" : "refresh"}
-                        className="px-2 py-1 text-xs"
-                        type="button"
-                        onClick={() =>
-                          run(() => setRecurringTaskActive(t.id, !t.active))
-                        }
-                      >
-                        {t.active ? "Pause" : "Resume"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon="archive"
-                        className="px-2 py-1 text-xs"
-                        type="button"
-                        onClick={() => run(() => archiveRecurringTask(t.id))}
-                      >
-                        Archive
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {error && <Alert className="mb-4">{error}</Alert>}
+        {templates.length === 0 ? (
+          <SectionEmpty>
+            No recurring tasks yet. Use &ldquo;New recurring task&rdquo; to set
+            up a weekly or monthly reminder.
+          </SectionEmpty>
+        ) : (
+          <ul className="row-list">
+            {templates.map((t) => (
+              <li key={t.id} data-testid="recurring-task-row" data-done={!t.active} className="list-row py-3">
+                <div className="min-w-0 flex-1 basis-64">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{t.title}</span>
+                    <StatusChip tone={t.active ? "done" : "muted"}>{t.active ? "Active" : "Paused"}</StatusChip>
+                  </p>
+                  <p className="meta mt-0.5">
+                    {t.cadence_label}
+                    {t.active && t.next_occurrence_on && ` · next ${formatDay(t.next_occurrence_on)}`}
+                    {t.student_name && ` · for ${t.student_name}`}
+                  </p>
+                  <p className="meta">
+                    Assigned to {t.assigned_to ?? "primary counselor"} · visible to{" "}
+                    {(VISIBILITY_SHORT_LABELS[t.visibility_scope] ?? t.visibility_scope).toLowerCase()}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  <Button size="sm" variant="ghost" icon="edit" type="button" onClick={() => setEditing(t)}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={t.active ? "close" : "refresh"}
+                    type="button"
+                    onClick={() => run(() => setRecurringTaskActive(t.id, !t.active))}
+                  >
+                    {t.active ? "Pause" : "Resume"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="archive"
+                    type="button"
+                    onClick={() => run(() => archiveRecurringTask(t.id))}
+                  >
+                    Archive
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
 
       {showCreate && (
         <RecurringTaskModal
@@ -343,7 +309,6 @@ export function RecurringTasksCard({
           todayIso={todayIso}
         />
       )}
-    </Card>
-    </section>
+    </div>
   );
 }
