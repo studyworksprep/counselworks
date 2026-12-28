@@ -135,6 +135,21 @@ async function payThroughStripeCheckout(page: Page) {
     await linkSave.uncheck();
   }
   await pay.click();
+  // Stripe's page sometimes drops the click: a CI run ended with every field
+  // valid, no error, and "Pay" still idle a minute later. Press it once more,
+  // only if the button is still there and enabled (it isn't while a payment is
+  // processing). A Checkout Session can only be paid once.
+  const leftStripe = await page
+    .waitForURL((url) => url.hostname !== "checkout.stripe.com", {
+      timeout: 20_000,
+      waitUntil: "commit",
+    })
+    .then(() => true, () => false);
+  if (!leftStripe && (await pay.isVisible()) && (await pay.isEnabled({ timeout: 1_000 }).catch(() => false))) {
+    console.log("[e2e] Stripe's Pay button was still idle after 20s; pressing it again");
+    // The page may navigate away before this lands; the wait below decides.
+    await pay.click({ timeout: 5_000 }).catch(() => {});
+  }
   // The callers wait for the return URL. When Stripe never sends the browser
   // back, Playwright's own snapshot can show a different open page, so print
   // what Stripe's page says (a validation error, a challenge, a spinner).

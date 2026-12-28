@@ -38,11 +38,11 @@ export function FitSummary({
       open={data.kind === "staff"}
     >
       <summary className="cursor-pointer font-semibold">
-        <h2 className="inline text-base">Priorities and counseling summary</h2>
+        <h2 className="section-title inline">Priorities and counseling summary</h2>
       </summary>
       {list.hasAny ? (
         <>
-          <p className="mt-3 text-sm text-gray-500">
+          <p className="mt-3 text-sm text-gray-600">
             The student’s college-list answers and how each one is used.
             Student choices and parent perspectives stay separate; profile fields
             stay as entered.
@@ -55,7 +55,7 @@ export function FitSummary({
                 <li key={key} className="grid gap-1 py-3 text-sm sm:grid-cols-[1fr_1fr_auto] sm:gap-4">
                   <span className="font-medium">{questionFor(key, "student")?.text}</span>
                   <span className="whitespace-pre-wrap">{a.answer || answerStatus(a)}</span>
-                  <span className="text-xs text-gray-500 sm:max-w-48">
+                  <span className="text-xs text-gray-600 sm:max-w-48">
                     {a.template_version === 3 ? LIST_USES[key] : "Earlier wording"}
                     <Button variant="ghost" size="sm" onClick={() => onQuestion(a)}>Open</Button>
                   </span>
@@ -66,7 +66,7 @@ export function FitSummary({
         </>
       ) : (
       <>
-      <p className="mt-3 text-sm text-gray-500">
+      <p className="mt-3 text-sm text-gray-600">
         Student choices and parent perspectives stay separate. Profile fields
         stay as entered. Only direct size, setting, state and institution-type
         preferences can affect catalog matching; scenarios never supply a
@@ -78,7 +78,7 @@ export function FitSummary({
           const a = students.find((a) => a.question_key === key);
           return a ? (
             <div key={key}>
-              <h3 className="text-xs font-semibold text-gray-500">
+              <h3 className="field-label">
                 {questionFor(key, "student", a.template_version ?? 1)?.text}
               </h3>
               <p className="mt-1 whitespace-pre-wrap text-sm">
@@ -93,12 +93,12 @@ export function FitSummary({
       </div>
       <ul className="mt-4 space-y-3">
         {preferences.map((p) => (
-          <li key={p.answerId} className="rounded-lg bg-gray-50 p-3 text-sm">
+          <li key={p.answerId} className="inset text-sm">
             <p className="font-medium">
               {questionFor(p.questionKey, "student", p.version)?.text}
             </p>
             <p className="mt-1 whitespace-pre-wrap">{p.text}</p>
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs text-gray-600">
               {p.status} · {IMPORTANCE_LABELS[p.importance]} · Source{" "}
               {p.questionKey}, v{p.version}, revision {p.revision}
             </p>
@@ -137,8 +137,8 @@ export function FitSummary({
           <p className="mt-2 text-xs text-gray-600">Discuss together. Parent answers never change rankings or the student’s own choices.</p>
         </div>
       )}
-      <div className="mt-4">
-        <h3 className="text-sm font-semibold">
+      {students.some((a) => a.state !== "answered") && <div className="mt-6">
+        <h3 className="subsection-title">
           Uncertainties and questions to revisit
         </h3>
         <ul className="mt-2 space-y-1 text-sm text-gray-600">
@@ -147,25 +147,26 @@ export function FitSummary({
             .map((a) => (
               <li key={a.id}>
                 <button
-                  className="min-h-11 text-left text-primary-700 underline"
+                  className="link relative min-h-11 text-left"
                   onClick={() => onQuestion(a)}
                 >
-                  {a.question_key} · {answerStatus(a)}
+                  <span className="sr-only">{a.question_key} · </span>
+                  {questionFor(a.question_key, a.respondent_kind)?.text ?? a.question_key} · {answerStatus(a)}
                 </button>
               </li>
             ))}
         </ul>
-      </div>
+      </div>}
       {parents.length > 0 && (
-        <div className="mt-4">
-          <h3 className="text-sm font-semibold">Parent perspectives</h3>
-          <p className="mt-1 text-xs text-gray-500">
+        <div className="mt-6">
+          <h3 className="subsection-title">Parent perspectives</h3>
+          <p className="mt-1 text-xs text-gray-600">
             Compare these in conversation; they do not override student
             preferences or change rankings.
           </p>
           {parents.map((a) => (
             <div key={a.id} className="mt-3 text-sm">
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-600">
                 {
                   data.respondents.find((r) => r.id === a.respondent_user_id)
                     ?.name
@@ -177,11 +178,11 @@ export function FitSummary({
           ))}
         </div>
       )}
-      <div className="mt-4">
-        <h3 className="text-sm font-semibold">
+      {data.answers.some((a) => a.discussion_requested) && <div className="mt-6">
+        <h3 className="subsection-title">
           Requested counselor discussions
         </h3>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-gray-600">
           These requests are separate from answer completeness. One discussion
           follow-up is kept for each response.
         </p>
@@ -197,10 +198,11 @@ export function FitSummary({
                 className="mt-3 flex flex-wrap items-center gap-3 text-sm"
               >
                 <button
-                  className="min-h-11 text-primary-700 underline"
+                  className="link relative min-h-11 text-left"
                   onClick={() => onQuestion(a)}
                 >
-                  {a.question_key} ·{" "}
+                  <span className="sr-only">{a.question_key} · </span>
+                  {questionFor(a.question_key, a.respondent_kind)?.text ?? a.question_key} ·{" "}
                   {data.respondents.find((r) => r.id === a.respondent_user_id)
                     ?.name ?? a.respondent_kind}
                 </button>
@@ -225,7 +227,7 @@ export function FitSummary({
               </div>
             );
           })}
-      </div>
+      </div>}
     </details>
   );
 }
