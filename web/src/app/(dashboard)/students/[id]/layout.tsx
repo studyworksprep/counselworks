@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
 import { LinkButton } from "@/components/ui/link-button";
 import { Header } from "@/components/layout/header";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { getStudentByIdCached, getStudentRail } from "@/lib/db/queries";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { hasPermission } from "@/modules/permissions/service";
 import {
-  STUDENT_STATUS_BADGES,
+  STUDENT_STATUS_CHIPS,
   STUDENT_STATUS_LABELS,
+  type StudentStatus,
 } from "@/lib/constants/students";
 import { EditStudentForm } from "./edit-student-form";
 import { StudentSubnav } from "./student-subnav";
@@ -83,9 +84,9 @@ export default async function StudentWorkspaceLayout({ params, children }: Props
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StudentSwitcher students={rail} currentId={id} />
-            <Badge variant={STUDENT_STATUS_BADGES[student.status] ?? "default"}>
-              {STUDENT_STATUS_LABELS[student.status] ?? student.status}
-            </Badge>
+            <StatusChip {...(STUDENT_STATUS_CHIPS[student.status as StudentStatus] ?? { tone: "neutral" })}>
+              {STUDENT_STATUS_LABELS[student.status] ?? "Unknown status"}
+            </StatusChip>
             <LinkButton
               href={`/students/${id}/progress?auto=0`}
               target="_blank"

@@ -89,7 +89,7 @@ export function EditFamilyForm({
 
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => !isPending && setOpen(false)}
         title="Edit Family"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -98,6 +98,7 @@ export function EditFamilyForm({
           )}
 
           <Input
+            id="edit-family-household_name"
             name="household_name"
             label="Household Name"
             required
@@ -105,6 +106,7 @@ export function EditFamilyForm({
           />
 
           <Input
+            id="edit-family-address_line1"
             name="address_line1"
             label="Address"
             placeholder="Street address"
@@ -112,24 +114,28 @@ export function EditFamilyForm({
           />
 
           <Input
+            id="edit-family-address_line2"
             name="address_line2"
             label="Address Line 2"
             placeholder="Apt, suite, etc."
             defaultValue={family.address_line2 ?? ""}
           />
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
+              id="edit-family-city"
               name="city"
               label="City"
               defaultValue={family.city ?? ""}
             />
             <Input
+              id="edit-family-state_region"
               name="state_region"
               label="State"
               defaultValue={family.state_region ?? ""}
             />
             <Input
+              id="edit-family-postal_code"
               name="postal_code"
               label="ZIP Code"
               defaultValue={family.postal_code ?? ""}
@@ -137,6 +143,7 @@ export function EditFamilyForm({
           </div>
 
           <Input
+            id="edit-family-country"
             name="country"
             label="Country"
             defaultValue={family.country ?? ""}
@@ -144,12 +151,12 @@ export function EditFamilyForm({
 
           {canArchive && (
             <div className="border-t border-gray-200 pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h4 className="text-sm font-medium text-gray-900">
+                  <h3 className="subsection-title">
                     {isArchived ? "Restore family" : "Archive family"}
-                  </h4>
-                  <p className="text-xs text-gray-500">
+                  </h3>
+                  <p className="meta">
                     {isArchived
                       ? "Return this household to the active roster."
                       : "Remove from the roster; find it later under the Archived filter."}
@@ -157,11 +164,10 @@ export function EditFamilyForm({
                 </div>
                 <Button icon={isArchived ? "undo" : "archive"}
                   type="button"
-                  variant="outline"
+                  variant={isArchived ? "outline" : "danger"}
                   size="sm"
                   disabled={isPending}
                   onClick={handleArchiveToggle}
-                  className={isArchived ? "" : "text-danger-600 border-danger-200 hover:bg-danger-50"}
                 >
                   {isArchived ? "Restore" : "Archive"}
                 </Button>

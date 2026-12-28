@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import {
@@ -48,6 +48,7 @@ export function EngagementModal({
   const [log, setLog] = useState<EngagementEntry[] | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const confirmDialog = useConfirm();
 
   const entries = log ?? parseEngagementLog(engagementLog);
 
@@ -83,9 +84,12 @@ export function EngagementModal({
     });
   }
 
-  function handleRemove(index: number) {
+  async function handleRemove(index: number) {
+    if (!(await confirmDialog({ title: "Remove this activity?", destructive: true, confirmLabel: "Remove" }))) return;
+    setError(null);
     startTransition(async () => {
       const result = await removeEngagementEntry(studentCollegeId, index);
+      if ("error" in result && result.error) setError(result.error);
       if ("log" in result && result.log) setLog(result.log);
       router.refresh();
     });
@@ -102,8 +106,9 @@ export function EngagementModal({
         {error && <Alert>{error}</Alert>}
 
         <form onSubmit={handleInterview} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select
+              id="engagement-interview_status"
               name="interview_status"
               label="Interview"
               defaultValue={interviewStatus ?? ""}
@@ -114,6 +119,7 @@ export function EngagementModal({
               }))}
             />
             <Input
+              id="engagement-interview_at"
               name="interview_at"
               label="Interview date"
               type="date"
@@ -125,60 +131,43 @@ export function EngagementModal({
               Save Interview
             </Button>
             {savedInterview && (
-              <span className="text-sm text-success-700">Saved</span>
+              <span role="status" className="text-sm font-medium text-success-700">Saved</span>
             )}
           </div>
         </form>
 
         <div className="border-t border-gray-100 pt-4">
-          <p className="mb-2 text-sm font-medium text-gray-700">
-            Demonstrated interest
-          </p>
+          <h3 className="subsection-title mb-3">Demonstrated interest</h3>
           {entries.length === 0 ? (
-            <p className="mb-3 text-sm text-gray-500">
-              No activity logged yet.
-            </p>
+            <p className="inset mb-3 text-sm text-gray-600">No activity logged yet.</p>
           ) : (
-            <ul className="mb-3 divide-y divide-gray-50">
+            <ul className="row-list mb-3">
               {entries.map((entry, i) => (
-                <li
-                  key={`${entry.type}-${entry.date}-${i}`}
-                  className="flex items-center justify-between gap-2 py-2"
-                >
-                  <div>
-                    <p className="text-sm text-gray-900">
-                      <Badge variant="outline">
-                        {ENGAGEMENT_TYPE_LABELS[entry.type] ?? entry.type}
-                      </Badge>
-                      {entry.date && (
-                        <span className="ml-2 text-xs text-gray-500">
-                          {formatDate(entry.date)}
-                        </span>
-                      )}
+                <li key={`${entry.type}-${entry.date}-${i}`} className="list-row">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="text-sm font-semibold text-gray-900">
+                      {ENGAGEMENT_TYPE_LABELS[entry.type] ?? "Activity"}
                     </p>
-                    {entry.note && (
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        {entry.note}
+                    {(entry.date || entry.note) && (
+                      <p className="meta">
+                        {[entry.date && formatDate(entry.date), entry.note].filter(Boolean).join(" · ")}
                       </p>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleRemove(i)}
-                    disabled={isPending}
-                    className="text-xs text-gray-500 hover:text-danger-500"
-                  >
+                  <Button size="sm" variant="ghost" icon="delete" onClick={() => handleRemove(i)} disabled={isPending}>
                     Remove
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           )}
 
-          <form onSubmit={handleAdd} className="space-y-3 rounded-lg bg-gray-50 p-3">
-            <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleAdd} className="inset space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Select
+                id="engagement-type"
                 name="type"
-                label="Activity *"
+                label="Activity"
                 required
                 placeholder="Select activity"
                 options={ENGAGEMENT_TYPES.map((t) => ({
@@ -186,9 +175,10 @@ export function EngagementModal({
                   label: t.label,
                 }))}
               />
-              <Input name="date" label="Date" type="date" />
+              <Input id="engagement-date" name="date" label="Date" type="date" />
             </div>
             <Input
+              id="engagement-note"
               name="note"
               label="Note"
               placeholder="e.g. Toured campus, met admissions rep"

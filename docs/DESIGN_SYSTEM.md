@@ -133,6 +133,9 @@ and `Textarea` set from their `error` prop.
   catalog review. `CategoryLabel` (`components/colleges/category-label.tsx`) is the one way to show a list category in a row.
 - Essays (staff): the list, the editor and its earlier AI results, the prompt bank, the college prompt library and
   annual prompt reviews. Prompt coverage colors come from `PROMPT_COVERAGE_TONES` in `lib/colleges/workspace.ts`.
+- Family and student workspaces (staff): every section is a `SectionCard`; the student's college list stays a table until
+  phone width (`phone-table-container`), and `RowActions` (`components/ui/row-actions.tsx`) is the "more" button on a row.
+  Agreement and portal-account words and colors live in `lib/constants/billing.ts` and `lib/constants/families.ts`.
 - College lists: `CollegeListBoard` (`components/colleges/college-list-board.tsx`), shared by My College
   List and, with `readOnly`, family College Lists (`lib/colleges/family-list.ts`).
 - Portal task pages: `PortalTaskBoard` (`components/tasks/portal-task-board.tsx`), shared by

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -55,47 +55,26 @@ export function StaffAssignmentsCard({
   const [showAdd, setShowAdd] = useState(false);
 
   return (
-    <Card>
-      <CardHeader icon="assign">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3>Staff Assignments</h3>
-          {canManage && (
-            <Button icon="assign" size="sm" variant="outline" onClick={() => setShowAdd(true)}>
-              Assign
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {assignments.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No staff assigned.
-            {canManage && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setShowAdd(true)}
-                >
-                  Assign someone
-                </button>
-                .
-              </>
-            )}
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {assignments.map((a) => (
-              <AssignmentRowItem
-                key={a.id}
-                assignment={a}
-                canManage={canManage}
-              />
-            ))}
-          </ul>
-        )}
-      </CardContent>
+    <SectionCard
+      title="Staff Assignments"
+      icon="assign"
+      action={
+        canManage && (
+          <Button icon="assign" size="sm" variant="outline" onClick={() => setShowAdd(true)}>
+            Assign
+          </Button>
+        )
+      }
+    >
+      {assignments.length === 0 ? (
+        <SectionEmpty>Nobody is assigned yet.</SectionEmpty>
+      ) : (
+        <ul className="row-list">
+          {assignments.map((a) => (
+            <AssignmentRowItem key={a.id} assignment={a} canManage={canManage} />
+          ))}
+        </ul>
+      )}
 
       <AddAssignmentModal
         open={showAdd}
@@ -103,7 +82,7 @@ export function StaffAssignmentsCard({
         studentId={studentId}
         staff={staff}
       />
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -121,7 +100,7 @@ function AssignmentRowItem({
   const user = assignment.users;
 
   async function handleRemove() {
-    if (!(await confirmDialog({ title: "Remove this assignment?", destructive: true, confirmLabel: "Remove" }))) return;
+    if (!(await confirmDialog({ title: `Remove ${user ? `${user.first_name} ${user.last_name}` : "this person"} from this student?`, destructive: true, confirmLabel: "Remove" }))) return;
     setError(null);
     startTransition(async () => {
       const result = await removeStaffAssignment(assignment.id);
@@ -131,32 +110,31 @@ function AssignmentRowItem({
   }
 
   return (
-    <li className="flex items-center gap-2">
+    <li className="list-row justify-start">
       <Avatar
         firstName={user?.first_name ?? ""}
         lastName={user?.last_name ?? ""}
         size="sm"
       />
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-sm font-medium text-gray-900">
+      <div className="min-w-0 flex-1 basis-24">
+        <p className="break-words text-sm font-semibold text-gray-900">
           {user ? `${user.first_name} ${user.last_name}` : "Unknown"}
         </p>
-        <p className="text-xs text-gray-500 capitalize">
+        <p className="meta">
           {formatType(assignment.assignment_type)}
-          {assignment.is_primary && " (Primary)"}
+          {assignment.is_primary && " · Primary"}
         </p>
-        {error && <p className="text-xs text-danger-600">{error}</p>}
+        {error && <p role="alert" className="text-xs text-danger-700">{error}</p>}
       </div>
       {canManage && (
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="ghost"
+          icon="delete"
           onClick={handleRemove}
           disabled={isPending}
           aria-label={`Remove assignment for ${user ? `${user.first_name} ${user.last_name}` : "unknown staff"}`}
-          className="shrink-0 text-xs text-gray-500 hover:text-danger-600"
-        >
-          Remove
-        </button>
+        />
       )}
     </li>
   );
@@ -198,6 +176,7 @@ function AddAssignmentModal({
           <Alert>{error}</Alert>
         )}
         <Select
+          id="assignment-user_id"
           name="user_id"
           label="Staff member"
           required
@@ -205,6 +184,7 @@ function AddAssignmentModal({
           options={staff.map((s) => ({ value: s.id, label: s.name }))}
         />
         <Select
+          id="assignment-assignment_type"
           name="assignment_type"
           label="Role"
           required

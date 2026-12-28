@@ -1,7 +1,7 @@
 import { LinkButton } from "@/components/ui/link-button";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/layout/header";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/ui/status-chip";
 import { getFamilyByIdCached, getFamilyRail } from "@/lib/db/queries";
 import { resolveUserAndFirm } from "@/lib/auth/resolve";
 import { hasPermission } from "@/modules/permissions/service";
@@ -63,7 +63,7 @@ export default async function FamilyWorkspaceLayout({ params, children }: Props)
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <FamilySwitcher families={rail} currentId={id} />
-            {family.archived_at && <Badge variant="default">Archived</Badge>}
+            {family.archived_at && <StatusChip tone="muted">Archived</StatusChip>}
             {canManageStaff && (
               <LinkButton
                 href={`/students/new?family_id=${family.id}`}

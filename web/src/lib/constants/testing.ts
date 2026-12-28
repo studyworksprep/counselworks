@@ -1,3 +1,5 @@
+import type { StatusTone } from "./tones";
+
 /**
  * Single source of truth for testing-plan enums (fix plan 10.6;
  * CLAUDE.md rule 4). Structured sittings complement the free-form
@@ -21,10 +23,10 @@ export const TEST_TYPE_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 export const SITTING_STATUSES = [
-  { value: "planned", label: "Planned", badge: "default" },
-  { value: "registered", label: "Registered", badge: "primary" },
-  { value: "completed", label: "Completed", badge: "success" },
-  { value: "cancelled", label: "Cancelled", badge: "danger" },
+  { value: "planned", label: "Planned" },
+  { value: "registered", label: "Registered" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
 ] as const;
 
 export const SITTING_STATUS_VALUES = new Set<string>(
@@ -35,9 +37,12 @@ export const SITTING_STATUS_LABELS: Record<string, string> = Object.fromEntries(
   SITTING_STATUSES.map((s) => [s.value, s.label])
 );
 
-export const SITTING_STATUS_BADGES: Record<string, string> = Object.fromEntries(
-  SITTING_STATUSES.map((s) => [s.value, s.badge])
-);
+export const SITTING_STATUS_TONES: Record<string, StatusTone> = {
+  planned: "neutral",
+  registered: "active",
+  completed: "done",
+  cancelled: "muted",
+};
 
 export interface SittingLike {
   status: string;

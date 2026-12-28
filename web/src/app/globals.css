@@ -551,6 +551,10 @@
 /* UX2: a single semantic table keeps sorting/paging and all row actions intact.
    Card layout follows the space left by navigation, not the device width. */
 .task-table-container { container-type: inline-size; container-name: task-table; }
+/* A wide comparison table that stays a table until the screen is a phone. */
+@media (max-width: 40rem) {
+  .phone-table-container { container-type: inline-size; container-name: task-table; }
+}
 @container task-table (max-width: 64rem) {
   .task-responsive-table, .task-responsive-table tbody { display: block; }
   .task-responsive-table thead { display: block; padding: .5rem; }

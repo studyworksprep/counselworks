@@ -121,3 +121,18 @@ export type AgingBucket = (typeof AGING_BUCKETS)[number]["value"];
  */
 export const INVOICE_REMINDER_DAYS = [1, 7, 14, 21, 30] as const;
 export const INVOICE_REMINDER_REPEAT_EVERY_DAYS = 30;
+
+/** service_agreements.status as staff read it: the family Billing page and the student's Family tab. */
+export const AGREEMENT_STATUS_LABELS: Record<string, string> = {
+  sent: "Awaiting signatures",
+  partially_signed: "Partially signed",
+  completed: "Fully executed",
+  voided: "Voided",
+};
+
+export const AGREEMENT_STATUS_TONES: Record<string, StatusTone> = {
+  sent: "attention",
+  partially_signed: "active",
+  completed: "done",
+  voided: "muted",
+};

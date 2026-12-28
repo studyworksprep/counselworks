@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { computeNetCost, formatUsd } from "@/lib/constants/aid";
 import { ROUND_SHORT_LABELS } from "@/lib/constants/applications";
 import type { AidComparisonRow } from "@/lib/db/queries";
@@ -12,7 +12,7 @@ import type { AidComparisonRow } from "@/lib/db/queries";
 export function NetCostComparison({
   rows,
   linkBase,
-  title = "Net Cost Comparison",
+  title = "Net cost comparison",
 }: {
   rows: AidComparisonRow[];
   linkBase?: string;
@@ -32,27 +32,23 @@ export function NetCostComparison({
     .sort((a, b) => (a.net.netCost ?? Infinity) - (b.net.netCost ?? Infinity));
 
   return (
-    <Card>
-      <CardHeader>
-        <h3>{title}</h3>
-        <p className="mt-0.5 text-sm text-gray-500">
+    <SectionCard title={title} icon="billing" headingId="net-cost">
+        <p className="mb-4 text-sm text-gray-600">
           Annual figures across acceptances. Gift aid (scholarships and
           grants) reduces net cost; loans and work-study do not.
         </p>
-      </CardHeader>
-      <CardContent>
         <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-gray-500">
-                <th className="pb-2 font-medium">College</th>
-                <th className="pb-2 font-medium text-right">Cost</th>
-                <th className="pb-2 font-medium text-right">Gift aid</th>
-                <th className="pb-2 font-medium text-right">Loans/W-S</th>
-                <th className="pb-2 font-medium text-right">Net cost</th>
+              <tr>
+                <th>College</th>
+                <th className="text-right">Cost</th>
+                <th className="text-right">Gift aid</th>
+                <th className="text-right">Loans and work-study</th>
+                <th className="text-right">Net cost</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody>
               {computed.map(({ row, net }) => (
                 <tr key={row.application_id}>
                   <td className="py-2.5">
@@ -68,7 +64,7 @@ export function NetCostComparison({
                         {row.college_name}
                       </span>
                     )}
-                    <p className="text-xs text-gray-500">
+                    <p className="meta">
                       {row.round
                         ? ROUND_SHORT_LABELS[row.round] ?? row.round
                         : ""}
@@ -78,13 +74,13 @@ export function NetCostComparison({
                   <td className="py-2.5 text-right text-gray-700">
                     {formatUsd(net.cost)}
                     {net.costSource === "tuition_estimate" && (
-                      <span className="ml-1 text-xs text-gray-500">est.</span>
+                      <span className="ml-1 meta">est.</span>
                     )}
                   </td>
                   <td className="py-2.5 text-right text-success-700">
                     {net.giftAid > 0 ? `−${formatUsd(net.giftAid)}` : "—"}
                   </td>
-                  <td className="py-2.5 text-right text-gray-500">
+                  <td className="py-2.5 text-right text-gray-700">
                     {net.otherAid > 0 ? formatUsd(net.otherAid) : "—"}
                   </td>
                   <td className="py-2.5 text-right font-semibold text-gray-900">
@@ -95,7 +91,6 @@ export function NetCostComparison({
             </tbody>
           </table>
         </div>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

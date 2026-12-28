@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
+import { StatusChip } from "@/components/ui/status-chip";
+import { PORTAL_STATUS_LABELS, PORTAL_STATUS_TONES } from "@/lib/constants/families";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -46,7 +48,7 @@ export function MemberPortalActions({
   const [isPending, startTransition] = useTransition();
 
   if (portalStatus === "active") {
-    return <Badge variant="success">Portal active</Badge>;
+    return <StatusChip tone={PORTAL_STATUS_TONES.active}>{PORTAL_STATUS_LABELS.active}</StatusChip>;
   }
 
   function openSend() {
@@ -105,13 +107,13 @@ export function MemberPortalActions({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {portalStatus === "pending" ? (
         <>
-          <Badge variant="warning">
+          <StatusChip tone={PORTAL_STATUS_TONES.pending} icon="clock">
             Invite sent{" "}
             {pendingInvitation ? formatDate(pendingInvitation.sent_at) : ""}
-          </Badge>
+          </StatusChip>
           {canInvite && (
             <>
               <Button icon="send"
@@ -187,7 +189,7 @@ export function MemberPortalActions({
             rows={3}
             placeholder="You'll be able to follow deadlines, documents, and progress here."
           />
-          {error && <p className="text-sm text-danger-500">{error}</p>}
+          {error && <Alert>{error}</Alert>}
         </div>
       </Modal>
     </div>

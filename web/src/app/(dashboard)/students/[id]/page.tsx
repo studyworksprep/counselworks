@@ -3,7 +3,8 @@ import { taskPriorityLabel } from "@/lib/constants/tasks";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
-import { Badge } from "@/components/ui/badge";
+import { DateTile } from "@/components/ui/date-tile";
+import { Icon } from "@/components/ui/icon";
 import { StatCard } from "@/components/cards/stat-card";
 import {
   getStudentByIdCached,
@@ -16,7 +17,7 @@ import {
   getBillingTodayIso,
 } from "@/lib/db/queries";
 import { getDb } from "@/lib/db/client";
-import { formatCalendarDate, formatDate, formatDateTime, humanizeToken } from "@/lib/utils";
+import { formatCalendarDate, formatDateTime, humanizeToken } from "@/lib/utils";
 import { StatusChip } from "@/components/ui/status-chip";
 import { STAGE_LABELS, STAGE_TONES } from "@/lib/constants/applications";
 import { formatCents } from "@/lib/agreements/schedule";
@@ -145,84 +146,81 @@ export default async function StudentOverviewPage({ params }: Props) {
             title="Upcoming tasks"
             icon="tasks"
             count={student.upcomingTasks.length || undefined}
+            action={
+              <ArrowLink icon="tasks" href={`/students/${id}/tasks`}>
+                All tasks
+              </ArrowLink>
+            }
           >
-              {student.upcomingTasks.length === 0 ? (
-                <SectionEmpty>No upcoming tasks.</SectionEmpty>
-              ) : (
-                <ul className="row-list">
-                  {student.upcomingTasks.map(
-                    (task: {
-                      id: string;
-                      title: string;
-                      due_at: string | null;
-                      due_on?: string | null;
-                      priority: string;
-                      status: string;
-                    }) => (
-                      <li
-                        key={task.id}
-                        className="list-row text-sm"
-                      >
-                        <div>
-                          <p className="break-words font-medium text-gray-900">{task.title}</p>
-                          <Badge
-                            variant={
-                              task.priority === "urgent"
-                                ? "danger"
-                                : task.priority === "high"
-                                  ? "warning"
-                                  : "default"
-                            }
-                          >
-                            {taskPriorityLabel(task.priority)}
-                          </Badge>
+            {student.upcomingTasks.length === 0 ? (
+              <SectionEmpty>Nothing coming up.</SectionEmpty>
+            ) : (
+              <ul className="row-list">
+                {student.upcomingTasks.map(
+                  (task: {
+                    id: string;
+                    title: string;
+                    due_at: string | null;
+                    due_on?: string | null;
+                    priority: string;
+                    status: string;
+                  }) => {
+                    const due = task.due_on || task.due_at;
+                    const overdue = !!task.due_at && new Date(task.due_at) < now && task.status !== "completed";
+                    return (
+                      <li key={task.id} className="list-row justify-start">
+                        {due && <DateTile date={due} tone={overdue ? "danger" : undefined} />}
+                        <div className="min-w-0 flex-1 basis-32">
+                          <p className="break-words text-sm font-semibold text-gray-900">{task.title}</p>
+                          <p className="meta">
+                            {due ? `${overdue ? "Overdue, was due" : "Due"} ${formatCalendarDate(due)}` : "No due date"}
+                          </p>
                         </div>
-                        {task.due_at && (
-                          <span className="ml-2 whitespace-nowrap text-xs text-gray-500">
-                            {formatDate(task.due_on || task.due_at)}
-                          </span>
+                        {(task.priority === "urgent" || task.priority === "high") && (
+                          <StatusChip tone={task.priority === "urgent" ? "problem" : "attention"}>
+                            {taskPriorityLabel(task.priority)}
+                          </StatusChip>
                         )}
                       </li>
-                    )
-                  )}
-                </ul>
-              )}
+                    );
+                  }
+                )}
+              </ul>
+            )}
           </SectionCard>
 
           <SectionCard
             title="Upcoming meetings"
             icon="calendar"
             action={
-              <ArrowLink icon="calendar" href="/calendar">
-                Calendar
+              <ArrowLink icon="calendar" href={`/students/${id}/meetings`}>
+                All meetings
               </ArrowLink>
             }
           >
-              {meetings.length === 0 ? (
-                <SectionEmpty>No upcoming meetings scheduled.</SectionEmpty>
-              ) : (
-                <ul className="row-list">
-                  {meetings.map(
-                    (m: {
-                      id: string;
-                      title: string;
-                      meeting_type: string;
-                      scheduled_start_at: string | null;
-                      location_text: string | null;
-                    }) => (
-                      <li key={m.id} className="list-row block text-sm">
-                        <p className="break-words font-medium text-gray-900">{m.title}</p>
-                        <p className="text-xs text-gray-500">
-                          {m.scheduled_start_at
-                            ? formatDateTime(m.scheduled_start_at)
-                            : "Unscheduled"}
-                          {m.location_text && ` · ${m.location_text}`}
-                        </p>
-                      </li>
-                    )
-                  )}
-                </ul>
-              )}
+            {meetings.length === 0 ? (
+              <SectionEmpty>No meetings scheduled.</SectionEmpty>
+            ) : (
+              <ul className="row-list">
+                {meetings.map(
+                  (m: {
+                    id: string;
+                    title: string;
+                    meeting_type: string;
+                    scheduled_start_at: string | null;
+                    location_text: string | null;
+                  }) => (
+                    <li key={m.id} className="list-row block">
+                      <p className="break-words text-sm font-semibold text-gray-900">{m.title}</p>
+                      <p className="meta">
+                        {m.scheduled_start_at ? formatDateTime(m.scheduled_start_at) : "Unscheduled"}
+                        {m.location_text && ` · ${m.location_text}`}
+                      </p>
+                    </li>
+                  )
+                )}
+              </ul>
+            )}
           </SectionCard>
 
           <NotesCard notes={student.recentNotes} studentId={student.id} />
@@ -251,47 +249,33 @@ export default async function StudentOverviewPage({ params }: Props) {
                   to begin tracking applications.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="data-table">
-                    <thead>
-                      <tr className="border-b border-gray-200 text-left">
-                        <th className="pb-2 font-medium text-gray-500">College</th>
-                        <th className="pb-2 font-medium text-gray-500">Stage</th>
-                        <th className="pb-2 font-medium text-gray-500">Deadline</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {student.applications.map(
-                        (app: {
-                          id: string;
-                          stage: string;
-                          deadline_at: string | null;
-                          colleges: { name: string } | null;
-                        }) => (
-                          <tr key={app.id} className="border-b border-gray-100">
-                            <td className="py-2 font-medium text-gray-900">
-                              <Link
-                                href={`/applications/${app.id}`}
-                                className="hover:text-primary-600"
-                              >
-                                {(app.colleges as { name: string } | null)?.name ??
-                                  "Unknown"}
-                              </Link>
-                            </td>
-                            <td className="py-2">
-                              <StatusChip tone={STAGE_TONES[app.stage] ?? "neutral"}>
-                                {STAGE_LABELS[app.stage] ?? humanizeToken(app.stage)}
-                              </StatusChip>
-                            </td>
-                            <td className="py-2 text-gray-500">
-                              {app.deadline_at ? formatCalendarDate(app.deadline_at) : "—"}
-                            </td>
-                          </tr>
-                        )
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <ul className="row-list">
+                  {student.applications.map(
+                    (app: {
+                      id: string;
+                      stage: string;
+                      deadline_at: string | null;
+                      colleges: { name: string } | null;
+                    }) => (
+                      <li key={app.id}>
+                        <Link href={`/applications/${app.id}`} className="row-link">
+                          <span className="min-w-0 flex-1 basis-40">
+                            <span className="block text-sm font-semibold text-gray-900">
+                              {(app.colleges as { name: string } | null)?.name ?? "Unknown college"}
+                            </span>
+                            <span className="meta block">
+                              {app.deadline_at ? `Due ${formatCalendarDate(app.deadline_at)}` : "No deadline set"}
+                            </span>
+                          </span>
+                          <StatusChip tone={STAGE_TONES[app.stage] ?? "neutral"}>
+                            {STAGE_LABELS[app.stage] ?? humanizeToken(app.stage)}
+                          </StatusChip>
+                          <Icon name="next" className="row-arrow" />
+                        </Link>
+                      </li>
+                    )
+                  )}
+                </ul>
               )}
           </SectionCard>
 
@@ -338,20 +322,17 @@ export default async function StudentOverviewPage({ params }: Props) {
           <SectionCard title="Family" icon="families">
             <div className="space-y-2 text-sm">
               {student.family_id ? (
-                <Link
-                  href={`/families/${student.family_id}`}
-                  className="link"
-                >
-                  {familyName}
-                </Link>
+                <>
+                  <Link href={`/families/${student.family_id}`} className="link break-words">
+                    {familyName}
+                  </Link>
+                  <p className="text-gray-700">{agreementLine}</p>
+                  <ArrowLink icon="billing" href={`/students/${id}/family`}>
+                    Family &amp; billing
+                  </ArrowLink>
+                </>
               ) : (
-                <p className="break-words font-medium text-gray-900">{familyName}</p>
-              )}
-              <p className="text-gray-600">{agreementLine}</p>
-              {student.family_id && (
-                <ArrowLink icon="families" href={`/students/${id}/family`}>
-                  Family &amp; billing
-                </ArrowLink>
+                <SectionEmpty>Not linked to a family yet.</SectionEmpty>
               )}
             </div>
           </SectionCard>

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Alert } from "@/components/ui/alert";
 import { addFamilyMember } from "@/lib/actions/families";
 import { useWriteRefresh } from "@/lib/hooks/use-write-refresh";
 import { FAMILY_RELATIONSHIP_OPTIONS } from "@/lib/constants/families";
@@ -39,17 +40,17 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
   }
 
   return (
-    <form action={handleSubmit} className="panel bg-gray-50 p-4 space-y-3">
-      <div className="grid grid-cols-2 gap-3">
+    <form action={handleSubmit} className="inset basis-full space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Input
-          id="first_name"
+          id="new-member-first-name"
           name="first_name"
           label="First Name"
           required
           placeholder="Jane"
         />
         <Input
-          id="last_name"
+          id="new-member-last-name"
           name="last_name"
           label="Last Name"
           required
@@ -57,7 +58,7 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
         />
       </div>
       <Input
-        id="email"
+        id="new-member-email"
         name="email"
         type="email"
         label="Email"
@@ -65,7 +66,7 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
         placeholder="jane@example.com"
       />
       <Select
-        id="relationship_type"
+        id="new-member-relationship-type"
         name="relationship_type"
         label="Relationship"
         options={relationshipOptions}
@@ -73,10 +74,10 @@ export function AddMemberForm({ familyId }: { familyId: string }) {
         required
       />
       <label className="check-row">
-        <input type="checkbox" name="is_primary_contact" className="rounded border-gray-300" />
+        <input type="checkbox" name="is_primary_contact" />
         Primary contact
       </label>
-      {error && <p className="text-sm text-danger-500">{error}</p>}
+      {error && <Alert>{error}</Alert>}
       <div className="flex gap-2">
         <Button icon="add" type="submit" size="sm" loading={isPending}>
           Add Member

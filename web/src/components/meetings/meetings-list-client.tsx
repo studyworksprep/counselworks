@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { StatusChip } from "@/components/ui/status-chip";
+import { DateTile } from "@/components/ui/date-tile";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, humanizeToken } from "@/lib/utils";
 import { MEETING_TYPE_LABELS } from "@/lib/constants/meetings";
@@ -57,32 +59,12 @@ export function MeetingsListClient({
         <Button icon="schedule" onClick={() => setShowCreate(true)}>Schedule Meeting</Button>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader icon="calendar">
-            <h3>Upcoming</h3>
-          </CardHeader>
-          <CardContent>
-            <MeetingList
-              items={upcoming}
-              empty="No upcoming meetings scheduled."
-              showStudent={showStudent}
-              onOpen={setOpenId}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader icon="calendar">
-            <h3>Past</h3>
-          </CardHeader>
-          <CardContent>
-            <MeetingList
-              items={past}
-              empty="No past meetings yet."
-              showStudent={showStudent}
-              onOpen={setOpenId}
-            />
-          </CardContent>
-        </Card>
+        <SectionCard title="Upcoming" icon="calendar" headingId="upcoming-meetings" count={upcoming.length || undefined}>
+          <MeetingList items={upcoming} empty="No meetings scheduled." showStudent={showStudent} onOpen={setOpenId} />
+        </SectionCard>
+        <SectionCard title="Past" icon="calendar" tone="slate" headingId="past-meetings" count={past.length || undefined}>
+          <MeetingList items={past} empty="No past meetings yet." showStudent={showStudent} onOpen={setOpenId} />
+        </SectionCard>
       </div>
 
       <CreateMeetingModal
@@ -115,31 +97,34 @@ function MeetingList({
   showStudent: boolean;
   onOpen: (id: string) => void;
 }) {
-  if (items.length === 0) return <p className="text-sm text-gray-500">{empty}</p>;
+  if (items.length === 0) return <SectionEmpty>{empty}</SectionEmpty>;
   return (
-    <ul className="divide-y divide-gray-100">
+    <ul className="row-list">
       {items.map((m) => (
         <li key={m.id}>
-          <button
-            type="button"
-            onClick={() => onOpen(m.id)}
-            className="flex w-full flex-wrap items-center gap-2 py-2 text-left hover:bg-gray-50"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-gray-900">{m.title}</p>
-              <p className="text-xs text-gray-500">
-                {m.scheduled_start_at ? formatDateTime(m.scheduled_start_at) : "Unscheduled"}
-                {showStudent && m.student_name && ` · ${m.student_name}`}
-                {m.location_text && ` · ${m.location_text}`}
-                {m.attendees.length > 0 &&
-                  ` · ${m.attendees.length} attendee${m.attendees.length === 1 ? "" : "s"}`}
-              </p>
-            </div>
-            <Badge variant="default">
-              {MEETING_TYPE_LABELS[m.meeting_type] ?? humanizeToken(m.meeting_type)}
-            </Badge>
-            {m.booking_source === "portal" && <Badge variant="primary">Booked by family</Badge>}
-            {m.summary && <Badge variant="success">Summary</Badge>}
+          <button type="button" onClick={() => onOpen(m.id)} className="row-link w-full text-left">
+            {m.scheduled_start_at && <DateTile date={m.scheduled_start_at} />}
+            <span className="min-w-0 flex-1 basis-40">
+              <span className="block text-sm font-semibold text-gray-900">{m.title}</span>
+              <span className="meta block">
+                {[
+                  m.scheduled_start_at ? formatDateTime(m.scheduled_start_at) : "Unscheduled",
+                  MEETING_TYPE_LABELS[m.meeting_type] ?? humanizeToken(m.meeting_type),
+                  showStudent && m.student_name,
+                  m.location_text,
+                  m.attendees.length > 0 && `${m.attendees.length} attendee${m.attendees.length === 1 ? "" : "s"}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+            {m.booking_source === "portal" && (
+              <StatusChip tone="active" icon="person">
+                Booked by family
+              </StatusChip>
+            )}
+            {m.summary && <StatusChip tone="done">Summary</StatusChip>}
+            <Icon name="next" className="row-arrow max-sm:hidden" />
           </button>
         </li>
       ))}
