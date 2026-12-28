@@ -4,15 +4,22 @@ import { ArrowLink } from "@/components/ui/arrow-link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import Link from "next/link";
+import { SectionCard, SectionEmpty } from "@/components/cards/section-card";
+import { CategoryLabel } from "@/components/colleges/category-label";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
+import { Select } from "@/components/ui/select";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/modals/modal";
 import { syncCollegeScorecard, addCollegeResearchNote } from "@/lib/actions/colleges";
-import { formatDate, humanizeToken } from "@/lib/utils";
-import { COLLEGE_LIST_CATEGORY_LABELS } from "@/lib/constants/colleges";
+import { cn, formatDate, humanizeToken } from "@/lib/utils";
+import type { StatusTone } from "@/lib/constants/tones";
 import { Scattergram } from "@/components/colleges/scattergram";
 import type { CollegeScattergramData } from "@/lib/db/queries";
 
@@ -71,57 +78,56 @@ interface ResearchNote {
 }
 
 function pct(value: number | null) {
-  if (value == null) return "--";
+  if (value == null) return "—";
   return `${(value * 100).toFixed(1)}%`;
 }
 
 function usd(value: number | null) {
-  if (value == null) return "--";
+  if (value == null) return "—";
   return `$${value.toLocaleString()}`;
 }
 
 function num(value: number | null) {
-  if (value == null) return "--";
+  if (value == null) return "—";
   return value.toLocaleString();
 }
 
-function StatCard({
-  label,
-  value,
-  sublabel,
-}: {
-  label: string;
-  value: string;
-  sublabel?: string;
+/** Label-over-value facts; a sublabel says how to read the number. */
+function Facts({ items, className }: {
+  items: { label: string; value: React.ReactNode; sublabel?: string }[];
+  className?: string;
 }) {
   return (
-    <div className="inset">
-      <p className="eyebrow">
-        {label}
-      </p>
-      <p className="mt-1 text-2xl font-bold tracking-tight text-ink-900">{value}</p>
-      {sublabel && (
-        <p className="meta mt-0.5">{sublabel}</p>
-      )}
-    </div>
+    <dl className={cn("detail-grid grid-cols-2 sm:grid-cols-3", className)}>
+      {items.map((item) => (
+        <div key={item.label}>
+          <dt>{item.label}</dt>
+          <dd className="text-lg font-bold tracking-tight">{item.value}</dd>
+          {item.sublabel && <dd className="meta font-normal">{item.sublabel}</dd>}
+        </div>
+      ))}
+    </dl>
   );
 }
 
-const fitColors = {
-  strong: "bg-success-100 text-success-700",
-  moderate: "bg-warning-100 text-warning-700",
-  weak: "bg-danger-100 text-danger-700",
-  unknown: "bg-gray-100 text-gray-500",
+const FIT_SCORES: Record<FitDimension["score"], { label: string; tone: StatusTone }> = {
+  strong: { label: "Strong", tone: "done" },
+  moderate: { label: "Moderate", tone: "attention" },
+  weak: { label: "Weak", tone: "problem" },
+  unknown: { label: "No data", tone: "neutral" },
 };
 
 function AddNoteModal({
   open,
   onClose,
   studentCollegeId,
+  students,
 }: {
   open: boolean;
   onClose: () => void;
-  studentCollegeId: string;
+  /** Fixed when opened from a student's row; otherwise the note asks who it is for. */
+  studentCollegeId: string | null;
+  students: FitStudent[];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +137,7 @@ function AddNoteModal({
     e.preventDefault();
     setError(null);
     const formData = new FormData(e.currentTarget);
-    formData.set("student_college_id", studentCollegeId);
+    if (studentCollegeId) formData.set("student_college_id", studentCollegeId);
     startTransition(async () => {
       const result = await addCollegeResearchNote(formData);
       if (result.error) {
@@ -149,18 +155,25 @@ function AddNoteModal({
         {error && (
           <Alert>{error}</Alert>
         )}
-        <Input name="title" label="Title" placeholder="Optional title" />
-        <div>
-          <label className="field-label">
-            Note *
-          </label>
-          <textarea
-            name="body"
+        {!studentCollegeId && (
+          <Select
+            id="note-student"
+            name="student_college_id"
+            label="Student"
             required
-            rows={4}
-            placeholder="Research notes, observations, impressions..." className="field"
+            placeholder="Who is this note about?"
+            options={students.map((s) => ({ value: s.student_college_id, label: s.student_name }))}
           />
-        </div>
+        )}
+        <Input id="note-title" name="title" label="Title" placeholder="Optional title" />
+        <Textarea
+          id="note-body"
+          name="body"
+          label="Note"
+          required
+          rows={4}
+          placeholder="Research notes, observations, impressions..."
+        />
         <div className="form-actions">
           <Button icon="add" type="submit" loading={isPending}>
             Add Note
@@ -189,7 +202,7 @@ export function CollegeDetailClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [noteModal, setNoteModal] = useState<string | null>(null);
+  const [noteModal, setNoteModal] = useState<{ studentCollegeId: string | null } | null>(null);
 
   function handleSync() {
     setSyncError(null);
@@ -216,241 +229,118 @@ export function CollegeDetailClient({
     .filter(Boolean)
     .join(", ");
 
+  const rankings = [
+    { label: "National University", value: college.usnews_national_rank },
+    { label: "Liberal Arts College", value: college.usnews_liberal_arts_rank },
+    { label: "Undergrad Business", value: college.usnews_business_rank },
+  ].filter((rank) => rank.value);
+
   return (
     <PageShell
       title={college.name}
       description={location || "College Research"}
       actions={
-        <div className="flex items-center gap-3">
-          <Button icon="refresh"
-            variant="outline"
-            onClick={handleSync}
-            disabled={isPending}
-          >
-            {isPending
-              ? "Syncing..."
-              : hasData
-                ? "Refresh Scorecard Data"
-                : "Fetch Scorecard Data"}
-          </Button>
-          <Button icon="back"
-            variant="outline"
-            onClick={() => router.push("/college-planning")}
-          >
-            Back to List
-          </Button>
-        </div>
+        <Button icon="refresh" variant="outline" onClick={handleSync} loading={isPending}>
+          {isPending
+            ? "Syncing..."
+            : hasData
+              ? "Refresh Scorecard Data"
+              : "Fetch Scorecard Data"}
+        </Button>
       }
     >
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <ArrowLink back href="/college-planning">All college lists</ArrowLink>
+        {college.website_url && (
+          <ArrowLink external icon="colleges" href={college.website_url}>Website</ArrowLink>
+        )}
+      </div>
       {syncError && (
         <Alert className="mb-4">{syncError}</Alert>
       )}
 
-      {/* Rankings (always shown if available) */}
-      {(college.usnews_national_rank || college.usnews_liberal_arts_rank || college.usnews_business_rank) && (
-        <Card className="mb-6">
-          <CardHeader icon="reports">
-            <h2 className="section-title">
-              US News Rankings
-            </h2>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {college.usnews_national_rank && (
-                <StatCard
-                  label="National University"
-                  value={`#${college.usnews_national_rank}`}
-                />
-              )}
-              {college.usnews_liberal_arts_rank && (
-                <StatCard
-                  label="Liberal Arts College"
-                  value={`#${college.usnews_liberal_arts_rank}`}
-                />
-              )}
-              {college.usnews_business_rank && (
-                <StatCard
-                  label="Undergrad Business"
-                  value={`#${college.usnews_business_rank}`}
-                />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <div className="space-y-6">
+        {rankings.length > 0 && (
+          <SectionCard title="US News Rankings" icon="reports" headingId="college-rankings">
+            <Facts items={rankings.map((rank) => ({ label: rank.label, value: `#${rank.value}` }))} />
+          </SectionCard>
+        )}
 
-      {!hasData ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="mb-4 text-gray-600">
-              No College Scorecard data has been loaded for this school yet.
-            </p>
-            <Button icon="refresh" onClick={handleSync} loading={isPending}>
-              Fetch Data from College Scorecard
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-6">
-          {/* Overview */}
+        {!hasData ? (
           <Card>
-            <CardHeader icon="colleges">
-              <h2 className="section-title">Overview</h2>
-              <p className="text-xs text-gray-500">
-                Data from College Scorecard &middot; Last synced {syncDate}
-              </p>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-3 mb-6">
-                {college.institution_type && (
-                  <Badge variant="default">{college.institution_type}</Badge>
-                )}
-                {college.locale_type && (
-                  <Badge variant="default">{college.locale_type}</Badge>
-                )}
-                {college.application_platform && (
-                  <Badge variant="primary">
-                    {college.application_platform}
-                  </Badge>
-                )}
-                {college.website_url && (
-                  <ArrowLink external icon="colleges" href={college.website_url}>
-                    Website
-                  </ArrowLink>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                <StatCard
-                  label="Acceptance Rate"
-                  value={pct(college.acceptance_rate)}
-                />
-                <StatCard
-                  label="Undergrad Size"
-                  value={num(college.undergraduate_size)}
-                />
-                <StatCard
-                  label="Graduation Rate"
-                  value={pct(college.graduation_rate)}
-                />
-                <StatCard
-                  label="Retention Rate"
-                  value={pct(college.retention_rate)}
-                />
-              </div>
-            </CardContent>
+            <EmptyState
+              icon={<Icon name="colleges" className="h-6 w-6" />}
+              title="No College Scorecard data yet"
+              description="Fetch it to see admissions, cost and outcome figures for this college."
+            />
           </Card>
+        ) : (
+          <>
+            <SectionCard title="Overview" icon="colleges" headingId="college-overview">
+              <Facts
+                items={[
+                  { label: "Type", value: college.institution_type ?? "—" },
+                  { label: "Setting", value: college.locale_type ?? "—" },
+                  { label: "Undergraduates", value: num(college.undergraduate_size) },
+                  ...(college.application_platform
+                    ? [{ label: "Application platform", value: humanizeToken(college.application_platform) }]
+                    : []),
+                ]}
+              />
+              <p className="meta mt-3">Data from College Scorecard · Last synced {syncDate}</p>
+            </SectionCard>
 
-          {/* Admissions */}
-          <Card>
-            <CardHeader icon="applications">
-              <h2 className="section-title">
-                Admissions
-              </h2>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                <StatCard
-                  label="Acceptance Rate"
-                  value={pct(college.acceptance_rate)}
-                />
-                <StatCard
-                  label="Average SAT"
-                  value={college.sat_avg ? String(college.sat_avg) : "--"}
-                  sublabel="Composite"
-                />
-                <StatCard
-                  label="Average ACT"
-                  value={college.act_avg ? String(college.act_avg) : "--"}
-                  sublabel="Composite midpoint"
-                />
-              </div>
-            </CardContent>
-          </Card>
+            <SectionCard title="Admissions" icon="applications" headingId="college-admissions">
+              <Facts
+                items={[
+                  { label: "Acceptance Rate", value: pct(college.acceptance_rate) },
+                  { label: "Average SAT", value: college.sat_avg ?? "—", sublabel: "Composite" },
+                  { label: "Average ACT", value: college.act_avg ?? "—", sublabel: "Composite midpoint" },
+                ]}
+              />
+            </SectionCard>
 
-          {/* Cost & Financial */}
-          <Card>
-            <CardHeader icon="billing">
-              <h2 className="section-title">
-                Cost & Financial Aid
-              </h2>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                <StatCard
-                  label="Tuition (In-State)"
-                  value={usd(college.tuition_in_state)}
-                />
-                <StatCard
-                  label="Tuition (Out-of-State)"
-                  value={usd(college.tuition_out_state)}
-                />
-                <StatCard
-                  label="Avg Net Price"
-                  value={usd(college.net_price_avg)}
-                  sublabel="After financial aid"
-                />
-                <StatCard
-                  label="Federal Loan Rate"
-                  value={pct(college.federal_loan_rate)}
-                  sublabel="% students with fed loans"
-                />
-                <StatCard
-                  label="Median Debt"
-                  value={usd(college.median_debt)}
-                  sublabel="At graduation"
-                />
-              </div>
-            </CardContent>
-          </Card>
+            <SectionCard title="Cost and financial aid" icon="billing" headingId="college-cost">
+              <Facts
+                items={[
+                  { label: "Tuition (In-State)", value: usd(college.tuition_in_state) },
+                  { label: "Tuition (Out-of-State)", value: usd(college.tuition_out_state) },
+                  { label: "Average net price", value: usd(college.net_price_avg), sublabel: "After financial aid" },
+                  { label: "Median debt", value: usd(college.median_debt), sublabel: "At graduation" },
+                  { label: "Federal loans", value: pct(college.federal_loan_rate), sublabel: "Share of students borrowing" },
+                ]}
+              />
+            </SectionCard>
 
-          {/* Outcomes */}
-          <Card>
-            <CardHeader icon="decisions">
-              <h2 className="section-title">Outcomes</h2>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                <StatCard
-                  label="Graduation Rate"
-                  value={pct(college.graduation_rate)}
-                />
-                <StatCard
-                  label="Retention Rate"
-                  value={pct(college.retention_rate)}
-                  sublabel="First-year to second-year"
-                />
-                <StatCard
-                  label="Median Earnings"
-                  value={usd(college.earnings_median_10yr)}
-                  sublabel="10 years after enrollment"
-                />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            <SectionCard title="Outcomes" icon="decisions" headingId="college-outcomes">
+              <Facts
+                items={[
+                  { label: "Graduation Rate", value: pct(college.graduation_rate) },
+                  { label: "Retention Rate", value: pct(college.retention_rate), sublabel: "First to second year" },
+                  { label: "Median Earnings", value: usd(college.earnings_median_10yr), sublabel: "10 years after enrollment" },
+                ]}
+              />
+            </SectionCard>
+          </>
+        )}
 
-      {/* Admission outcomes — the firm's own scattergram (fix plan 13.2).
-          Always rendered: the empty state tells staff how it fills. */}
-      <section id="admissions-history" className="mt-6 scroll-mt-6">
-        <Card>
-          <CardHeader icon="viewTimeline">
-            <h2 className="section-title">
-              Admission outcomes at {college.name}
-            </h2>
-            <p className="text-xs text-gray-500">
+        {/* Admission outcomes — the firm's own scattergram (fix plan 13.2).
+            Always rendered: the empty state tells staff how it fills. */}
+        <div id="admissions-history" className="scroll-mt-6">
+          <SectionCard
+            title={`Admission outcomes at ${college.name}`}
+            icon="viewTimeline"
+            headingId="college-history"
+          >
+            <p className="-mt-2 mb-4 text-sm text-gray-600">
               Every decision your firm has recorded here, by test score and
-              GPA. Grows with each season; students and families see the
-              same history anonymized.
+              GPA. Students and families see the same history anonymized.
             </p>
-          </CardHeader>
-          <CardContent>
             {scattergram.points.length === 0 ? (
-              <p className="py-2 text-sm text-gray-500">
+              <SectionEmpty>
                 No decisions recorded at this college yet. Record decisions
                 on applications and they appear here.
-              </p>
+              </SectionEmpty>
             ) : (
               <Scattergram
                 points={scattergram.points}
@@ -459,137 +349,107 @@ export function CollegeDetailClient({
                 title={`Admission outcomes at ${college.name}: test score by GPA`}
               />
             )}
-          </CardContent>
-        </Card>
-      </section>
+          </SectionCard>
+        </div>
 
-      {/* Student Fit Analysis */}
-      {fitStudents.length > 0 && (
-        <Card className="mt-6">
-          <CardHeader icon="students">
-            <h2 className="section-title">
-              Student Fit Analysis
-            </h2>
-            <p className="text-xs text-gray-500">
-              How well this college matches each student on your lists
+        {fitStudents.length > 0 && (
+          <SectionCard title="Student fit" icon="students" headingId="college-fit" count={fitStudents.length}>
+            <p className="-mt-2 mb-4 text-sm text-gray-600">
+              How well this college matches each student who has it on their list.
             </p>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
+            <ul className="space-y-4">
               {fitStudents.map((fs) => (
-                <div
-                  key={fs.student_college_id}
-                  className="panel p-4"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <p className="font-medium text-gray-900">
-                        {fs.student_name}
-                      </p>
-                      <Badge
-                        variant={
-                          fs.category === "safety" || fs.category === "likely"
-                            ? "success"
-                            : fs.category === "target"
-                              ? "primary"
-                              : fs.category === "reach"
-                                ? "warning"
-                                : "danger"
-                        }
-                      >
-                        {COLLEGE_LIST_CATEGORY_LABELS[fs.category] ??
-                          humanizeToken(fs.category)}
-                      </Badge>
+                <li key={fs.student_college_id} className="tile-box p-4">
+                  <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div className="min-w-0 flex-1 basis-40">
+                      <h3 className="font-semibold text-gray-900">
+                        <Link href={`/students/${fs.student_id}/colleges/${fs.student_college_id}`} className="hover:underline">
+                          {fs.student_name}
+                        </Link>
+                      </h3>
+                      <p className="text-sm text-gray-700"><CategoryLabel category={fs.category} /></p>
                     </div>
-                    <Button icon="add"
+                    <Button
+                      icon="add"
                       variant="outline"
                       size="sm"
-                      onClick={() => setNoteModal(fs.student_college_id)}
+                      aria-label={`Add note about ${fs.student_name}`}
+                      onClick={() => setNoteModal({ studentCollegeId: fs.student_college_id })}
                     >
                       Add Note
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                  <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {fs.dimensions.map((dim) => (
-                      <div
-                        key={dim.label}
-                        className={`rounded-md px-3 py-2 text-xs ${fitColors[dim.score]}`}
-                      >
-                        <p className="font-semibold">{dim.label}</p>
-                        <p className="mt-0.5 opacity-80">{dim.detail}</p>
+                      <div key={dim.label} className="inset">
+                        <dt className="flex flex-wrap items-center justify-between gap-1 text-sm font-semibold text-gray-900">
+                          {dim.label}
+                          <StatusChip tone={FIT_SCORES[dim.score].tone}>{FIT_SCORES[dim.score].label}</StatusChip>
+                        </dt>
+                        <dd className="meta mt-1">{dim.detail}</dd>
                       </div>
                     ))}
-                  </div>
-                </div>
+                  </dl>
+                </li>
               ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </ul>
+          </SectionCard>
+        )}
 
-      {/* Research Notes */}
-      <Card className="mt-6">
-        <CardHeader icon="edit">
-          <div className="flex items-center justify-between">
-            <h2 className="section-title">
-              Research Notes
-            </h2>
-            {fitStudents.length > 0 && (
-              <Button icon="add"
+        <SectionCard
+          title="Research notes"
+          icon="edit"
+          headingId="college-notes"
+          count={researchNotes.length || undefined}
+          action={
+            fitStudents.length > 0 ? (
+              <Button
+                icon="add"
                 variant="outline"
                 size="sm"
-                onClick={() => setNoteModal(fitStudents[0].student_college_id)}
+                onClick={() =>
+                  setNoteModal({
+                    studentCollegeId: fitStudents.length === 1 ? fitStudents[0].student_college_id : null,
+                  })
+                }
               >
                 Add Note
               </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
+            ) : undefined
+          }
+        >
           {researchNotes.length === 0 ? (
-            <p className="text-sm text-gray-500">
+            <SectionEmpty>
               No research notes yet.
-              {fitStudents.length > 0
-                ? " Add notes from the student fit analysis section above."
-                : " Add this college to a student's list to start adding research notes."}
-            </p>
+              {fitStudents.length === 0 &&
+                " Add this college to a student's list to start adding notes."}
+            </SectionEmpty>
           ) : (
-            <ul className="space-y-3">
+            <ul className="row-list">
               {researchNotes.map((note) => (
-                <li
-                  key={note.id}
-                  className="border-b border-gray-100 pb-3 last:border-0"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      {note.title && (
-                        <p className="text-sm font-medium text-gray-900">
-                          {note.title}
-                        </p>
-                      )}
-                      <p className="text-sm text-gray-600 whitespace-pre-wrap">
-                        {note.body}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {note.author_name}
-                        {note.student_name && ` · re: ${note.student_name}`}
-                        {" · "}
-                        {formatDate(note.created_at)}
-                      </p>
-                    </div>
+                <li key={note.id} className="list-row">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    {note.title && <p className="font-semibold text-gray-900">{note.title}</p>}
+                    <p className="whitespace-pre-wrap text-sm text-gray-700">{note.body}</p>
+                    <p className="meta mt-1">
+                      {[note.author_name, note.student_name && `about ${note.student_name}`, formatDate(note.created_at)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   </div>
                 </li>
               ))}
             </ul>
           )}
-        </CardContent>
-      </Card>
+        </SectionCard>
+      </div>
 
       {noteModal && (
         <AddNoteModal
           open={!!noteModal}
           onClose={() => setNoteModal(null)}
-          studentCollegeId={noteModal}
+          studentCollegeId={noteModal.studentCollegeId}
+          students={fitStudents}
         />
       )}
     </PageShell>

@@ -1,10 +1,12 @@
 "use client";
 
 import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { StatusIcon } from "@/components/ui/status-chip";
+import { cn } from "@/lib/utils";
 
 interface CollegeData {
   id: string;
@@ -31,9 +33,9 @@ interface CollegeData {
   usnews_business_rank: number | null;
 }
 
-function pct(v: number | null) { return v == null ? "--" : `${(v * 100).toFixed(1)}%`; }
-function usd(v: number | null) { return v == null ? "--" : `$${v.toLocaleString()}`; }
-function num(v: number | null) { return v == null ? "--" : v.toLocaleString(); }
+function pct(v: number | null) { return v == null ? "—" : `${(v * 100).toFixed(1)}%`; }
+function usd(v: number | null) { return v == null ? "—" : `$${v.toLocaleString()}`; }
+function num(v: number | null) { return v == null ? "—" : v.toLocaleString(); }
 
 interface CompareRow {
   label: string;
@@ -44,18 +46,18 @@ interface CompareRow {
 
 const COMPARE_ROWS: CompareRow[] = [
   // Overview
-  { label: "Location", group: "Overview", getValue: (c) => [c.city, c.state_region].filter(Boolean).join(", ") || "--" },
-  { label: "Type", group: "Overview", getValue: (c) => c.institution_type ?? "--" },
-  { label: "Setting", group: "Overview", getValue: (c) => c.locale_type ?? "--" },
+  { label: "Location", group: "Overview", getValue: (c) => [c.city, c.state_region].filter(Boolean).join(", ") || "—" },
+  { label: "Type", group: "Overview", getValue: (c) => c.institution_type ?? "—" },
+  { label: "Setting", group: "Overview", getValue: (c) => c.locale_type ?? "—" },
   { label: "Enrollment", group: "Overview", getValue: (c) => num(c.undergraduate_size) },
   // Rankings
-  { label: "US News National", group: "Rankings", getValue: (c) => c.usnews_national_rank ? `#${c.usnews_national_rank}` : "--", highlight: "lower-better" },
-  { label: "US News LAC", group: "Rankings", getValue: (c) => c.usnews_liberal_arts_rank ? `#${c.usnews_liberal_arts_rank}` : "--", highlight: "lower-better" },
-  { label: "US News Business", group: "Rankings", getValue: (c) => c.usnews_business_rank ? `#${c.usnews_business_rank}` : "--", highlight: "lower-better" },
+  { label: "US News National", group: "Rankings", getValue: (c) => c.usnews_national_rank ? `#${c.usnews_national_rank}` : "—", highlight: "lower-better" },
+  { label: "US News LAC", group: "Rankings", getValue: (c) => c.usnews_liberal_arts_rank ? `#${c.usnews_liberal_arts_rank}` : "—", highlight: "lower-better" },
+  { label: "US News Business", group: "Rankings", getValue: (c) => c.usnews_business_rank ? `#${c.usnews_business_rank}` : "—", highlight: "lower-better" },
   // Admissions
   { label: "Acceptance Rate", group: "Admissions", getValue: (c) => pct(c.acceptance_rate) },
-  { label: "SAT Average", group: "Admissions", getValue: (c) => c.sat_avg ? String(c.sat_avg) : "--", highlight: "higher-better" },
-  { label: "ACT Average", group: "Admissions", getValue: (c) => c.act_avg ? String(c.act_avg) : "--", highlight: "higher-better" },
+  { label: "SAT Average", group: "Admissions", getValue: (c) => c.sat_avg ? String(c.sat_avg) : "—", highlight: "higher-better" },
+  { label: "ACT Average", group: "Admissions", getValue: (c) => c.act_avg ? String(c.act_avg) : "—", highlight: "higher-better" },
   // Cost
   { label: "Tuition (In-State)", group: "Cost", getValue: (c) => usd(c.tuition_in_state), highlight: "lower-better" },
   { label: "Tuition (Out-of-State)", group: "Cost", getValue: (c) => usd(c.tuition_out_state), highlight: "lower-better" },
@@ -68,107 +70,86 @@ const COMPARE_ROWS: CompareRow[] = [
   { label: "10yr Median Earnings", group: "Outcomes", getValue: (c) => usd(c.earnings_median_10yr), highlight: "higher-better" },
 ];
 
-function getBestIndex(colleges: CollegeData[], row: CompareRow): number | null {
-  if (!row.highlight) return null;
-
+/** Every college sharing the best value, so a tie marks them all. */
+function getBest(colleges: CollegeData[], row: CompareRow): Set<number> {
+  if (!row.highlight) return new Set();
   const values = colleges.map((c) => {
-    const str = row.getValue(c);
-    if (str === "--") return null;
-    const num = parseFloat(str.replace(/[$,%#]/g, "").replace(/,/g, ""));
-    return isNaN(num) ? null : num;
+    const parsed = parseFloat(row.getValue(c).replace(/[$,%#]/g, ""));
+    return Number.isNaN(parsed) ? null : parsed;
   });
-
-  const validValues = values.filter((v): v is number => v !== null);
-  if (validValues.length < 2) return null;
-
-  const best = row.highlight === "lower-better"
-    ? Math.min(...validValues)
-    : Math.max(...validValues);
-
-  return values.indexOf(best);
+  const known = values.filter((v): v is number => v !== null);
+  if (known.length < 2 || new Set(known).size === 1) return new Set();
+  const best = row.highlight === "lower-better" ? Math.min(...known) : Math.max(...known);
+  return new Set(values.flatMap((v, i) => (v === best ? [i] : [])));
 }
 
 export function CompareClient({ colleges }: { colleges: CollegeData[] }) {
-  const router = useRouter();
-
   const groups = [...new Set(COMPARE_ROWS.map((r) => r.group))];
 
   return (
     <PageShell
       title="Compare Colleges"
-      description={`Comparing ${colleges.length} colleges side by side`}
-      actions={
-        <div className="flex gap-2">
-          <Button icon="back" variant="outline" onClick={() => router.push("/college-planning/discover")}>
-            Back to Discover
-          </Button>
-        </div>
-      }
+      description={`${colleges.length} colleges side by side`}
     >
       <CollegePlanningTabs />
-      {/* College names header */}
+      <ArrowLink back href="/college-planning/discover" className="mb-5">Back to Discover</ArrowLink>
       <Card>
-        <div className="overflow-x-auto">
+        <p className="toolbar flex items-center gap-1.5 text-sm text-gray-600">
+          <StatusIcon name="check" className="text-success-700" />
+          marks the strongest figure in a row. A dash means we have no data.
+        </p>
+        <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="College comparison">
           <table className="data-table">
             <thead>
-              <tr className="border-b border-gray-200">
-                <th className="px-4 py-4 text-left font-medium text-gray-500 w-48 min-w-[12rem]">
+              <tr>
+                <th scope="col" className="sticky left-0 z-10 w-36 min-w-[8rem] bg-white px-4 py-4 sm:w-48 sm:min-w-[12rem]">
                   Metric
                 </th>
                 {colleges.map((c) => (
-                  <th key={c.id} className="px-4 py-4 text-left min-w-[10rem]">
-                    <button
-                      onClick={() => router.push(`/college-planning/${c.id}`)}
-                      className="font-semibold text-primary-600 hover:text-primary-700 text-left"
-                    >
+                  <th key={c.id} scope="col" className="min-w-[10rem] px-4 py-4 normal-case tracking-normal">
+                    <Link href={`/college-planning/${c.id}`} className="link text-sm font-semibold">
                       {c.name}
-                    </button>
-                    <p className="text-xs text-gray-500 font-normal mt-0.5">
-                      {[c.city, c.state_region].filter(Boolean).join(", ")}
-                    </p>
+                    </Link>
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {groups.map((group) => {
-                const rows = COMPARE_ROWS.filter((r) => r.group === group);
-                return (
-                  <>
-                    <tr key={`group-${group}`} className="bg-gray-50">
-                      <td
-                        colSpan={colleges.length + 1}
-                        className="px-4 py-2 eyebrow"
-                      >
-                        {group}
-                      </td>
+            {groups.map((group) => (
+              <tbody key={group}>
+                <tr className="bg-canvas">
+                  <th scope="rowgroup" colSpan={colleges.length + 1} className="eyebrow px-4 py-2">
+                    {group}
+                  </th>
+                </tr>
+                {COMPARE_ROWS.filter((r) => r.group === group).map((row) => {
+                  const best = getBest(colleges, row);
+                  return (
+                    <tr key={row.label}>
+                      <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-3 font-medium text-gray-700">
+                        {row.label}
+                      </th>
+                      {colleges.map((c, i) => (
+                        <td
+                          key={c.id}
+                          className={cn(
+                            "px-4 py-3 tabular-nums",
+                            best.has(i) ? "bg-success-50 font-semibold text-success-800" : "text-gray-700"
+                          )}
+                        >
+                          {row.getValue(c)}
+                          {best.has(i) && (
+                            <>
+                              <StatusIcon name="check" className="ml-1.5 inline" />
+                              <span className="sr-only"> (strongest)</span>
+                            </>
+                          )}
+                        </td>
+                      ))}
                     </tr>
-                    {rows.map((row) => {
-                      const bestIdx = getBestIndex(colleges, row);
-                      return (
-                        <tr key={row.label} className="border-b border-gray-100">
-                          <td className="px-4 py-3 font-medium text-gray-700">
-                            {row.label}
-                          </td>
-                          {colleges.map((c, i) => (
-                            <td
-                              key={c.id}
-                              className={`px-4 py-3 ${
-                                bestIdx === i
-                                  ? "text-success-700 font-semibold bg-success-50"
-                                  : "text-gray-600"
-                              }`}
-                            >
-                              {row.getValue(c)}
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </>
-                );
-              })}
-            </tbody>
+                  );
+                })}
+              </tbody>
+            ))}
           </table>
         </div>
       </Card>

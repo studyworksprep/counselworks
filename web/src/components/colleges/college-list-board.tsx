@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { CompareToggle } from "@/components/colleges/comparison-picker";
-import { TONE_BAR } from "@/components/ui/area-tones";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Select } from "@/components/ui/select";
@@ -12,9 +11,9 @@ import {
   COLLEGE_LIST_COLUMNS, formatCollegeListCell, parseCollegeListPrefs, sortCollegeList,
   type CollegeListColumn, type CollegeListPrefs, type CollegeListRow, type CollegeListSort,
 } from "@/lib/colleges/list-columns";
-import { COLLEGE_BALANCE_CATEGORIES, COLLEGE_LIST_CATEGORY_LABELS } from "@/lib/constants/colleges";
+import { COLLEGE_BALANCE_CATEGORIES } from "@/lib/constants/colleges";
 import { cn } from "@/lib/utils";
-import { categoryTone } from "./category-tones";
+import { CategoryLabel } from "./category-label";
 import { StartApplicationButton } from "./student-list-actions";
 
 // View settings (columns, sort, grouping) are a per-browser preference, like
@@ -49,10 +48,7 @@ function Interest({ value }: { value: number | null }) {
 
 function Cell({ row, column, readOnly }: { row: CollegeListRow; column: CollegeListColumn; readOnly: boolean }) {
   if (column.kind === "category") return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-full", TONE_BAR[categoryTone(row.category)])} />
-      {COLLEGE_LIST_CATEGORY_LABELS[row.category] ?? row.category}
-    </span>
+    <CategoryLabel category={row.category} />
   );
   if (column.kind === "interest") return <Interest value={row.interest} />;
   if (column.kind === "status" && readOnly) return <span className="whitespace-nowrap">{row.status}</span>;

@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { approveDiscrepancyTypes } from "@/lib/actions/college-discrepancies";
@@ -60,18 +60,14 @@ export function BulkApproval({ config }: { config: CatalogReviewConfig }) {
   }
 
   return (
-    <Card className="mb-6">
-      <CardHeader icon="approve">
-        <h3>Approve by type</h3>
-        <p className="mt-1 text-sm text-gray-500">
+    <SectionCard title="Approve by type" icon="approve" headingId="approve-by-type" className="mb-6">
+        <p className="-mt-2 mb-4 text-sm text-gray-600">
           Choose the kinds of change you trust and approve them together. To skip this step in future,{" "}
-          <Link href="/settings#catalog-review" className="font-medium text-primary-700 underline">
+          <Link href="/settings#catalog-review" className="link">
             set up auto-approval
           </Link>
           .
         </p>
-      </CardHeader>
-      <CardContent>
         {error && <Alert className="mb-3">{error}</Alert>}
         <ul className="divide-y divide-gray-100">
           {rows.map((row) => {
@@ -102,7 +98,7 @@ export function BulkApproval({ config }: { config: CatalogReviewConfig }) {
                   href={`/colleges/discrepancies?type=${row.type}`}
                   scroll={false}
                   aria-label={`See suggestions: ${CATALOG_TYPE_LABELS[row.type] ?? row.type}`}
-                  className="shrink-0 text-sm font-medium text-primary-700 hover:underline"
+                  className="link shrink-0 text-sm"
                 >
                   See them
                 </Link>
@@ -124,7 +120,6 @@ export function BulkApproval({ config }: { config: CatalogReviewConfig }) {
             {allChosen ? "Clear selection" : "Select all types"}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

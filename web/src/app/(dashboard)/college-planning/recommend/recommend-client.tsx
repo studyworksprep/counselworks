@@ -12,7 +12,8 @@ import { AddToListButton } from "@/components/colleges/add-to-list-button";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip, StatusIcon } from "@/components/ui/status-chip";
+import type { StatusTone } from "@/lib/constants/tones";
 
 type FitComparison = {
   questionKey: string;
@@ -59,14 +60,14 @@ interface Recommendation {
   odds: "reach" | "target" | "likely" | null;
 }
 
-const ODDS_BADGE: Record<string, { label: string; variant: "danger" | "primary" | "success" }> = {
-  reach: { label: "Reach", variant: "danger" },
-  target: { label: "Target", variant: "primary" },
-  likely: { label: "Likely", variant: "success" },
+const ODDS: Record<string, { label: string; tone: StatusTone }> = {
+  reach: { label: "Reach", tone: "attention" },
+  target: { label: "Target", tone: "active" },
+  likely: { label: "Likely", tone: "done" },
 };
 
-function pct(v: number | null) { return v == null ? "--" : `${(v * 100).toFixed(0)}%`; }
-function usd(v: number | null) { return v == null ? "--" : `$${v.toLocaleString()}`; }
+function pct(v: number | null) { return v == null ? "—" : `${(v * 100).toFixed(0)}%`; }
+function usd(v: number | null) { return v == null ? "—" : `$${v.toLocaleString()}`; }
 
 export function RecommendClient({
   students,
@@ -95,123 +96,111 @@ export function RecommendClient({
     }
   }
 
-  const profile = studentData
-    ? Array.isArray((studentData as Record<string, unknown>).student_profiles)
-      ? ((studentData as Record<string, unknown>).student_profiles as Record<string, unknown>[])[0]
-      : (studentData as Record<string, unknown>).student_profiles as Record<string, unknown> | null
-    : null;
+  const record = studentData as Record<string, unknown> | null;
+  const profiles = record?.student_profiles as Record<string, unknown> | Record<string, unknown>[] | null | undefined;
+  const profile = Array.isArray(profiles) ? profiles[0] : profiles;
+  const scores = record
+    ? [
+        { label: "SAT", value: profile?.sat_score },
+        { label: "ACT", value: profile?.act_score },
+        { label: "GPA", value: record.gpa_unweighted },
+      ].filter((score) => score.value != null)
+    : [];
 
   return (
     <PageShell
       title="College Recommendations"
-      description="Rule-based suggestions using profile information and direct interview preferences"
+      description="Suggestions from the student's profile and interview answers"
     >
       <CollegePlanningTabs />
-      {/* Student selector */}
-      <Card className="mb-6">
-        <CardContent className="py-4">
-          <div className="flex items-end gap-4">
-            <Select
-              label="Select a Student"
-              placeholder="Choose a student..."
-              value={selectedStudentId ?? ""}
-              onChange={(e) => handleStudentChange(e.target.value)}
-              options={students.map((s) => ({ value: s.id, label: s.name }))}
-              className="max-w-sm"
-            />
-            {studentData && profile && (
-              <div className="flex gap-4 text-sm text-gray-500">
-                {(profile as Record<string, unknown>).sat_score != null && (
-                  <span>{`SAT: ${(profile as Record<string, unknown>).sat_score}`}</span>
-                )}
-                {(profile as Record<string, unknown>).act_score != null && (
-                  <span>{`ACT: ${(profile as Record<string, unknown>).act_score}`}</span>
-                )}
-                {(studentData as Record<string, unknown>).gpa_unweighted != null && (
-                  <span>{`GPA: ${(studentData as Record<string, unknown>).gpa_unweighted}`}</span>
-                )}
+      <div className="surface mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 p-5 sm:px-6">
+        <div className="min-w-0 flex-1 basis-60 sm:max-w-sm">
+          <Select
+            id="recommend-student"
+            label="Student"
+            placeholder="Choose a student..."
+            value={selectedStudentId ?? ""}
+            onChange={(e) => handleStudentChange(e.target.value)}
+            options={students.map((s) => ({ value: s.id, label: s.name }))}
+          />
+        </div>
+        {scores.length > 0 && (
+          <dl className="flex flex-wrap gap-2 text-sm">
+            {scores.map((score) => (
+              <div key={score.label} className="flex items-baseline gap-1.5 rounded-xl bg-canvas px-3 py-2">
+                <dt className="text-gray-600">{score.label}</dt>
+                <dd className="font-semibold tabular-nums text-ink-900">{String(score.value)}</dd>
               </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+            ))}
+          </dl>
+        )}
+      </div>
 
       {selectedStudentId&&(interviewVersion===3
-        ?<p className="mb-4 text-sm text-gray-600">The student’s choices and academic profile guide these matches. Missing information carries no penalty. Known conflicts with deal-breakers are excluded. Check any flagged requirements before recommending a school. Average net price is a general guide to cost. <CdsCredit /></p>
-        :<p className="mb-4 text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
+        ?<p className="mb-4 max-w-prose text-sm text-gray-600">The student’s choices and academic profile guide these matches. Missing information carries no penalty. Known conflicts with deal-breakers are excluded. Check any flagged requirements before recommending a school. Average net price is a general guide to cost. <CdsCredit /></p>
+        :<p className="mb-4 max-w-prose text-sm text-gray-600">Direct student choices about size, setting, states and institution type can adjust ranking. Requirements that conflict with known college data appear after other options. Missing attributes remain unverified. Social life, learning style, support, programs and travel distance need counselor research and do not affect ranking. Average net price is not a personal aid offer. This student has not answered the new college-list questions yet.</p>)}
       {hasWrittenDealbreakers && (
-        <p className="mb-4 text-sm text-gray-700">
+        <p className="callout callout-info mb-4 text-sm">
           Review the student’s written deal-breakers in the interview. They don’t filter these results.
         </p>
       )}
       {!selectedStudentId ? (
         <EmptyState
-          icon={<Icon name="students" />}
-          title="Select a student"
-          description="See personalized college recommendations based on their academic profile, test scores, geographic preferences, and financial needs."
+          icon={<Icon name="students" className="h-6 w-6" />}
+          title="Choose a student"
+          description="You'll see colleges that fit their scores, preferences and interview answers."
         />
       ) : recommendations.length === 0 ? (
         <EmptyState
-          icon={<Icon name="colleges" />}
-          title="No recommendations found for this student."
-          description="Make sure the student has test scores and preferences filled in, and that colleges have scorecard data synced."
+          icon={<Icon name="colleges" className="h-6 w-6" />}
+          title="No recommendations yet"
+          description="Add the student's test scores and preferences, and check that college data is synced."
         />
       ) : (
         <div className="space-y-4">
           {recommendations.map((rec, index) => {
             return (
               <Card key={rec.id}>
-                <CardContent className="py-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-bold">
-                        {index + 1}
-                      </div>
-                      <div>
-                        <Link
-                          href={`/college-planning/${rec.id}`}
-                          className="text-lg font-semibold text-primary-600 hover:text-primary-700"
-                        >
+                <CardContent>
+                  <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+                    <span className="step-badge bg-primary-50 text-primary-700 ring-primary-200" aria-hidden="true">{index + 1}</span>
+                    <div className="min-w-0 flex-1 basis-56">
+                      <h2 className="section-title">
+                        <Link href={`/college-planning/${rec.id}`} className="hover:text-primary-700 hover:underline">
                           {rec.name}
                         </Link>
-                        <p className="text-sm text-gray-500">
-                          {[rec.city, rec.state_region].filter(Boolean).join(", ")}
-                          {rec.institution_type && ` · ${rec.institution_type}`}
-                        </p>
-                        {rec.namedByStudent && (
-                          <Badge variant="primary" className="mt-1 mr-1">
-                            Named by the student
-                          </Badge>
+                      </h2>
+                      <p className="meta">
+                        {[rec.city, rec.state_region].filter(Boolean).join(", ")}
+                        {rec.institution_type && ` · ${rec.institution_type}`}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {rec.namedByStudent && <StatusChip tone="active" icon="person">Named by the student</StatusChip>}
+                        {rec.odds && (
+                          <StatusChip tone={ODDS[rec.odds].tone} icon="half">{ODDS[rec.odds].label} for this student</StatusChip>
                         )}
                         {!!rec.unverifiedRequirements?.length && (
-                          <Badge variant="warning" className="mt-1 mr-1">
+                          <StatusChip tone="attention">
                             {rec.unverifiedRequirements.length} {rec.unverifiedRequirements.length === 1 ? "requirement" : "requirements"} to verify
-                          </Badge>
+                          </StatusChip>
                         )}
-                        {rec.odds && (
-                          <Badge
-                            variant={ODDS_BADGE[rec.odds].variant}
-                            className="mt-1"
-                          >
-                            {ODDS_BADGE[rec.odds].label} for this student
-                          </Badge>
-                        )}
-                        <div className="flex flex-wrap gap-1 mt-2">
+                      </div>
+                      {rec.factors.length > 0 && (
+                        <ul className="mt-3 space-y-1 text-sm text-gray-700">
                           {rec.factors.map((f, i) => (
-                            <Badge key={i} variant="success">
+                            <li key={i} className="flex items-start gap-1.5">
+                              <StatusIcon name="check" className="mt-1 text-success-700" />
                               {f}
-                            </Badge>
+                            </li>
                           ))}
-                        </div>
-                      </div>
+                        </ul>
+                      )}
                     </div>
-                    <div className="text-right flex-shrink-0 ml-4 space-y-2">
-                      <div>
-                        <div className="text-2xl font-bold text-primary-600">
-                          {rec.score}
-                        </div>
-                        <p className="text-xs text-gray-500">match score</p>
-                      </div>
+                    <div className="flex items-center gap-4 max-sm:w-full max-sm:justify-between sm:flex-col sm:items-end sm:gap-3">
+                      <p className="flex items-baseline gap-1.5 sm:flex-col sm:items-end sm:gap-0">
+                        <span className="text-2xl font-bold tabular-nums text-primary-700">{rec.score}</span>
+                        <span className="meta">match score</span>
+                      </p>
                       {selectedStudentId && (
                         <AddToListButton
                           collegeId={rec.id}
@@ -223,26 +212,14 @@ export function RecommendClient({
                   </div>
                   {!!rec.priorities?.length && <div className="mt-3"><PriorityDetails priorities={rec.priorities} staff /></div>}
                   {rec.fitComparisons.length>0&&(interviewVersion===3
-                    ?<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify" || f.status==="unknown").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="eyebrow">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
-                    :<details className="mt-4 rounded-lg bg-gray-50 p-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: matches and questions to check</summary><ul className="mt-3 space-y-2">{rec.fitComparisons.map((fit,i)=><li key={i} className="text-sm"><span className="font-medium">{fit.status} · </span>{fit.reason} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source {fit.questionKey}, v{fit.version}, revision {fit.revision}</Link></li>)}</ul></details>)}
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 mt-4 pt-3 border-t border-gray-100">
-                    <div>
-                      <p className="text-xs text-gray-500">Accept Rate</p>
-                      <p className="text-sm font-medium">{pct(rec.acceptance_rate)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">SAT Avg</p>
-                      <p className="text-sm font-medium">{rec.sat_avg ?? "--"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Net Price</p>
-                      <p className="text-sm font-medium">{usd(rec.net_price_avg)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Grad Rate</p>
-                      <p className="text-sm font-medium">{pct(rec.graduation_rate)}</p>
-                    </div>
-                  </div>
+                    ?<details className="inset mt-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: {rec.fitComparisons.filter(f=>f.status==="match").length} fit, {rec.fitComparisons.filter(f=>f.status==="mismatch").length} don’t, {rec.fitComparisons.filter(f=>f.status==="verify" || f.status==="unknown").length} to check</summary><div className="mt-3 space-y-3">{FIT_GROUPS.map(group=>{const items=rec.fitComparisons.filter(f=>f.status===group.status);return items.length?<div key={group.status}><h4 className="eyebrow">{group.title}</h4><ul className="mt-1 space-y-1">{items.map((fit,i)=><li key={i} className="text-sm">{fit.reason}{fit.points?<span className="text-gray-500"> ({fit.points>0?"+":"−"}{Math.abs(fit.points)})</span>:null} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source</Link></li>)}</ul></div>:null;})}</div></details>
+                    :<details className="inset mt-3"><summary className="cursor-pointer text-sm font-medium">Interview fit: matches and questions to check</summary><ul className="mt-3 space-y-2">{rec.fitComparisons.map((fit,i)=><li key={i} className="text-sm"><span className="font-medium">{FIT_GROUPS.find((g) => g.status === fit.status)?.title ?? fit.status} · </span>{fit.reason} <Link className="link" href={`/students/${selectedStudentId}/interview?question=${fit.questionKey}#interview-answer-${fit.answerId}`}>Source {fit.questionKey}, v{fit.version}, revision {fit.revision}</Link></li>)}</ul></details>)}
+                  <dl className="detail-grid mt-4 grid-cols-2 sm:grid-cols-4">
+                    <div><dt>Accept rate</dt><dd>{pct(rec.acceptance_rate)}</dd></div>
+                    <div><dt>SAT average</dt><dd>{rec.sat_avg ?? "—"}</dd></div>
+                    <div><dt>Net price</dt><dd>{usd(rec.net_price_avg)}</dd></div>
+                    <div><dt>Grad rate</dt><dd>{pct(rec.graduation_rate)}</dd></div>
+                  </dl>
                   <OfficialFacts facts={rec.officialFacts} compact />
                 </CardContent>
               </Card>
@@ -252,10 +229,10 @@ export function RecommendClient({
             <Card>
               <CardContent className="py-4">
                 <details>
-                  <summary className="cursor-pointer text-sm font-medium">
+                  <summary className="cursor-pointer font-semibold text-ink-900">
                     Excluded, and why: {excluded.total} college{excluded.total === 1 ? "" : "s"}
                   </summary>
-                  <p className="mt-2 text-xs text-gray-500">
+                  <p className="meta mt-2">
                     Removed by a deal-breaker that catalog data contradicts, or ruled out by the student. Change the answer in the interview to bring a college back.
                   </p>
                   <ul className="mt-3 space-y-1 text-sm">

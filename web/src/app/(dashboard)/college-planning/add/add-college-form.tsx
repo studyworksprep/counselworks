@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
+import { ArrowLink } from "@/components/ui/arrow-link";
 import { addStudentCollege } from "@/lib/actions/colleges";
+import { APPLICATION_ROUNDS } from "@/lib/constants/applications";
+import { COLLEGE_LIST_CATEGORIES } from "@/lib/constants/colleges";
 
 interface Props {
   students: { id: string; name: string }[];
@@ -41,6 +44,7 @@ export function AddCollegeForm({ students, colleges }: Props) {
       title="Add to College List"
       description="Add a college to a student's research list"
     >
+      <ArrowLink back href="/college-planning" className="mb-5">All college lists</ArrowLink>
       <Card className="max-w-2xl">
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -50,6 +54,7 @@ export function AddCollegeForm({ students, colleges }: Props) {
             )}
 
             <Select
+              id="add-student_id"
               name="student_id"
               label="Student"
               required
@@ -61,6 +66,7 @@ export function AddCollegeForm({ students, colleges }: Props) {
             />
 
             <Select
+              id="add-college_id"
               name="college_id"
               label="College"
               required
@@ -72,39 +78,23 @@ export function AddCollegeForm({ students, colleges }: Props) {
             />
 
             <Select
+              id="add-category"
               name="category"
               label="Category"
               required
               placeholder="Select category"
-              options={[
-                { value: "safety", label: "Safety" },
-                { value: "likely", label: "Likely" },
-                { value: "target", label: "Target" },
-                { value: "reach", label: "Reach" },
-                { value: "far_reach", label: "Far Reach" },
-              ]}
+              options={[...COLLEGE_LIST_CATEGORIES]}
             />
 
             <Select
+              id="add-round_type"
               name="round_type"
               label="Application Round"
               placeholder="Select round (optional)"
-              options={[
-                { value: "ea", label: "Early Action" },
-                { value: "ed", label: "Early Decision" },
-                { value: "ed2", label: "ED II" },
-                { value: "rea", label: "REA" },
-                { value: "rd", label: "Regular Decision" },
-                { value: "rolling", label: "Rolling" },
-              ]}
+              options={[...APPLICATION_ROUNDS]}
             />
 
-            <div>
-              <label className="field-label">
-                Intended Major
-              </label>
-              <Input name="intended_major" placeholder="e.g. Computer Science" />
-            </div>
+            <Input id="add-major" name="intended_major" label="Intended Major" placeholder="e.g. Computer Science" />
 
             <div className="form-actions">
               <Button icon="add" type="submit" loading={loading}>

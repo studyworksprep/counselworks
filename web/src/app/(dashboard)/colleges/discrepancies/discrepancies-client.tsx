@@ -5,9 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { PageShell } from "@/components/layout/page-shell";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SectionCard } from "@/components/cards/section-card";
+import { StatCard } from "@/components/cards/stat-card";
+import { Alert } from "@/components/ui/alert";
+import { ArrowLink } from "@/components/ui/arrow-link";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   DISCREPANCY_FLAG_STATUSES,
@@ -129,37 +134,20 @@ export function DiscrepanciesClient({
         </Button>
       }
     >
-      <div className="mb-6 flex flex-wrap items-center gap-4">
-        <div className="tile-box px-4 py-3">
-          <p className="eyebrow">
-            Pending
-          </p>
-          <p className="font-display text-2xl font-bold text-ink-900">{pendingCount}</p>
-        </div>
-        <div className="tile-box px-4 py-3">
-          <p className="eyebrow">
-            Pending meaningful
-          </p>
-          <p className="font-display text-2xl font-bold text-ink-900">
-            {meaningfulCount}
-          </p>
-        </div>
-        {triggerError && (
-          <div className="callout callout-danger">
-            {triggerError}
-          </div>
-        )}
-        {triggerSuccess && (
-          <div className="callout callout-success">
-            Ingest queued — watch Inngest for progress.
-          </div>
-        )}
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:max-w-xl">
+        <StatCard title="Waiting for review" value={pendingCount.toLocaleString()} icon="due" tone={pendingCount ? "amber" : "slate"} />
+        <StatCard title="Meaningful changes" value={meaningfulCount.toLocaleString()} subtitle="Among those waiting" icon="warning" tone={meaningfulCount ? "rose" : "slate"} />
       </div>
-
+      {triggerError && <Alert className="mb-6">{triggerError}</Alert>}
+      {triggerSuccess && (
+        <Alert variant="success" className="mb-6">
+          Ingest queued. New suggestions appear here as it runs.
+        </Alert>
+      )}
       {reviewError && (
-        <div className="callout callout-danger mb-6">
+        <Alert className="mb-6">
           Bulk approval couldn’t load. You can still review suggestions one at a time.
-        </div>
+        </Alert>
       )}
       {review && <BulkApproval config={review} />}
 
@@ -211,10 +199,12 @@ export function DiscrepanciesClient({
       </Card>
 
       {grouped.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center px-6 py-12 text-center">
-          <p className="text-sm text-gray-600">
-            No discrepancies match these filters.
-          </p>
+        <Card>
+          <EmptyState
+            icon={<Icon name="approve" className="h-6 w-6" />}
+            title={activeStatus === "pending" && !activeType && activeClassification === "all" && activeKind === "all" ? "Nothing to review" : "No suggestions match"}
+            description={activeStatus === "pending" && !activeType && activeClassification === "all" && activeKind === "all" ? "New suggestions appear here after a Scorecard ingest." : "Try a different filter."}
+          />
         </Card>
       ) : (
         <div className="space-y-4">
@@ -240,20 +230,15 @@ function FilterGroup({
 }) {
   return (
     <div>
-      <p className="mb-1 eyebrow">
-        {label}
-      </p>
-      <div className="flex flex-wrap gap-1">
+      <p className="eyebrow mb-1">{label}</p>
+      <div className="pill-tabs" role="group" aria-label={label}>
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
+            aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
-            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-              value === option.value
-                ? "border-primary-500 bg-primary-50 text-primary-700"
-                : "border-gray-300 text-gray-700 hover:border-gray-400"
-            }`}
+            className="pill-tab"
           >
             {option.label}
           </button>
@@ -269,20 +254,19 @@ function CollegeGroup({
   group: { collegeName: string; collegeId: string; rows: Flag[] };
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <h3 className="subsection-title">
-          {group.collegeName}
-        </h3>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y divide-gray-100">
-          {group.rows.map((flag) => (
-            <FlagRow key={flag.id} flag={flag} />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <SectionCard
+      title={group.collegeName}
+      icon="colleges"
+      headingId={`college-${group.collegeId}`}
+      count={group.rows.length}
+      action={<ArrowLink href={`/college-planning/${group.collegeId}`}>View college</ArrowLink>}
+    >
+      <ul className="divide-y divide-gray-200">
+        {group.rows.map((flag) => (
+          <FlagRow key={flag.id} flag={flag} />
+        ))}
+      </ul>
+    </SectionCard>
   );
 }
 
@@ -310,33 +294,32 @@ function FlagRow({ flag }: { flag: Flag }) {
   }
 
   return (
-    <li className="py-4">
+    <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
-        {flag.kind === "potential_duplicate" ? (
-          <Badge variant="warning">Potential duplicate</Badge>
-        ) : (
-          <Badge variant="default">
-            {flag.field_name ? CATALOG_FIELD_LABELS[flag.field_name] ?? flag.field_name : "Field"}
-          </Badge>
-        )}
-        {flag.claude_classification === "meaningful" && (
-          <Badge variant="danger">Meaningful</Badge>
-        )}
-        {flag.claude_classification === "cosmetic" && (
-          <Badge variant="default">Cosmetic</Badge>
-        )}
+        <h3 className="font-semibold text-gray-900">
+          {flag.kind === "potential_duplicate"
+            ? "Potential duplicate"
+            : flag.field_name
+              ? CATALOG_FIELD_LABELS[flag.field_name] ?? flag.field_name
+              : "Field"}
+        </h3>
         <StatusChip tone={DISCREPANCY_FLAG_STATUS_TONES[flag.status] ?? "neutral"}>
           {DISCREPANCY_FLAG_STATUS_LABELS[flag.status] ?? flag.status}
         </StatusChip>
-        {flag.auto_approved && <Badge variant="primary">Auto-approved</Badge>}
-        <span className="ml-auto text-xs text-gray-500">
-          {format(parseISO(flag.created_at), "MMM d, yyyy")}
+        <span className="meta ml-auto">
+          {[
+            flag.claude_classification && (flag.claude_classification === "meaningful" ? "Meaningful" : "Cosmetic"),
+            flag.auto_approved && "Auto-approved",
+            format(parseISO(flag.created_at), "MMM d, yyyy"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
 
       {flag.kind === "field_diff" && flag.status === "pending" &&
         (flag.live_value ?? "") !== (flag.current_value ?? "") && (
-        <p className="mt-2 text-sm text-warning-800">
+        <p className="callout callout-warning mt-2">
           {flag.live_value === flag.proposed_value
             ? "The catalog already has this value. Approving just clears the suggestion."
             : `Edited since this was suggested. The catalog now has “${flag.live_value ?? "nothing"}”.`}
@@ -369,7 +352,7 @@ function FlagRow({ flag }: { flag: Flag }) {
       )}
 
       {flag.status === "pending" && (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button icon="approve" size="sm" onClick={approve} disabled={isPending}>
             Approve
           </Button>
@@ -381,16 +364,16 @@ function FlagRow({ flag }: { flag: Flag }) {
           >
             Reject
           </Button>
-          {error && <span className="text-sm text-danger-600">{error}</span>}
+          {error && <Alert className="w-full">{error}</Alert>}
         </div>
       )}
 
       {flag.status === "approved" && !flag.applied_at && (
-        <p className="mt-2 text-xs text-gray-500">The catalog already had this value.</p>
+        <p className="meta mt-2">The catalog already had this value.</p>
       )}
       {flag.status !== "pending" && flag.applied_at && (
-        <p className="mt-2 text-xs text-gray-500">
-          Applied {format(parseISO(flag.applied_at), "MMM d, yyyy 'at' HH:mm")}
+        <p className="meta mt-2">
+          Applied {format(parseISO(flag.applied_at), "MMM d, yyyy 'at' h:mm a")}
         </p>
       )}
     </li>
@@ -407,15 +390,9 @@ function ValueBlock({
   muted?: boolean;
 }) {
   return (
-    <div
-      className={`rounded-md border px-3 py-2 ${
-        muted ? "border-gray-200 bg-gray-50" : "border-gray-200 bg-white"
-      }`}
-    >
-      <p className="eyebrow">
-        {label}
-      </p>
-      <p className="mt-1 text-sm text-gray-900 break-words">
+    <div className={muted ? "inset" : "tile-box px-4 py-3"}>
+      <p className="meta font-medium">{label}</p>
+      <p className="mt-1 text-sm text-gray-900 [overflow-wrap:anywhere]">
         {value ?? <span className="italic text-gray-500">empty</span>}
       </p>
     </div>
