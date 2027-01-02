@@ -297,6 +297,23 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await done(await db.from("colleges").delete().in("id", schools.map((s) => s.id)));
   }
  });
+ test("Counselors search the whole catalog and keep filters when sorting", async ({ page }) => {
+  await signInAs(page, env!.counselorEmail, "/college-planning/discover");
+  const results = page.locator("#college-discovery-results");
+  await expect(results.getByRole("status")).toContainText(/colleges found/);
+  const total = await results.getByRole("status").innerText();
+  expect(Number(total.replace(/[^0-9]/g, ""))).toBeGreaterThan(200);
+  await page.getByLabel("College name", { exact: true }).fill("Emory University");
+  await page.getByLabel("Major", { exact: true }).fill("Computer Science");
+  await page.getByLabel("Major match", { exact: true }).selectOption("exact");
+  await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("major") === "exact");
+  await expect(results.getByRole("status")).toContainText("1 college found");
+  await results.getByLabel("Sort colleges").selectOption("earnings_desc");
+  await expect(page).toHaveURL((url) => url.searchParams.get("sort") === "earnings_desc" &&
+    url.searchParams.get("major") === "exact" && url.searchParams.get("field") === "Computer Science");
+  await expect(page.getByRole("link", { name: "Emory University", exact: true }).first()).toBeVisible();
+ });
  test("Explore matches Emory's computer science program without a freshman entry check", async ({ page }) => {
   // The catalog seeds Emory under its unique UNITID. Exercise the real join without changing the shared row.
   const { data: emory, error } = await db.from("colleges").select("id,name").eq("scorecard_id", 139658).single();
@@ -390,6 +407,24 @@ test.describe.serial("Student interview and narrative bank",()=>{
    await searchEmory();
    await expect(card).toBeVisible();
    await expect(card.locator("summary").filter({ hasText: /requirements? to check/i })).toHaveCount(0);
+   await catalog.getByLabel("Sort by", { exact: true }).selectOption("fit");
+   await catalog.getByLabel("Exact major only").check();
+   await catalog.locator("summary").filter({ hasText: "Filters" }).click();
+   await catalog.getByLabel("My stage 1 requirements").selectOption("met");
+   await catalog.getByLabel("Academic merit aid").selectOption("yes");
+   await catalog.getByLabel(/Min. % of first-year need/).fill("100");
+   await catalog.getByLabel(/Min. % of class sections/).fill("60");
+   await catalog.getByRole("button", { name: "Apply filters" }).click();
+   await expect(page).toHaveURL((url) => url.searchParams.get("order") === "fit" && url.searchParams.get("major") === "exact");
+   await expect(card).toContainText("Stage 1 requirements confirmed");
+   await expect(card).toContainText("100% of first-year need met on average");
+   await expect(card).toContainText("63.4% of sections under 20");
+   await card.getByRole("link", { name: emory.name, exact: true }).click();
+   await expect(page).toHaveURL((url) => url.pathname.endsWith(emory.id));
+   await page.goBack();
+   await expect(catalog.getByLabel("Sort by", { exact: true })).toHaveValue("fit");
+   await expect(catalog.getByLabel("Exact major only")).toBeChecked();
+   await expect(catalog.getByLabel("My stage 1 requirements")).toHaveValue("met");
    if (process.env.USNEWS_BEST_COLLEGES_2027) {
     const { data: fsu, error } = await db.from("colleges").select("id").eq("scorecard_id", 134097).single();
     expect(error).toBeNull();

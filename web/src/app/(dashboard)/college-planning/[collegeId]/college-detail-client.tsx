@@ -47,9 +47,6 @@ interface CollegeData {
   institution_type: string | null;
   locale_type: string | null;
   scorecard_synced_at: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
-  usnews_business_rank: number | null;
 }
 
 interface FitDimension {
@@ -189,11 +186,13 @@ function AddNoteModal({
 
 export function CollegeDetailClient({
   college,
+  rankings,
   fitStudents = [],
   researchNotes = [],
   scattergram,
 }: {
   college: CollegeData;
+  rankings: React.ReactNode;
   fitStudents?: FitStudent[];
   researchNotes?: ResearchNote[];
   /** The firm's decision history here (fix plan 13.2). */
@@ -229,12 +228,6 @@ export function CollegeDetailClient({
     .filter(Boolean)
     .join(", ");
 
-  const rankings = [
-    { label: "National University", value: college.usnews_national_rank },
-    { label: "Liberal Arts College", value: college.usnews_liberal_arts_rank },
-    { label: "Undergrad Business", value: college.usnews_business_rank },
-  ].filter((rank) => rank.value);
-
   return (
     <PageShell
       title={college.name}
@@ -260,11 +253,7 @@ export function CollegeDetailClient({
       )}
 
       <div className="space-y-6">
-        {rankings.length > 0 && (
-          <SectionCard title="US News Rankings" icon="reports" headingId="college-rankings">
-            <Facts items={rankings.map((rank) => ({ label: rank.label, value: `#${rank.value}` }))} />
-          </SectionCard>
-        )}
+        {rankings}
 
         {!hasData ? (
           <Card>

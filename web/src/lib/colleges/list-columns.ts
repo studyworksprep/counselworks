@@ -1,8 +1,9 @@
 import { COLLEGE_BALANCE_CATEGORIES } from "../constants/colleges";
+import { compareRanks, type DiscoveryRank } from "./rankings/rank-order";
 
 /**
  * The big-picture list on My College List: one compact row per college,
- * with columns the student picks. Every field here is either public catalog
+ * with columns the student picks. Every field here is either campus
  * data or the student's own (interest, questions, order). Counselor-private
  * fields are never part of a row.
  */
@@ -31,8 +32,7 @@ export type CollegeListRow = {
   gradRate: number | null;
   retention: number | null;
   earnings: number | null;
-  rank: number | null;
-  rankLabel: string | null;
+  rank: DiscoveryRank | null;
   interest: number | null;
   questions: string;
   application: { href: string; status: string } | null;
@@ -61,7 +61,7 @@ export const COLLEGE_LIST_COLUMNS = [
   { key: "earnings", label: "Median earnings (10 yr)", kind: "usd", shown: false },
   { key: "tuitionIn", label: "In-state tuition", kind: "usd", shown: false },
   { key: "tuitionOut", label: "Out-of-state tuition", kind: "usd", shown: false },
-  { key: "rank", label: "US News rank", kind: "number", shown: false },
+  { key: "rank", label: "U.S. News rank by category", kind: "number", shown: false },
 ] as const satisfies readonly { key: keyof CollegeListRow; label: string; kind: Kind; shown: boolean }[];
 
 export type CollegeListColumn = (typeof COLLEGE_LIST_COLUMNS)[number];
@@ -107,7 +107,7 @@ export function parseCollegeListPrefs(raw: string | null | undefined): CollegeLi
 
 const categoryRank = new Map<string, number>(COLLEGE_BALANCE_CATEGORIES.map((c, index) => [c.value, index]));
 
-function sortValue(row: CollegeListRow, sort: CollegeListSort): string | number | null {
+function sortValue(row: CollegeListRow, sort: Exclude<CollegeListSort, "rank">): string | number | null {
   if (sort === "mine") return row.position;
   if (sort === "category") return categoryRank.get(row.category) ?? null;
   if (sort === "status") return row.status;
@@ -121,6 +121,7 @@ function sortValue(row: CollegeListRow, sort: CollegeListSort): string | number 
  * colleges first and the rest as the counselor arranged them.
  */
 export function sortCollegeList(rows: readonly CollegeListRow[], sort: CollegeListSort, descending = false) {
+  if (sort === "rank") return [...rows].sort((a, b) => compareRanks(a.rank, b.rank, descending));
   const flip = descending && sort !== "mine" ? -1 : 1;
   return rows.map((row, index) => ({ row, index, value: sortValue(row, sort) })).sort((a, b) => {
     if (a.value == null || b.value == null) {
@@ -137,7 +138,7 @@ export function sortCollegeList(rows: readonly CollegeListRow[], sort: CollegeLi
 
 /** Plain text for one cell. Category, interest and status draw their own. */
 export function formatCollegeListCell(row: CollegeListRow, column: CollegeListColumn): string {
-  const value = column.key === "rank" ? row.rankLabel : row[column.key];
+  const value = column.key === "rank" ? row.rank?.label : row[column.key];
   if (value == null || value === "") return "—";
   if (typeof value !== "number") return String(value);
   if (column.kind === "percent") return `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;

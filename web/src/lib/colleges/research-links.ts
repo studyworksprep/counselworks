@@ -32,11 +32,17 @@ export function profileHref(id: string, from = "/student-explore") {
 
 // A profile can come from filtered results, a comparison, or another
 // school's similar panel. Only inspect the already validated return link.
-export function researchField(back: string) {
+export function researchProgram(back: string) {
   const origin = "https://counselworks.io";
   const params = new URL(back, origin).searchParams;
-  const field = params.get("field") ?? new URL(params.get("from") || "/", origin).searchParams.get("field");
-  return parseFilters({ field: field ?? undefined }).field;
+  const parent = new URL(params.get("from") || "/", origin).searchParams;
+  const field = params.get("field") ?? parent.get("field") ?? undefined;
+  const major = params.get("major") ?? (field === parent.get("field") ? parent.get("major") : null);
+  return parseFilters({ field, major: major ?? undefined });
+}
+
+export function researchField(back: string) {
+  return researchProgram(back).field;
 }
 
 export function similarHref(id: string, from: string) {

@@ -18,12 +18,21 @@ export const SIZES = {
   xs: "Under 2,000",
   small: "2,000–4,999",
   medium: "5,000–14,999",
+  midrange: "5,000–20,000",
   large: "15,000–29,999",
   xl: "30,000 or more",
 };
 
 export type StudentFilters = {
   field?: string;
+  major?: "exact";
+  small?: number;
+  need?: number;
+  merit?: "yes";
+  group?: string;
+  rankMax?: number;
+  order?: "fit" | "rank" | "name" | "earnings";
+  requirements?: "met" | "open" | "conflict";
   region?: keyof typeof REGIONS;
   setting?: keyof typeof SETTINGS;
   size?: keyof typeof SIZES;
@@ -45,15 +54,25 @@ export function parseFilters(params: Record<string, string | string[] | undefine
   const filters: StudentFilters = {};
   const field = first("field").slice(0, 100).trim();
   if (field.length >= 2) filters.field = field;
+  if (filters.field && first("major") === "exact") filters.major = "exact";
+  if (first("merit") === "yes") filters.merit = "yes";
+  const order = first("order");
+  if (order === "fit" || order === "rank" || order === "name" || order === "earnings") filters.order = order;
+  const requirements = first("requirements");
+  if (requirements === "met" || requirements === "open" || requirements === "conflict") filters.requirements = requirements;
+  const group = first("group");
+  if (/^usnews-[a-z0-9-]{1,120}$/.test(group) || group === "overall") filters.group = group;
+  const rankMax = first("rankMax");
+  if (/^[1-9][0-9]{0,3}$/.test(rankMax)) filters.rankMax = Number(rankMax);
   const region = first("region");
   const setting = first("setting");
   const size = first("size");
   if (known(REGIONS, region)) filters.region = region;
   if (known(SETTINGS, setting)) filters.setting = setting;
   if (known(SIZES, size)) filters.size = size;
-  for (const key of ["net", "grad", "earnings"] as const) {
+  for (const key of ["net", "grad", "earnings", "small", "need"] as const) {
     const value = first(key);
-    if (/^\d{1,7}$/.test(value) && Number(value) <= (key === "grad" ? 100 : 1000000)) {
+    if (/^\d{1,7}$/.test(value) && Number(value) <= (key === "net" || key === "earnings" ? 1000000 : 100)) {
       filters[key] = Number(value);
     }
   }

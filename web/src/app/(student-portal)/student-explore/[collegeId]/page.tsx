@@ -12,7 +12,7 @@ import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { PrivateCollegeNoteEditor, SaveCollegeButton } from "@/components/colleges/private-college-note";
 import { getCollegeWorkspace, getMyCollegeNote, getStudentResearch } from "@/lib/db/queries";
 import type { CollegeWorkspaceData } from "@/lib/colleges/workspace";
-import { researchBackLink, researchField, similarHref } from "@/lib/colleges/research-links";
+import { researchBackLink, researchProgram, similarHref } from "@/lib/colleges/research-links";
 import { COLLEGE_SUGGESTION_STATUS_LABELS } from "@/lib/constants/colleges";
 import { ROUND_FULL_LABELS, STAGE_LABELS } from "@/lib/constants/applications";
 import { formatCalendarDate } from "@/lib/utils";
@@ -65,9 +65,9 @@ function ApplicationFocus({ data }: { data: CollegeWorkspaceData }) {
 export default async function StudentResearchPage({ params, searchParams }: Props) {
   const [{ collegeId }, { from, similar }] = await Promise.all([params, searchParams]);
   const back = researchBackLink(from);
-  const field = researchField(back);
+  const { field, major } = researchProgram(back);
   const expanded = similar === "1";
-  const research = await getStudentResearch([collegeId], expanded ? { similar: true, field } : undefined);
+  const research = await getStudentResearch([collegeId], expanded ? { similar: true, field, major } : undefined);
   if (!research) notFound();
   const { college, entry, suggestion } = research.schools[0];
   const [saved, workspace] = await Promise.all([

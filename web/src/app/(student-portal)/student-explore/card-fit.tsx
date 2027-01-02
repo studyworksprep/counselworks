@@ -65,7 +65,7 @@ type Card = Fit & Pick<ExploreCollege,
   "excludedReasons" | "unverifiedRequirements" | "factors" | "fieldEvidence"
 >;
 
-export function CardFit({ college, field }: { college: Card; field: string | null }) {
+export function CardFit({ college, field, related }: { college: Card; field: string | null; related?: boolean }) {
   const { matches, differences } = cardComparisons(college);
   const highlights = matches.slice(0, MAX_HIGHLIGHTS);
   const factors = college.factors.slice(0, MAX_HIGHLIGHTS - highlights.length);
@@ -99,7 +99,7 @@ export function CardFit({ college, field }: { college: Card; field: string | nul
         </div>
       )}
       {field && !fieldShown && (
-        <p className="inset text-sm"><strong>Reported program</strong> · {field}</p>
+        <p className="inset text-sm"><strong>{related ? "Related program" : "Reported program"}</strong> · {field}</p>
       )}
       {fits.length > 0 && (
         <div className="text-sm">

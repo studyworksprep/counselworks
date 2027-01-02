@@ -1,9 +1,10 @@
 "use client";
 
-import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
-import { useState, useMemo } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import type { CollegeDiscoveryFilters, StaffDiscovery } from "@/lib/colleges/staff-discovery";
+import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import { AddToListButton } from "@/components/colleges/add-to-list-button";
 import { PageShell } from "@/components/layout/page-shell";
 import { SectionCard } from "@/components/cards/section-card";
@@ -15,86 +16,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 
-interface CollegeRow {
-  id: string;
-  name: string;
-  slug: string;
-  city: string | null;
-  state_region: string | null;
-  acceptance_rate: number | null;
-  sat_avg: number | null;
-  act_avg: number | null;
-  undergraduate_size: number | null;
-  tuition_in_state: number | null;
-  tuition_out_state: number | null;
-  net_price_avg: number | null;
-  graduation_rate: number | null;
-  retention_rate: number | null;
-  earnings_median_10yr: number | null;
-  institution_type: string | null;
-  locale_type: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
-  usnews_business_rank: number | null;
-  scorecard_synced_at: string | null;
-}
+type CollegeRow = StaffDiscovery["colleges"][number];
+
+const path = "/college-planning/discover";
+const rates = new Set(["acceptance_rate_min", "acceptance_rate_max", "graduation_rate_min"]);
 
 function pct(v: number | null) { return v == null ? "—" : `${(v * 100).toFixed(0)}%`; }
 function usd(v: number | null) { return v == null ? "—" : `$${v.toLocaleString()}`; }
 
-const sortOptions = [
-  { value: "name", label: "Name (A-Z)" },
-  { value: "acceptance_rate_asc", label: "Acceptance Rate (Low to High)" },
-  { value: "acceptance_rate_desc", label: "Acceptance Rate (High to Low)" },
-  { value: "sat_desc", label: "SAT Average (High to Low)" },
-  { value: "tuition_asc", label: "Tuition (Low to High)" },
-  { value: "graduation_desc", label: "Graduation Rate (High to Low)" },
-  { value: "rank_asc", label: "US News Rank (Best First)" },
-  { value: "earnings_desc", label: "10yr Earnings (High to Low)" },
-];
-
 export function DiscoverClient({
-  colleges,
-  states,
-  students,
-}: {
-  colleges: CollegeRow[];
-  states: string[];
+  colleges, filters, groups, states, sortOptions, sort, page, pageSize, total, rankingUnavailable, students,
+}: StaffDiscovery & {
   students: { id: string; name: string }[];
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [showFilters, setShowFilters] = useState(true);
-  const [fieldsVersion, setFieldsVersion] = useState(0);
-  const activeFilters = [...searchParams.values()].filter(Boolean).length;
   const [compareList, setCompareList] = useState<Set<string>>(new Set());
-  const [sortBy, setSortBy] = useState("name");
-
-  const sorted = useMemo(() => {
-    const list = [...colleges];
-    switch (sortBy) {
-      case "acceptance_rate_asc":
-        return list.sort((a, b) => (a.acceptance_rate ?? 1) - (b.acceptance_rate ?? 1));
-      case "acceptance_rate_desc":
-        return list.sort((a, b) => (b.acceptance_rate ?? 0) - (a.acceptance_rate ?? 0));
-      case "sat_desc":
-        return list.sort((a, b) => (b.sat_avg ?? 0) - (a.sat_avg ?? 0));
-      case "tuition_asc":
-        return list.sort((a, b) => (a.tuition_out_state ?? 999999) - (b.tuition_out_state ?? 999999));
-      case "graduation_desc":
-        return list.sort((a, b) => (b.graduation_rate ?? 0) - (a.graduation_rate ?? 0));
-      case "rank_asc":
-        return list.sort((a, b) => {
-          const ra = a.usnews_national_rank ?? a.usnews_liberal_arts_rank ?? 999;
-          const rb = b.usnews_national_rank ?? b.usnews_liberal_arts_rank ?? 999;
-          return ra - rb;
-        });
-      case "earnings_desc":
-        return list.sort((a, b) => (b.earnings_median_10yr ?? 0) - (a.earnings_median_10yr ?? 0));
-      default:
-        return list;
-    }
-  }, [colleges, sortBy]);
+  const activeFilters = Object.keys(filters).filter((key) => key !== "major").length;
+  const hasRanks = Object.keys(groups).length > 0;
+  const applied = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) applied.set(key, String(value));
 
   function toggleCompare(id: string) {
     setCompareList((prev) => {
@@ -105,47 +46,47 @@ export function DiscoverClient({
     });
   }
 
-  function updateFilter(key: string, value: string) {
-    // Leaving a field without changing it must not reload the results.
-    if ((searchParams.get(key) ?? "") === value) return;
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set(key, value);
-    else params.delete(key);
-    router.push(`/college-planning/discover?${params.toString()}`);
+  function navigate(params: URLSearchParams, order: string, nextPage = 1) {
+    if (order !== (params.has("search") ? "relevance" : "name")) params.set("sort", order);
+    if (nextPage > 1) params.set("page", String(nextPage));
+    const destination = params.size ? `${path}?${params}` : path;
+    router.push(`${destination}#college-discovery-results`);
+  }
+
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    for (const [key, value] of new FormData(event.currentTarget)) {
+      const text = String(value).trim();
+      if (!text) continue;
+      // Keep decimal boundaries inclusive when converting from percentages.
+      params.set(key, rates.has(key) ? (Number(text) / 100).toFixed(10).replace(/\.?0+$/, "") : text);
+    }
+    if (!params.has("field")) params.delete("major");
+    const order = !filters.search && params.has("search") && sort === "name" ? "relevance" : sort;
+    navigate(params, order === "relevance" && !params.has("search") ? "name" : order);
   }
 
   function clearFilters() {
-    // Typed fields hold their own text, so they are redrawn empty.
-    setFieldsVersion((v) => v + 1);
-    router.push("/college-planning/discover");
+    router.push(path, { scroll: false });
   }
 
-  function numberField(key: string, label: string, placeholder: string, percent = false) {
-    const saved = searchParams.get(key) ?? "";
+  function numberField(key: keyof CollegeDiscoveryFilters, label: string, placeholder: string, max = 10_000_000) {
+    const saved = filters[key];
+    const rate = rates.has(key);
     return (
       <Input
         id={`filter-${key}`}
+        name={key}
         label={label}
         type="number"
-        min={0}
-        max={percent ? 100 : undefined}
+        min={key === "rankMax" ? 1 : 0}
+        max={rate ? 100 : max}
+        step={rate ? "any" : 1}
         placeholder={placeholder}
-        defaultValue={percent && saved ? String(Math.round(Number(saved) * 1000) / 10) : saved}
-        onBlur={(e) => {
-          const typed = e.target.value;
-          updateFilter(key, percent && typed ? String(Number(typed) / 100) : typed);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-        }}
+        defaultValue={rate && saved != null ? Number((Number(saved) * 100).toFixed(8)) : saved ?? ""}
       />
     );
-  }
-
-  function getRankLabel(c: CollegeRow) {
-    if (c.usnews_national_rank) return `#${c.usnews_national_rank}`;
-    if (c.usnews_liberal_arts_rank) return `#${c.usnews_liberal_arts_rank} LAC`;
-    return null;
   }
 
   const columns: Column<CollegeRow>[] = [
@@ -160,14 +101,18 @@ export function DiscoverClient({
           <p className="meta">
             {[[c.city, c.state_region].filter(Boolean).join(", "), c.institution_type].filter(Boolean).join(" · ")}
           </p>
+          {c.program && <p className="text-sm">{c.program.exact ? "Major" : "Related program"} · {c.program.title}</p>}
+          {c.small && <p className="meta">{c.small} of sections under 20</p>}
+          {c.need != null && <p className="meta">{c.need}% of need met on average</p>}
+          {filters.merit && <p className="meta">Merit aid reported</p>}
+          {sort === "earnings_desc" && <p className="meta">10-year earnings {usd(c.earnings_median_10yr)}</p>}
         </div>
       ),
     },
-    { key: "rank", header: "US News", render: (c) => getRankLabel(c) ?? "—" },
     { key: "accept", header: "Accept rate", align: "right", render: (c) => pct(c.acceptance_rate) },
     { key: "sat", header: "SAT", align: "right", render: (c) => c.sat_avg ?? "—" },
     { key: "act", header: "ACT", align: "right", render: (c) => c.act_avg ?? "—" },
-    { key: "tuition", header: "Tuition", align: "right", render: (c) => usd(c.tuition_out_state) },
+    { key: "tuition", header: "Out-of-state tuition", align: "right", render: (c) => usd(c.tuition_out_state) },
     { key: "net", header: "Net price", align: "right", render: (c) => usd(c.net_price_avg) },
     { key: "grad", header: "Grad rate", align: "right", render: (c) => pct(c.graduation_rate) },
     { key: "size", header: "Students", align: "right", render: (c) => c.undergraduate_size?.toLocaleString() ?? "—" },
@@ -191,6 +136,9 @@ export function DiscoverClient({
       render: (c) => <AddToListButton collegeId={c.id} collegeName={c.name} students={students} />,
     },
   ];
+  if (hasRanks) columns.splice(1, 0, {
+    key: "rank", header: "U.S. News", render: (c) => c.rankLabel ?? "—",
+  });
 
   return (
     <PageShell
@@ -200,11 +148,7 @@ export function DiscoverClient({
         compareList.size >= 2 ? (
           <Button
             icon="viewBoard"
-            onClick={() =>
-              router.push(
-                `/college-planning/compare?ids=${[...compareList].join(",")}`
-              )
-            }
+            onClick={() => router.push(`/college-planning/compare?ids=${[...compareList].join(",")}`)}
           >
             Compare ({compareList.size})
           </Button>
@@ -235,94 +179,117 @@ export function DiscoverClient({
           </div>
         }
       >
-        <div id="college-filter-fields" hidden={!showFilters}>
-          <div key={fieldsVersion} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Input
-                  id="filter-search"
-                  type="search"
-                  label="College name"
-                  placeholder="Search by name..."
-                  defaultValue={searchParams.get("search") ?? ""}
-                  onBlur={(e) => updateFilter("search", e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") updateFilter("search", (e.target as HTMLInputElement).value);
-                  }}
-                />
+        <form id="college-filter-fields" key={applied.toString()} hidden={!showFilters} onSubmit={submitFilters} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Input
+              id="filter-search" name="search" type="search" label="College name" maxLength={120}
+              placeholder="Name or initials" defaultValue={filters.search}
+            />
+            <Select
+              id="filter-state" name="state" label="State" placeholder="Any state" defaultValue={filters.state}
+              options={states.map((s) => ({ value: s, label: s }))}
+            />
+            <Select
+              id="filter-type" name="institution_type" label="School type" placeholder="Any type"
+              defaultValue={filters.institution_type}
+              options={[
+                { value: "Public", label: "Public" },
+                { value: "Private nonprofit", label: "Private nonprofit" },
+                { value: "Private for-profit", label: "Private for-profit" },
+              ]}
+            />
+            <Select
+              id="filter-setting" name="locale_type" label="Setting" placeholder="Any setting" defaultValue={filters.locale_type}
+              options={["City", "Suburb", "Town", "Rural"].map((s) => ({ value: s, label: s }))}
+            />
+            <Input
+              id="filter-field" name="field" label="Major" placeholder="e.g. Computer science"
+              minLength={2} maxLength={100} defaultValue={filters.field}
+            />
+            <Select
+              id="filter-major" name="major" label="Major match" placeholder="Include related programs"
+              options={[{ value: "exact", label: "Exact only" }]} defaultValue={filters.major}
+            />
+            {hasRanks && (
+              <>
                 <Select
-                  id="filter-state"
-                  label="State"
-                  placeholder="Any state"
-                  value={searchParams.get("state") ?? ""}
-                  onChange={(e) => updateFilter("state", e.target.value)}
-                  options={states.map((s) => ({ value: s, label: s }))}
+                  id="filter-group" name="group" label="U.S. News category" defaultValue={filters.group}
+                  placeholder="All colleges (overall ranks)"
+                  options={Object.entries(groups).map(([value, label]) => ({ value, label }))}
                 />
-                <Select
-                  id="filter-type"
-                  label="School Type"
-                  placeholder="Any type"
-                  value={searchParams.get("institution_type") ?? ""}
-                  onChange={(e) => updateFilter("institution_type", e.target.value)}
-                  options={[
-                    { value: "Public", label: "Public" },
-                    { value: "Private nonprofit", label: "Private Nonprofit" },
-                    { value: "Private for-profit", label: "Private For-Profit" },
-                  ]}
-                />
-                <Select
-                  id="filter-setting"
-                  label="Setting"
-                  placeholder="Any setting"
-                  value={searchParams.get("locale_type") ?? ""}
-                  onChange={(e) => updateFilter("locale_type", e.target.value)}
-                  options={[
-                    { value: "City", label: "City" },
-                    { value: "Suburb", label: "Suburb" },
-                    { value: "Town", label: "Town" },
-                    { value: "Rural", label: "Rural" },
-                  ]}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {numberField("sat_min", "SAT at least", "e.g. 1200")}
-                {numberField("sat_max", "SAT at most", "e.g. 1500")}
-                {numberField("act_min", "ACT at least", "e.g. 25")}
-                {numberField("act_max", "ACT at most", "e.g. 34")}
-                {numberField("acceptance_rate_min", "Acceptance at least (%)", "e.g. 10", true)}
-                {numberField("acceptance_rate_max", "Acceptance at most (%)", "e.g. 50", true)}
-                {numberField("graduation_rate_min", "Graduation at least (%)", "e.g. 80", true)}
-                {numberField("usnews_rank_max", "US News rank within", "e.g. 50")}
-                {numberField("enrollment_min", "Students at least", "e.g. 5000")}
-                {numberField("enrollment_max", "Students at most", "e.g. 30000")}
-                {numberField("tuition_max", "Out-of-state tuition at most", "e.g. 50000")}
-              </div>
+                {numberField("rankMax", "Rank at most", "e.g. 50", 9999)}
+              </>
+            )}
           </div>
-        </div>
+          {filters.field && <p className="meta">Major matches come from IPEDS and reviewed college websites.</p>}
+          {hasRanks && (
+            <p className="meta">
+              Choose a category or set a rank limit to see only schools with a published rank in our catalog.
+              Ties count. National universities and liberal arts colleges are ranked separately.
+            </p>
+          )}
+          <details open={filters.small != null || filters.need != null || !!filters.merit || filters.net != null || filters.tuition_max != null}>
+            <summary className="cursor-pointer font-semibold text-primary-700">Class size, cost and aid</summary>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {numberField("small", "Sections under 20 students, at least (%)", "e.g. 50", 100)}
+              {numberField("need", "Average need met, at least (%)", "e.g. 90", 100)}
+              <Select
+                id="filter-merit" name="merit" label="Merit aid" placeholder="Any"
+                options={[{ value: "yes", label: "Evidence of merit aid" }]} defaultValue={filters.merit}
+              />
+              {numberField("net", "Average net price at most ($)", "e.g. 25000", 1_000_000)}
+              {numberField("tuition_max", "Out-of-state tuition at most ($)", "e.g. 50000")}
+            </div>
+            <p className="meta mt-3">
+              The Common Data Set reports campus-wide class sizes and average need met for first-year aid recipients.
+              Aid may include loans.
+              Merit aid requires reported academic awards or a verified merit scholarship. Individual awards vary.
+              Schools with missing data are excluded when a filter requires it.
+            </p>
+          </details>
+          <details open={Object.keys(filters).some((key) => /^(sat|act|acceptance|graduation|enrollment)_/.test(key))}>
+            <summary className="cursor-pointer font-semibold text-primary-700">Admissions, graduation and enrollment</summary>
+            <div className="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {numberField("sat_min", "SAT at least", "e.g. 1200", 1600)}
+              {numberField("sat_max", "SAT at most", "e.g. 1500", 1600)}
+              {numberField("act_min", "ACT at least", "e.g. 25", 36)}
+              {numberField("act_max", "ACT at most", "e.g. 34", 36)}
+              {numberField("acceptance_rate_min", "Acceptance at least (%)", "e.g. 10")}
+              {numberField("acceptance_rate_max", "Acceptance at most (%)", "e.g. 50")}
+              {numberField("enrollment_min", "Students at least", "e.g. 5000")}
+              {numberField("enrollment_max", "Students at most", "e.g. 30000")}
+              {numberField("graduation_rate_min", "Graduation at least (%)", "e.g. 80")}
+            </div>
+          </details>
+          <Button type="submit" icon="search">Apply filters</Button>
+        </form>
       </SectionCard>
 
       <Card>
-        <div className="toolbar flex flex-wrap items-center gap-3">
-          <p className="text-sm text-gray-600">
-            {activeFilters === 0
-              ? "Showing colleges ranked in the US News top 100. Add a filter to search the whole catalog."
-              : `${sorted.length} college${sorted.length === 1 ? "" : "s"} found`}
+        <div id="college-discovery-results" className="toolbar flex scroll-mt-4 flex-wrap items-center gap-3">
+          {rankingUnavailable && (
+            <p className="meta w-full">The requested ranking is unavailable. Results use the other filters only.</p>
+          )}
+          <p role="status" className="text-sm text-gray-600">
+            {total.toLocaleString()} college{total === 1 ? "" : "s"} found
           </p>
           <Select
             aria-label="Sort colleges"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            value={sort}
+            onChange={(e) => navigate(new URLSearchParams(applied), e.target.value)}
             options={sortOptions}
-            className="w-64 sm:ml-auto"
+            className="max-w-full sm:ml-auto sm:w-auto"
           />
           <p className="meta w-full" aria-live="polite">
             {compareList.size === 0
               ? "Tick two to four colleges to compare them."
-              : compareList.size === 1
-                ? "1 selected. Tick at least one more to compare."
-                : `${compareList.size} selected to compare${compareList.size === 4 ? ", the most you can pick" : ""}.`}
+              : `${compareList.size} selected to compare across pages.`}
+            {compareList.size > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => setCompareList(new Set())}>Clear selection</Button>
+            )}
           </p>
         </div>
-        {sorted.length === 0 ? (
+        {colleges.length === 0 ? (
           <EmptyState
             icon={<Icon name="search" className="h-6 w-6" />}
             title="No colleges match"
@@ -332,11 +299,15 @@ export function DiscoverClient({
           />
         ) : (
           <DataTable
-            key={`${sortBy}-${searchParams.toString()}`}
             responsiveCards
             columns={columns}
-            data={sorted}
+            data={colleges}
             keyExtractor={(c) => c.id}
+            server={{
+              page, pageSize, total, sort: null,
+              onPageChange: (nextPage) => navigate(new URLSearchParams(applied), sort, nextPage),
+              onSortChange: () => {},
+            }}
           />
         )}
       </Card>

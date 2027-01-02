@@ -10,6 +10,14 @@ The annual U.S. News edition supplies overall results first. Public National Uni
 
 Rankings and reputation contribute no [personal fit points](./COLLEGE_DISCOVERY.md#how-personal-fit-works-in-phase-11), even when the student ranks reputation first. The separate legacy U.S. News fields lack a confirmed edition and tie information. They supply neither a result in this panel nor a score bonus in the earlier staff fallback.
 
+## Using ranks in search and lists
+
+Student and family lists, counselor planning, staff comparisons and both discovery pages read the current licensed edition used on the college profile. A school is matched by UNITID. Compact results carry the category, edition and any tie. Historical database columns stay in place for compatibility and supply no fallback. With no edition configured, the app omits ranking search controls and keeps the existing public series and methodology guides.
+
+Search starts with all schools. Picking a list limits results to schools with a rank in that list. A maximum includes all ties at that position. A rank limit without a category applies independently to National Universities and National Liberal Arts Colleges. Rank sorting keeps those groups separate and places missing positions last. Missing coverage says nothing about a school's standing. University announcements remain separate from rank filters.
+
+When refreshing an edition, run the ranking, discovery and college-list tests with the verified server package and again without it. Verify an overall rank, a program list, tied positions and a campus outside coverage. Keep the source files and packaged payload outside Git.
+
 ## Phase 12A and 12B · University announcements
 
 Counselworks looks for U.S. News, Niche, Forbes, The Princeton Review, Money and TIME on university sites. These are selective announcements. A missing result says nothing about placement. Keep the existing public snapshots, external publisher guides and university announcements distinct. This process never downloads a commercial ranking list or gives a ranking fit points.

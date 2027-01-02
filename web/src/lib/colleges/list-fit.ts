@@ -187,6 +187,7 @@ function evaluate(a: ListAnswer, c: ListScorableCollege, homeState: string | nul
       const pick = picks[0];
       const net = comparablePrice(c, homeState);
       if (pick === "no_limit") return { status: "flexible", reason: "Cost won't limit choices; no ranking effect." };
+      if (pick === "compare" && net == null) return { status: "flexible", reason: "Compare prices when available." };
       if (pick === "ask_parents") return { status: "unknown", reason: "Waiting on the family's view of cost." };
       const aid = cdsFor(c.scorecard_id)?.aid;
       const evidence = aid && aidEvidence(aid, pick, a.importance === "requirement", net);

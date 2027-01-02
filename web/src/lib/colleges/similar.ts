@@ -59,7 +59,7 @@ function differences(a: Campus, b: Campus, home: string | null) {
 
 // Require two independent similarities. Even an exceptional price or admit
 // rate can't put an otherwise unrelated campus into the results.
-function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>, home: string | null, field?: string): Option<T> | null {
+function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>, home: string | null, field?: string, major?: "exact"): Option<T> | null {
   const changes = differences(a, b, home);
   if (!Object.keys(changes).length) return null;
   const shared: string[] = [];
@@ -69,9 +69,10 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
     shared.push(fact);
   }
   if (field) {
-    const title = matchedField(b, { field });
+    const title = matchedField(b, { field, major });
     if (!title) return null;
-    add(4, "Both reported programs related to your search. This school listed “" + title + "”.");
+    add(4, major === "exact" ? "This school also reports “" + title + "”."
+      : "Both reported programs related to your search. This school listed “" + title + "”.");
   } else if (a.fieldEvidence && a.fieldEvidence === b.fieldEvidence && fields.has(a.fieldEvidence) &&
     programsFor(b.scorecard_id, b.officialFacts).includes(a.fieldEvidence)) {
     add(4, "Both reported a bachelor’s program in “" + a.fieldEvidence + "”.");
@@ -113,16 +114,16 @@ function compare<T extends Campus>(a: Campus, b: T, fields: ReadonlySet<string>,
 /** The full catalog is considered only on request. Fit can refine the order
  * among comparable schools, never override a known requirement conflict.
  * A field from search stays in effect when it matches the starting school. */
-export function similarColleges<T extends Campus>(source: Campus, candidates: readonly T[], field?: string, homeState?: string | null) {
+export function similarColleges<T extends Campus>(source: Campus, candidates: readonly T[], field?: string, homeState?: string | null, major?: "exact") {
   const home = stateCode(homeState);
-  const activeField = field && matchedField(source, { field }) ? field : undefined;
+  const activeField = field && matchedField(source, { field, major }) ? field : undefined;
   const fields = new Set(programsFor(source.scorecard_id, source.officialFacts));
   const options: Option<T>[] = [];
   const seen = new Set([source.id]);
   for (const college of candidates) {
     if (seen.has(college.id) || !college.scorecard_synced_at || college.excludedReasons.length || college.namedByStudent) continue;
     seen.add(college.id);
-    const option = compare(source, college, fields, home, activeField);
+    const option = compare(source, college, fields, home, activeField, major);
     if (option) options.push(option);
   }
   const strength = (o: Option<T>) => o.similarity + Math.max(-4, Math.min(4, o.college.score / 8));

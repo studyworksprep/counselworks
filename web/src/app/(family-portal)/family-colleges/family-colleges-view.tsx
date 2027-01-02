@@ -62,7 +62,7 @@ export function FamilyCollegesView({ lists, outcomes, cards }: {
       category={row.category}
       subtitle={row.major}
       stats={college}
-      rank={row.rankLabel}
+      rank={row.rank?.label}
       badges={
         <>
           {row.round && <Badge variant="outline">{row.round}</Badge>}
