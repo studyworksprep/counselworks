@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { familyListEntry, summarizeFamilyList, type FamilyCollege, type FamilyCollegeSource } from "@/lib/colleges/family-list";
+import { discoveryRank } from "@/lib/colleges/rankings/discovery";
+
+vi.mock("@/lib/colleges/rankings/discovery", () => ({ discoveryRank: vi.fn(() => null) }));
 
 const college = (over: Partial<FamilyCollege> = {}): FamilyCollege => ({
   id: "c", name: "Elm College", city: "Elm", state_region: "OH", acceptance_rate: 0.4, sat_avg: 1300, act_avg: 29,
   undergraduate_size: 2000, tuition_in_state: 50000, tuition_out_state: 50000, net_price_avg: 20000, graduation_rate: 0.8,
   retention_rate: 0.9, earnings_median_10yr: 60000, institution_type: "private_nonprofit", locale_type: "town",
-  usnews_national_rank: null, usnews_liberal_arts_rank: 40, ...over,
+  scorecard_id: 100001, ...over,
 });
 const item = (over: Partial<FamilyCollegeSource> = {}): FamilyCollegeSource => ({
   id: "sc", student_id: "s", category: "target", round_type: "ea", intended_major: null, status: "researching",
@@ -13,6 +16,12 @@ const item = (over: Partial<FamilyCollegeSource> = {}): FamilyCollegeSource => (
 });
 
 describe("family college list", () => {
+  it("looks up the exact campus and never falls back to a legacy position", () => {
+    const source = item({ colleges: [{ ...college(), usnews_national_rank: 12 } as FamilyCollege] });
+    expect(familyListEntry(source)!.row.rank).toBeNull();
+    expect(discoveryRank).toHaveBeenCalledWith(100001);
+  });
+
   it("never carries the student's private research, even if a row brings it", () => {
     const { row } = familyListEntry({ ...item(), private_interest: 5, open_questions: "secret" } as FamilyCollegeSource)!;
     expect(row).toMatchObject({ interest: null, questions: "", application: null, position: null });

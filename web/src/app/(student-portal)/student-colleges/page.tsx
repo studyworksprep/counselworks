@@ -8,6 +8,7 @@ import { summarizeCollegePlan } from "@/lib/colleges/plan";
 import { AddCollegeButton } from "@/components/colleges/student-list-actions";
 import { CollegeListBoard } from "@/components/colleges/college-list-board";
 import type { CollegeListRow } from "@/lib/colleges/list-columns";
+import { discoveryRank } from "@/lib/colleges/rankings/discovery";
 import Link from "next/link";
 import { CollegeListTabs, CounselorRequests, SavedColleges, SavedPlanSummary } from "./college-research";
 import { redirect } from "next/navigation";
@@ -53,8 +54,7 @@ interface CollegeType {
   earnings_median_10yr: number | null;
   institution_type: string | null;
   locale_type: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
+  scorecard_id: number | null;
 }
 
 const statusBadgeVariant: Record<string, "default" | "primary" | "success"> = {
@@ -159,9 +159,6 @@ async function OfficialList({ data, removed, notes, unlocked, progress, cards, o
     const college = (item as Record<string, unknown>).colleges as CollegeType | CollegeType[] | null;
     return college ? (Array.isArray(college) ? college[0] : college) : null;
   };
-  const rankOf = (c: CollegeType) => c.usnews_national_rank
-    ? `#${c.usnews_national_rank} National`
-    : c.usnews_liberal_arts_rank ? `#${c.usnews_liberal_arts_rank} Liberal Arts` : null;
   // The same card serves the Cards layout and the list's side panel.
   const renderCard = (item: (typeof data)[number], category: string, headingLevel?: "h2") => {
     const c = collegeOf(item);
@@ -176,7 +173,7 @@ async function OfficialList({ data, removed, notes, unlocked, progress, cards, o
         category={category}
         subtitle={item.intended_major}
         stats={c}
-        rank={rankOf(c)}
+        rank={discoveryRank(c.scorecard_id)?.label}
         badges={
           <>
             {item.round_type && (
@@ -250,7 +247,7 @@ async function OfficialList({ data, removed, notes, unlocked, progress, cards, o
       undergrads: c.undergraduate_size, admitRate: c.acceptance_rate, sat: c.sat_avg, act: c.act_avg,
       netPrice: c.net_price_avg, tuitionIn: c.tuition_in_state, tuitionOut: c.tuition_out_state,
       gradRate: c.graduation_rate, retention: c.retention_rate, earnings: c.earnings_median_10yr,
-      rank: c.usnews_national_rank ?? c.usnews_liberal_arts_rank, rankLabel: rankOf(c),
+      rank: discoveryRank(c.scorecard_id),
       interest: plan?.interest ?? null, questions: plan?.questions ?? "",
       application: plan?.application ? { href: plan.application.href, status: plan.application.status } : null,
       position: plan?.position ?? null,

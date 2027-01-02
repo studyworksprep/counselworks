@@ -50,6 +50,10 @@ export function opportunityLabel(fact: Fact) {
   return opportunity(fact)?.[2];
 }
 
+export function hasMeritOpportunity(unitId: number, facts: readonly OfficialFact[]) {
+  return facts.some((fact) => fact.unitId === unitId && opportunity(fact) === opportunities.merit);
+}
+
 export function matchingOpportunity(answer: ListAnswer, unitId: number | null | undefined, facts: readonly OfficialFact[]) {
   if (!unitId || answer.unsure || answer.options.includes("flexible")) return;
   for (const fact of facts) {

@@ -2,6 +2,7 @@ import { ROUND_SHORT_LABELS } from "../constants/applications";
 import { COLLEGE_BALANCE_CATEGORIES, COLLEGE_LIST_STATUS_LABELS } from "../constants/colleges";
 import { humanizeToken } from "../utils";
 import type { CollegeListRow } from "./list-columns";
+import { discoveryRank } from "./rankings/discovery";
 import { displayCategory } from "./list-guidance";
 
 /**
@@ -28,8 +29,7 @@ export interface FamilyCollege {
   earnings_median_10yr: number | null;
   institution_type: string | null;
   locale_type: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
+  scorecard_id: number | null;
 }
 
 export interface FamilyCollegeSource {
@@ -45,11 +45,6 @@ export interface FamilyCollegeSource {
 export interface FamilyListEntry {
   row: CollegeListRow;
   college: FamilyCollege;
-}
-
-function rankLabel(c: FamilyCollege): string | null {
-  if (c.usnews_national_rank) return `#${c.usnews_national_rank} National`;
-  return c.usnews_liberal_arts_rank ? `#${c.usnews_liberal_arts_rank} Liberal Arts` : null;
 }
 
 export function familyListEntry(item: FamilyCollegeSource): FamilyListEntry | null {
@@ -70,7 +65,7 @@ export function familyListEntry(item: FamilyCollegeSource): FamilyListEntry | nu
       undergrads: c.undergraduate_size, admitRate: c.acceptance_rate, sat: c.sat_avg, act: c.act_avg,
       netPrice: c.net_price_avg, tuitionIn: c.tuition_in_state, tuitionOut: c.tuition_out_state,
       gradRate: c.graduation_rate, retention: c.retention_rate, earnings: c.earnings_median_10yr,
-      rank: c.usnews_national_rank ?? c.usnews_liberal_arts_rank, rankLabel: rankLabel(c),
+      rank: discoveryRank(c.scorecard_id),
       interest: null, questions: "", application: null, position: null,
     },
   };

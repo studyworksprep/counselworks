@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { similarColleges } from "@/lib/colleges/similar";
-import { pairHref, profileHref, researchBackLink, researchField, resultsHref, similarHref } from "@/lib/colleges/research-links";
+import { pairHref, profileHref, researchBackLink, researchField, researchProgram, resultsHref, similarHref } from "@/lib/colleges/research-links";
 
 const school: Parameters<typeof similarColleges>[0] = {
   id: "source", name: "Source", undergraduate_size: 8000, acceptance_rate: 0.2, graduation_rate: 0.85,
@@ -85,12 +85,20 @@ describe("similar colleges", () => {
     expect(result[0].college.unverifiedRequirements).toEqual(["Confirm direct entry."]);
   });
 
+  it("retains the exact program constraint in similar results", () => {
+    const emory = { ...school, scorecard_id: 139658 };
+    const uf = { ...price, scorecard_id: 134130 };
+    expect(similarColleges(emory, [uf], "CS")).toHaveLength(1);
+    expect(similarColleges(emory, [uf], "CS", null, "exact")).toEqual([]);
+  });
+
   it("preserves the search, selection and similar panel through a pair comparison", () => {
     const one = "00000000-0000-0000-0000-000000000001";
     const two = "00000000-0000-0000-0000-000000000002";
-    const search = resultsHref("Miami", 3, { field: "nursing", size: "large" });
+    const search = resultsHref("Miami", 3, { field: "nursing", major: "exact", size: "large" });
     const panel = similarHref(one, search);
     expect(researchField(panel)).toBe("nursing");
+    expect(researchProgram(panel)).toEqual({ field: "nursing", major: "exact" });
     const nextPanel = researchBackLink(similarHref(two, panel));
     expect(nextPanel).toBe(similarHref(two, search));
     expect(researchField(nextPanel)).toBe("nursing");

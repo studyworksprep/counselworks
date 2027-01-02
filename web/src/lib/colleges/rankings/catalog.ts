@@ -143,11 +143,26 @@ export function buildCatalog(input: unknown, campuses: Record<string, string[]>)
     return { rankings, guides };
   }
 
-  return forCampus;
+  // Search invokes this once per day, then looks up each campus in the same
+  // verified edition index as the profile. Never fall back to an earlier row.
+  function licensedGroups(today: string, provider: string) {
+    return [...series.values()].flatMap((list) => {
+      const latest = list.find((item) => item.verified <= today);
+      if (latest?.data.rights !== "licensed" || latest.provider !== provider) return [];
+      const { series, edition, title } = latest;
+      const rows = byEdition.get(latest)!;
+      return [{ series, edition, title, lookup: (unitId: number) => rows.get(unitId) }];
+    });
+  }
+
+  return Object.assign(forCampus, { licensedGroups });
+}
+
+export function compactPosition({ rank, tied, rangeEnd }: Pick<Result, "rank" | "tied" | "rangeEnd">) {
+  return `#${rank}${rangeEnd ? "–" + rangeEnd : ""}${tied ? " (tie)" : ""}`;
 }
 
 export function position({ result, fieldSize }: Ranking) {
-  const { rank, tied, rangeEnd } = result;
   const size = fieldSize ? " of " + fieldSize.toLocaleString("en-US") : "";
-  return `#${rank}${rangeEnd ? "–" + rangeEnd : ""}${tied ? " (tie)" : ""}${size}`;
+  return compactPosition(result) + size;
 }

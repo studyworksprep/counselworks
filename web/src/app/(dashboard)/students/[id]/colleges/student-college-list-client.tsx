@@ -1,5 +1,7 @@
 "use client";
 
+import type { PlanningRanks } from "@/lib/colleges/rankings/discovery";
+
 import {
   useMemo,
   useState,
@@ -89,9 +91,7 @@ interface College {
   institution_type: string | null;
   locale_type: string | null;
   scorecard_synced_at: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
-  usnews_business_rank: number | null;
+  ranks: PlanningRanks;
 }
 
 interface ApplicationRow {
@@ -362,48 +362,20 @@ const ALL_COLUMNS: ColumnDef[] = [
       <span className="text-gray-700">{num(r.colleges?.undergraduate_size ?? null)}</span>
     ),
   },
-  {
-    key: "usnews_national_rank",
-    header: "US News (Nat'l)",
+  // Keep the existing column preference keys. Each column sorts just one series.
+  ...([
+    { key: "usnews_national_rank", header: "U.S. News (National)", field: "national" },
+    { key: "usnews_liberal_arts_rank", header: "U.S. News (Liberal arts)", field: "liberalArts" },
+    { key: "usnews_business_rank", header: "U.S. News (Business)", field: "business" },
+  ] as const).map<ColumnDef>(({ key, header, field }) => ({
+    key, header,
     group: "Rankings",
     align: "right",
-    value: (r) => r.colleges?.usnews_national_rank ?? null,
+    value: (r) => r.colleges?.ranks[field]?.rank ?? null,
     render: (r) => (
-      <span className="text-gray-700">
-        {r.colleges?.usnews_national_rank
-          ? `#${r.colleges.usnews_national_rank}`
-          : "—"}
-      </span>
+      <span className="text-gray-700">{r.colleges?.ranks[field]?.label ?? "—"}</span>
     ),
-  },
-  {
-    key: "usnews_liberal_arts_rank",
-    header: "US News (LAC)",
-    group: "Rankings",
-    align: "right",
-    value: (r) => r.colleges?.usnews_liberal_arts_rank ?? null,
-    render: (r) => (
-      <span className="text-gray-700">
-        {r.colleges?.usnews_liberal_arts_rank
-          ? `#${r.colleges.usnews_liberal_arts_rank}`
-          : "—"}
-      </span>
-    ),
-  },
-  {
-    key: "usnews_business_rank",
-    header: "US News (Bus.)",
-    group: "Rankings",
-    align: "right",
-    value: (r) => r.colleges?.usnews_business_rank ?? null,
-    render: (r) => (
-      <span className="text-gray-700">
-        {r.colleges?.usnews_business_rank
-          ? `#${r.colleges.usnews_business_rank}`
-          : "—"}
-      </span>
-    ),
-  },
+  })),
   {
     key: "acceptance_rate",
     header: "Accept Rate",

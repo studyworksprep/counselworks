@@ -23,8 +23,10 @@ export async function readCollegeCatalog<T>(
   return rows;
 }
 
+export const CATALOG_PAGE_SIZE = 20;
+
 export function catalogPage<T>(rows: readonly T[], requested: number) {
-  const size = 20;
+  const size = CATALOG_PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const page = Number.isSafeInteger(requested) ? Math.max(1, Math.min(requested, pages)) : 1;
   const offset = (page - 1) * size;

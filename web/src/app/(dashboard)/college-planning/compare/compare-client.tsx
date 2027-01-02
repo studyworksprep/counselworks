@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { ArrowLink } from "@/components/ui/arrow-link";
 import { StatusIcon } from "@/components/ui/status-chip";
 import { cn } from "@/lib/utils";
+import type { comparisonRanks } from "@/lib/colleges/rankings/discovery";
 
 interface CollegeData {
   id: string;
@@ -28,9 +29,6 @@ interface CollegeData {
   federal_loan_rate: number | null;
   institution_type: string | null;
   locale_type: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
-  usnews_business_rank: number | null;
 }
 
 function pct(v: number | null) { return v == null ? "—" : `${(v * 100).toFixed(1)}%`; }
@@ -50,10 +48,6 @@ const COMPARE_ROWS: CompareRow[] = [
   { label: "Type", group: "Overview", getValue: (c) => c.institution_type ?? "—" },
   { label: "Setting", group: "Overview", getValue: (c) => c.locale_type ?? "—" },
   { label: "Enrollment", group: "Overview", getValue: (c) => num(c.undergraduate_size) },
-  // Rankings
-  { label: "US News National", group: "Rankings", getValue: (c) => c.usnews_national_rank ? `#${c.usnews_national_rank}` : "—", highlight: "lower-better" },
-  { label: "US News LAC", group: "Rankings", getValue: (c) => c.usnews_liberal_arts_rank ? `#${c.usnews_liberal_arts_rank}` : "—", highlight: "lower-better" },
-  { label: "US News Business", group: "Rankings", getValue: (c) => c.usnews_business_rank ? `#${c.usnews_business_rank}` : "—", highlight: "lower-better" },
   // Admissions
   { label: "Acceptance Rate", group: "Admissions", getValue: (c) => pct(c.acceptance_rate) },
   { label: "SAT Average", group: "Admissions", getValue: (c) => c.sat_avg ? String(c.sat_avg) : "—", highlight: "higher-better" },
@@ -83,8 +77,15 @@ function getBest(colleges: CollegeData[], row: CompareRow): Set<number> {
   return new Set(values.flatMap((v, i) => (v === best ? [i] : [])));
 }
 
-export function CompareClient({ colleges }: { colleges: CollegeData[] }) {
-  const groups = [...new Set(COMPARE_ROWS.map((r) => r.group))];
+export function CompareClient({ colleges, ranks }: {
+  colleges: CollegeData[];
+  ranks: ReturnType<typeof comparisonRanks>;
+}) {
+  const rows = COMPARE_ROWS.concat(ranks.map<CompareRow>(({ title, edition, positions }) => ({
+    label: title, group: `U.S. News · ${edition}`,
+    getValue: (c) => positions[c.id] ?? "—", highlight: "lower-better",
+  })));
+  const groups = [...new Set(rows.map((r) => r.group))];
 
   return (
     <PageShell
@@ -121,7 +122,7 @@ export function CompareClient({ colleges }: { colleges: CollegeData[] }) {
                     {group}
                   </th>
                 </tr>
-                {COMPARE_ROWS.filter((r) => r.group === group).map((row) => {
+                {rows.filter((r) => r.group === group).map((row) => {
                   const best = getBest(colleges, row);
                   return (
                     <tr key={row.label}>

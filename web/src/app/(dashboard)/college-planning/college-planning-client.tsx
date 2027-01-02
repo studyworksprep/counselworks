@@ -1,5 +1,7 @@
 "use client";
 
+import type { PlanningRanks } from "@/lib/colleges/rankings/discovery";
+
 import { CollegePlanningTabs } from "@/components/colleges/college-planning-tabs";
 import Link from "next/link";
 
@@ -70,9 +72,7 @@ export interface CollegeListRow {
   federal_loan_rate: number | null;
   institution_type: string | null;
   locale_type: string | null;
-  usnews_national_rank: number | null;
-  usnews_liberal_arts_rank: number | null;
-  usnews_business_rank: number | null;
+  ranks: PlanningRanks;
   has_scorecard: boolean;
 }
 
@@ -157,26 +157,17 @@ const ALL_COLUMNS: ColumnDef[] = [
   },
   {
     key: "usnews_rank",
-    header: "US News",
+    header: "U.S. News",
     group: "Rankings",
-    render: (row) => {
-      const label = row.usnews_national_rank
-        ? `#${row.usnews_national_rank}`
-        : row.usnews_liberal_arts_rank
-          ? `#${row.usnews_liberal_arts_rank} LAC`
-          : "—";
-      return <span className="text-gray-700">{label}</span>;
-    },
+    render: ({ ranks }) => (
+      <span className="text-gray-700">{(ranks.national ?? ranks.liberalArts)?.label ?? "—"}</span>
+    ),
   },
   {
     key: "usnews_business_rank",
-    header: "Business Rank",
+    header: "U.S. News business",
     group: "Rankings",
-    render: (row) => (
-      <span className="text-gray-700">
-        {row.usnews_business_rank ? `#${row.usnews_business_rank}` : "—"}
-      </span>
-    ),
+    render: ({ ranks }) => <span className="text-gray-700">{ranks.business?.label ?? "—"}</span>,
   },
   {
     key: "acceptance_rate",

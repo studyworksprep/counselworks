@@ -27,9 +27,11 @@ import { scoreCollegeWithListProfile, selectRecommendations } from "../colleges/
 import { inAdmitRateRange, type BalanceFocus } from "../colleges/list-guidance";
 import { similarColleges } from "../colleges/similar";
 import { buildCollegePlan } from "../colleges/plan";
+import { staffDiscovery, type StaffSearchParams } from "../colleges/staff-discovery";
 import { catalogPage, readCollegeCatalog } from "../colleges/catalog";
-import { searchColleges } from "../colleges/catalog-search";
-import { matchesFilters, type StudentFilters } from "../colleges/student-filters";
+import { exploreSearch, searchRequirements } from "../colleges/explore-search";
+import { discoveryRank } from "../colleges/rankings/discovery";
+import type { StudentFilters } from "../colleges/student-filters";
 import { canDecideCollegeSuggestions, hasFinishedListStage, requireOwnStudent } from "../auth/college-suggestions";
 import { LIST_STAGE_KEYS } from "../notifications/interview-milestones";
 import { scoreCollegeWithInterview } from "../colleges/recommendation";
@@ -865,8 +867,7 @@ export async function getStudentCollegeList(planning = false) {
          colleges(id, name, slug, city, state_region, acceptance_rate, sat_avg, act_avg,
                   undergraduate_size, tuition_in_state, tuition_out_state,
                   net_price_avg, graduation_rate, retention_rate,
-                  earnings_median_10yr, institution_type, locale_type,
-                  usnews_national_rank, usnews_liberal_arts_rank)`, options
+                  earnings_median_10yr, institution_type, locale_type, scorecard_id)`, options
       )
       .eq("firm_id", ctx.firmId)
       .eq("student_id", studentId)
@@ -962,8 +963,7 @@ export async function getParentCollegeLists() {
        colleges(id, name, slug, city, state_region, acceptance_rate, sat_avg, act_avg,
                 undergraduate_size, tuition_in_state, tuition_out_state, net_price_avg,
                 graduation_rate, retention_rate, earnings_median_10yr,
-                institution_type, locale_type,
-                usnews_national_rank, usnews_liberal_arts_rank)`
+                institution_type, locale_type, scorecard_id)`
     )
     .eq("firm_id", ctx.firmId)
     .in("student_id", studentIds)
@@ -1615,7 +1615,7 @@ export async function getCollegesForSelect() {
 // ---------------------------------------------------------------------------
 export async function getStudentColleges(studentId: string) {
   const ctx = await resolveUserAndFirm();
-  if (!ctx) return [];
+  if (!ctx || !isStaffRole(ctx.role)) return [];
 
   const db = getDb();
   const { data, error } = await db
@@ -1629,8 +1629,7 @@ export async function getStudentColleges(studentId: string) {
                 undergraduate_size, tuition_in_state, tuition_out_state,
                 net_price_avg, graduation_rate, retention_rate,
                 earnings_median_10yr, median_debt, federal_loan_rate,
-                institution_type, locale_type, scorecard_synced_at,
-                usnews_national_rank, usnews_liberal_arts_rank, usnews_business_rank),
+                institution_type, locale_type, scorecard_synced_at, scorecard_id),
        applications(id, stage, application_type, deadline_at, submitted_at, decision_result)`
     )
     .eq("firm_id", ctx.firmId)
@@ -1668,7 +1667,7 @@ export async function getCollegePlanningList(filters?: {
   category?: string;
 }) {
   const ctx = await resolveUserAndFirm();
-  if (!ctx) return [];
+  if (!ctx || !isStaffRole(ctx.role)) return [];
 
   const scopedIds = await getAssignedStudentIds(ctx);
   if (scopedIds !== null && scopedIds.length === 0) return [];
@@ -1683,8 +1682,7 @@ export async function getCollegePlanningList(filters?: {
                 undergraduate_size, tuition_in_state, tuition_out_state,
                 net_price_avg, graduation_rate, retention_rate,
                 earnings_median_10yr, median_debt, federal_loan_rate,
-                institution_type, locale_type, scorecard_synced_at,
-                usnews_national_rank, usnews_liberal_arts_rank, usnews_business_rank)`
+                institution_type, locale_type, scorecard_synced_at, scorecard_id)`
     )
     .eq("firm_id", ctx.firmId)
     .order("sort_order", { ascending: true })
@@ -1728,9 +1726,7 @@ export async function getCollegePlanningList(filters?: {
           institution_type: string | null;
           locale_type: string | null;
           scorecard_synced_at: string | null;
-          usnews_national_rank: number | null;
-          usnews_liberal_arts_rank: number | null;
-          usnews_business_rank: number | null;
+          scorecard_id: number | null;
         }
       | undefined;
     return {
@@ -1762,9 +1758,7 @@ export async function getCollegePlanningList(filters?: {
       federal_loan_rate: college?.federal_loan_rate ?? null,
       institution_type: college?.institution_type ?? null,
       locale_type: college?.locale_type ?? null,
-      usnews_national_rank: college?.usnews_national_rank ?? null,
-      usnews_liberal_arts_rank: college?.usnews_liberal_arts_rank ?? null,
-      usnews_business_rank: college?.usnews_business_rank ?? null,
+      scorecard_id: college?.scorecard_id ?? null,
       has_scorecard: !!college?.scorecard_synced_at,
     };
   });
@@ -1781,102 +1775,36 @@ export async function getCollegePlanningList(filters?: {
   return results;
 }
 
+// Exclude legacy position columns. Profiles and comparisons resolve ranks from
+// the same server-side edition as discovery, keyed only by campus UNITID.
+const COLLEGE_PROFILE_COLUMNS = `id, name, slug, scorecard_id, city, state_region, country,
+  website_url, application_platform, acceptance_rate, sat_avg, act_avg, undergraduate_size,
+  tuition_in_state, tuition_out_state, net_price_avg, graduation_rate, retention_rate,
+  earnings_median_10yr, median_debt, federal_loan_rate, institution_type, locale_type, scorecard_synced_at`;
+
 export async function getCollegeDetail(collegeId: string) {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !isStaffRole(ctx.role)) return null;
   const db = getDb();
   const { data } = await db
     .from("colleges")
-    .select("*")
+    .select(COLLEGE_PROFILE_COLUMNS)
     .eq("id", collegeId)
     .single();
 
-  return data;
+  if (!data) return null;
+  const links = await universityRankingLinks(db, ctx, [data.scorecard_id]);
+  return { college: data, rankingLinks: links.get(data.scorecard_id) };
 }
 
 // ---------------------------------------------------------------------------
 // College Discovery & Search
 // ---------------------------------------------------------------------------
-export interface CollegeDiscoveryFilters {
-  search?: string;
-  state?: string;
-  institution_type?: string;
-  locale_type?: string;
-  acceptance_rate_min?: number;
-  acceptance_rate_max?: number;
-  sat_min?: number;
-  sat_max?: number;
-  act_min?: number;
-  act_max?: number;
-  tuition_max?: number;
-  enrollment_min?: number;
-  enrollment_max?: number;
-  graduation_rate_min?: number;
-  usnews_rank_max?: number;
-}
-
-export async function discoverColleges(filters?: CollegeDiscoveryFilters) {
-  const db = getDb();
-
-  let query = db
-    .from("colleges")
-    .select("*")
-    .order("name", { ascending: true });
-
-  if (filters?.search) {
-    query = query.ilike("name", `%${filters.search}%`);
-  }
-  if (filters?.state) {
-    query = query.eq("state_region", filters.state);
-  }
-  if (filters?.institution_type) {
-    query = query.eq("institution_type", filters.institution_type);
-  }
-  if (filters?.locale_type) {
-    query = query.eq("locale_type", filters.locale_type);
-  }
-  if (filters?.acceptance_rate_min != null) {
-    query = query.gte("acceptance_rate", filters.acceptance_rate_min);
-  }
-  if (filters?.acceptance_rate_max != null) {
-    query = query.lte("acceptance_rate", filters.acceptance_rate_max);
-  }
-  if (filters?.sat_min != null) {
-    query = query.gte("sat_avg", filters.sat_min);
-  }
-  if (filters?.sat_max != null) {
-    query = query.lte("sat_avg", filters.sat_max);
-  }
-  if (filters?.act_min != null) {
-    query = query.gte("act_avg", filters.act_min);
-  }
-  if (filters?.act_max != null) {
-    query = query.lte("act_avg", filters.act_max);
-  }
-  if (filters?.tuition_max != null) {
-    query = query.lte("tuition_out_state", filters.tuition_max);
-  }
-  if (filters?.enrollment_min != null) {
-    query = query.gte("undergraduate_size", filters.enrollment_min);
-  }
-  if (filters?.enrollment_max != null) {
-    query = query.lte("undergraduate_size", filters.enrollment_max);
-  }
-  if (filters?.graduation_rate_min != null) {
-    query = query.gte("graduation_rate", filters.graduation_rate_min);
-  }
-  if (filters?.usnews_rank_max != null) {
-    query = query.or(
-      `usnews_national_rank.lte.${filters.usnews_rank_max},usnews_liberal_arts_rank.lte.${filters.usnews_rank_max}`
-    );
-  }
-
-  const { data, error } = await query.limit(200);
-
-  if (error) {
-    console.error("Failed to discover colleges:", error);
-    return [];
-  }
-
-  return data ?? [];
+export async function discoverColleges(params: StaffSearchParams = {}) {
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !isStaffRole(ctx.role)) return null;
+  const catalog = await getCollegeCatalog(getDb(), ctx);
+  return staffDiscovery(catalog, params);
 }
 
 export async function getCollegeStates() {
@@ -1893,11 +1821,13 @@ export async function getCollegeStates() {
 // ---------------------------------------------------------------------------
 export async function getCollegesForComparison(collegeIds: string[]) {
   if (collegeIds.length === 0) return [];
+  const ctx = await resolveUserAndFirm();
+  if (!ctx || !isStaffRole(ctx.role)) return [];
 
   const db = getDb();
   const { data } = await db
     .from("colleges")
-    .select("*")
+    .select(COLLEGE_PROFILE_COLUMNS)
     .in("id", collegeIds);
 
   return data ?? [];
@@ -2176,7 +2106,7 @@ export async function getStudentExplore(search?: string, page = 1, filters: Stud
   return loadStudentExplore(search, page, filters, { focus });
 }
 
-type SimilarRequest = { similar: true; field?: string };
+type SimilarRequest = { similar: true; field?: string; major?: "exact" };
 
 /** Keep normal profiles and comparisons limited to their requested IDs.
  * Only an explicit request on a single profile needs the wider catalog. */
@@ -2269,19 +2199,18 @@ async function loadStudentExplore(
   const card = (college: CatalogCollege) => exploreCard(college,
     hasListAnswers ? scoreCollegeWithListProfile(profile, college, list, homeState, college.officialFacts) : undefined
   );
-  // Search pages score only visible rows. Recommendations must consider every
-  // eligible campus before selecting the first twelve.
-  const matches = catalogPage(research
-    ? catalog.filter((college) => research.ids.includes(college.id))
-    : browsing ? searchColleges(catalog, term).filter((college) => matchesFilters(college, filters)) : [], page);
+  const requirementKeys = searchRequirements(list);
+  const matches = research
+    ? catalogPage(catalog.filter((college) => research.ids.includes(college.id)).map(card), page)
+    : exploreSearch(browsing ? catalog : [], term, page, filters, card, discoveryRank, requirementKeys);
   const announcements = await universityRankingLinks(db, ctx, research ? matches.results.map((c) => c.scorecard_id) : []);
-  const results = matches.results.map((c) => ({ ...card(c), rankingLinks: announcements.get(c.scorecard_id) }));
+  const results = matches.results.map((c) => ({ ...c, rankingLinks: c.scorecard_id == null ? undefined : announcements.get(c.scorecard_id) }));
   const savedCollegeIds = bookmarks.map((row) => row.college_id as string);
   const known = new Set([...savedCollegeIds, ...listedIds, ...requestedIds]);
   const alternatives = research?.options && results.length === 1
     ? similarColleges(results[0], catalog
         .filter((c) => c.id !== results[0].id && c.scorecard_synced_at && !known.has(c.id))
-        .map(card), research.options.field, homeState)
+        .map(card), research.options.field, homeState, research.options.major)
     : [];
   // A balance link is for discovering new options. Require evidence from
   // an actual answer or a related degree, not just a positive test or
@@ -2299,6 +2228,8 @@ async function loadStudentExplore(
     answeredCount: answers.filter((a) => LIST_STAGE_KEYS.has(a.question_key) && !answerIsOutdated(a) && a.state !== "deferred").length,
     totalCount: LIST_STAGE_KEYS.size,
     hasListAnswers,
+    requirementKeys,
+    hasRuledOut: list.ruledOutCollegeIds.length > 0,
     hasWrittenDealbreakers: list.hasWrittenDealbreakers,
     // Keep the scorer's order. Each card discloses its own open questions.
     suggested: picks,

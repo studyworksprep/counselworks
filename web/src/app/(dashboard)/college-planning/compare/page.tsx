@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCollegesForComparison } from "@/lib/db/queries";
+import { comparisonRanks } from "@/lib/colleges/rankings/discovery";
 import { CompareClient } from "./compare-client";
 
 interface Props {
@@ -20,5 +21,5 @@ export default async function CollegeComparePage({ searchParams }: Props) {
     redirect("/college-planning/discover");
   }
 
-  return <CompareClient colleges={colleges} />;
+  return <CompareClient colleges={colleges} ranks={comparisonRanks(colleges)} />;
 }

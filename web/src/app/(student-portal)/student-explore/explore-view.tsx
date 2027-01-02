@@ -14,7 +14,11 @@ import { CompareToggle } from "@/components/colleges/comparison-picker";
 import { AddToMyListButton } from "@/components/colleges/student-list-actions";
 import { CardFit, WrittenDealbreakers } from "./card-fit";
 import { StudentSearchForm } from "./search-form";
-import { filterParams, matchedField, type StudentFilters } from "@/lib/colleges/student-filters";
+import { discoveryRank, rankingOptions } from "@/lib/colleges/rankings/discovery";
+import { requirementStatus, usesRanking } from "@/lib/colleges/explore-search";
+import { cdsFor, sectionShares } from "@/lib/colleges/cds";
+import { fieldMatch } from "@/lib/colleges/field-match";
+import { filterParams, type StudentFilters } from "@/lib/colleges/student-filters";
 import { balanceHref, profileHref, resultsHref, similarHref } from "@/lib/colleges/research-links";
 import { ADMIT_RATE_RANGES, type BalanceFocus } from "@/lib/colleges/list-guidance";
 import type { getStudentExplore, ExploreCollege, StudentCollegeSuggestion } from "@/lib/db/queries";
@@ -40,16 +44,29 @@ function CollegeCard({
   saved,
   canSuggest,
   from,
-  field,
+  filters,
+  confirmed,
 }: {
   from: string;
-  field: string | null;
+  filters: StudentFilters;
+  confirmed: boolean;
   college: ExploreCollege;
   suggestion?: StudentCollegeSuggestion;
   entry?: { id: string; removed: boolean };
   saved: boolean;
   canSuggest: boolean;
 }) {
+  const field = fieldMatch(college, filters.field);
+  const rank = usesRanking(filters) ? discoveryRank(college.scorecard_id, filters.group) : null;
+  const cds = cdsFor(college.scorecard_id);
+  const evidence = [
+    filters.small != null && cds?.classes && `${sectionShares(cds.classes.counts).small} of sections under 20`,
+    filters.need != null && cds?.aid?.needMet != null && `${cds.aid.needMet}% of first-year need met on average`,
+    filters.merit && "Merit awards reported",
+    (filters.earnings != null || filters.order === "earnings") && college.earnings_median_10yr != null
+      && `$${college.earnings_median_10yr.toLocaleString("en-US")} median earnings after 10 years`,
+    filters.grad != null && college.graduation_rate != null && `${(college.graduation_rate * 100).toFixed(1)}% graduation rate`,
+  ].filter(Boolean);
   const location = [college.city, college.state_region].filter(Boolean).join(", ");
   const answered = suggestion && suggestion.status !== "withdrawn" && suggestion.status !== "declined";
   const waiting = suggestion?.status === "pending";
@@ -71,7 +88,10 @@ function CollegeCard({
           You named this college
         </StatusChip>
       )}
-      <CardFit college={college} field={field} />
+      {confirmed && <StatusChip tone="done" className="self-start">Stage 1 requirements confirmed</StatusChip>}
+      {rank && <p className="text-sm font-medium text-ink-800">U.S. News {rank.label}</p>}
+      {evidence.length > 0 && <p className="text-sm text-gray-700">{evidence.join(" · ")}</p>}
+      <CardFit college={college} field={field?.title ?? null} related={field?.exact === false} />
       <div className="mt-auto space-y-2.5 border-t border-gray-100 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {entry ? (
@@ -110,6 +130,11 @@ function CollegeCard({
  */
 export function ExploreView({ data, filters, focus }: { data: ExploreData; filters: StudentFilters; focus?: BalanceFocus }) {
   const filtered = Object.keys(filterParams(filters)).length > 0;
+  const groups = rankingOptions();
+  const unavailable = usesRanking(filters) && !Object.hasOwn(groups, filters.group ?? "overall");
+
+  const inactiveRequirement = filters.requirements && !data.requirementKeys.length &&
+    !(filters.requirements === "conflict" && data.hasRuledOut);
 
   const byCollege = new Map(data.suggestions.map((s) => [s.college_id, s]));
   const saved = new Set(data.savedCollegeIds);
@@ -128,7 +153,8 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
           key={college.id}
           college={college}
           from={from}
-          field={matchedField(college, filters)}
+          filters={filters}
+          confirmed={data.browsing && requirementStatus(college, data.requirementKeys) === "met"}
           suggestion={byCollege.get(college.id)}
           entry={data.listedByCollege[college.id]}
           saved={saved.has(college.id)}
@@ -183,7 +209,16 @@ export function ExploreView({ data, filters, focus }: { data: ExploreData; filte
             {data.hasListAnswers ? "Back to recommendations" : "Clear search"}
           </ArrowLink>}
         >
-          <StudentSearchForm search={data.search} browsing={data.browsing} filters={filters} />
+          <StudentSearchForm search={data.search} browsing={data.browsing} filters={filters}
+            personalized={data.hasListAnswers} requirements={data.requirementKeys.length > 0} ruledOut={data.hasRuledOut} groups={groups} />
+          {unavailable && <p className="meta mt-3">This U.S. News list is unavailable. Clear filters to start a new search.</p>}
+          {inactiveRequirement && <p className="meta mt-3">You have no active stage 1 requirements for this filter. Clear filters to browse all matches.</p>}
+          {filters.order === "fit" && !data.hasListAnswers && <p className="meta mt-3">Complete stage 1 to sort by best fit.</p>}
+          {filters.order === "fit" && data.hasListAnswers && (
+            <p className="meta mt-3">Best fit uses your stage 1 answers and priorities. Conflicts and schools you ruled out appear last.
+              Open questions carry no penalty. Rankings don’t affect fit.</p>
+          )}
+          {(filters.small != null || filters.merit || filters.need != null) && <p className="meta mt-2"><CdsCredit /></p>}
           {data.browsing && (
             <div className="mt-4 space-y-4">
               {data.total ? (

@@ -8,6 +8,7 @@ import {
   getStudentCollegeSuggestions,
 } from "@/lib/db/queries";
 import { StudentCollegeListClient } from "./student-college-list-client";
+import { planningRanks } from "@/lib/colleges/rankings/discovery";
 import { NetCostComparison } from "@/components/aid/net-cost-comparison";
 import { StudentSuggestionsCard } from "@/components/colleges/student-suggestions-card";
 
@@ -32,10 +33,10 @@ export default async function StudentCollegesPage({ params }: Props) {
   // Normalize Supabase join: colleges may come as object or array
   const normalized = collegeList.map((sc) => {
     const raw = sc as Record<string, unknown>;
-    const colleges = raw.colleges;
+    const college = Array.isArray(raw.colleges) ? raw.colleges[0] : raw.colleges;
     return {
       ...sc,
-      colleges: Array.isArray(colleges) ? colleges[0] ?? null : colleges ?? null,
+      colleges: college ? { ...college, ranks: planningRanks(college.scorecard_id) } : null,
     };
   });
 

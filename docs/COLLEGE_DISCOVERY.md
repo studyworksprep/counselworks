@@ -2,6 +2,17 @@
 
 Students open **Find similar colleges** on a research profile or **Similar colleges** on an Explore card. **Compare both** opens the starting college and its alternative in that order. It leaves the student's separate comparison tray intact. The return link preserves the open panel, original results page and filters. Deeper links are deliberately bounded by the return URL allowlist.
 
+## Searching the catalog in Phases 14 and 15
+
+Both **Explore colleges** and staff **Discover** start with the complete catalog. Name searches recognize abbreviations like UF and FSU. Filters combine, then the chosen order applies before results split into pages of 20. Browse without filters to include campuses outside the rankings and schools with missing measurements.
+
+Try **Computer science**, **Exact major only**, **5,000–20,000** undergraduates and a minimum for median earnings. Choose **Best fit** to order the results using your current stage 1 answers. The usual name search and alphabetical browsing remain available. Best fit keeps known conflicts and schools you ruled out at the end. A pending check carries no penalty. The shorter recommendations panel still leaves out known conflicts and schools already on the list.
+
+- **Exact major only** requires a matching reported bachelor’s program or a reviewed major from the college. The default includes related programs under their actual names. The field and exact setting carry through to similar colleges when the starting school matches.
+- **My stage 1 requirements** separates confirmed matches, open checks and known conflicts. A conflict takes precedence when a school also has open checks. A confirmed match requires evidence for every active structured requirement. Written notes stay separate.
+- **Class sections under 20** uses the share of undergraduate sections before rounding. **First-year need met** uses the average for first-year recipients of need-based aid. **Academic merit aid** requires both academic criteria and reported non-need awards in the Common Data Set, or a reviewed campus scholarship tagged for merit. These filters describe the campus. Students still need to check their own eligibility.
+- **U.S. News** filters use the [verified edition](./COLLEGE_RANKINGS.md#using-ranks-in-search-and-lists). Select a particular overall or program list, enter a maximum position, or sort by rank. Rankings never affect Best fit.
+
 ## Reading Explore cards
 
 Cards show up to four highlights. The strongest direct comparisons come first, followed by supporting evidence such as past bachelor’s degrees. Known conflicts stay visible in search and exclude schools from recommendations. A single expandable count lists unresolved requirements, including those on similar colleges. The full college profile keeps the remaining questions under **How it fits**. A college’s admission rate provides no evidence of its academic workload.

@@ -16,7 +16,7 @@ import { settingLabel } from "@/lib/colleges/ipeds-locale";
 import { DIRECTORY_YEAR, programsFor, PROGRAM_YEAR, supplementalMajors } from "@/lib/colleges/ipeds-programs";
 import { calculatorFor, websiteFor } from "@/lib/colleges/research";
 import { profileHref, resultsHref } from "@/lib/colleges/research-links";
-import { matchedField } from "@/lib/colleges/student-filters";
+import { fieldMatch } from "@/lib/colleges/field-match";
 import type { ExploreCollege, getStudentResearch } from "@/lib/db/queries";
 import { formatDate, humanizeToken } from "@/lib/utils";
 
@@ -198,7 +198,10 @@ export function ComparisonTable({ schools, from, field }: { schools: School[]; f
   if (cds.some((data) => data?.classes)) extra.push(["Class sizes", (c) => <ClassSizes unitId={c.scorecard_id} />]);
   if (cds.some((data) => data?.aid)) extra.push(["Financial aid", (c) => <FirstYearAid unitId={c.scorecard_id} />]);
   const rows: Row[] = [
-    ...(field ? [["Field matching “" + field + "”", (c: ExploreCollege) => matchedField(c, { field }) ?? "Check with the college"] as Row] : []),
+    ...(field ? [["Field matching “" + field + "”", (c: ExploreCollege) => {
+      const match = fieldMatch(c, field);
+      return match ? (match.exact ? match.title : "Related · " + match.title) : "Check with the college";
+    }] as Row] : []),
     ...facts.slice(0, 4),
     ["Bachelor’s programs", (c) => <StudyFields college={c} compact />],
     ...facts.slice(4, -1),

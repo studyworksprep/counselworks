@@ -189,7 +189,7 @@ export function PortalCollegeCard({
         </p>
         {rank && (
           <p className="meta mt-3">
-            US News rank: <span className="font-semibold text-gray-800">{rank}</span>
+            U.S. News <span className="font-semibold text-gray-800">{rank}</span>
           </p>
         )}
         {children}
